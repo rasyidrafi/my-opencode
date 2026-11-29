@@ -49,6 +49,38 @@
         "context": 1000000,
         "maxOutput": 128000
       },
+      "base-half": {
+        "name": "Base Half",
+        "input": [
+          "text",
+          "image",
+          "pdf"
+        ],
+        "output": [
+          "text"
+        ],
+        "tools": true,
+        "temperature": true,
+        "reasoning": true,
+        "context": 500000,
+        "maxOutput": 128000
+      },
+      "base-lite": {
+        "name": "Base Lite",
+        "input": [
+          "text",
+          "image",
+          "pdf"
+        ],
+        "output": [
+          "text"
+        ],
+        "tools": true,
+        "temperature": true,
+        "reasoning": true,
+        "context": 272000,
+        "maxOutput": 128000
+      },
       "gpt-base": {
         "name": "GPT Base",
         "input": [

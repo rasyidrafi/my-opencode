@@ -287,11 +287,13 @@ test('RawRoute includes managed models with configured names and limits, without
   const { apply, read } = fixture(t);
   apply();
   const models = JSON.parse(read('opencode.json')).providers.rawroute.models;
-  assert.deepEqual(Object.keys(models).sort(), ['base-alpha', 'base-beta', 'base-charlie', 'gpt-base', 'gpt-core', 'gpt-peak']);
+  assert.deepEqual(Object.keys(models).sort(), ['base-alpha', 'base-beta', 'base-charlie', 'base-half', 'base-lite', 'gpt-base', 'gpt-core', 'gpt-peak']);
   for (const [id, name, context, output, input] of [
     ['base-alpha', 'Base Alpha', 1000000, 128000, ['text', 'image', 'pdf']],
     ['base-beta', 'Base Beta', 1000000, 128000, ['text', 'image', 'pdf']],
     ['base-charlie', 'Base Charlie', 1000000, 128000, ['text', 'image', 'pdf']],
+    ['base-half', 'Base Half', 500000, 128000, ['text', 'image', 'pdf']],
+    ['base-lite', 'Base Lite', 272000, 128000, ['text', 'image', 'pdf']],
     ['gpt-base', 'GPT Base', 1050000, 128000, ['text', 'image']],
     ['gpt-core', 'GPT Core', 272000, 128000, ['text', 'image']],
     ['gpt-peak', 'GPT Peak', 272000, 128000, ['text', 'image']],

@@ -933,6 +933,8 @@ can change which OpenAI model each alias resolves to without changing the
 OpenCode model IDs. RawRoute also exposes `base-alpha` (Base Alpha), `base-beta`
 (Base Beta), and `base-charlie` (Base Charlie), each with a 1,000,000-token
 context, a 128,000-token output limit, and text, image, and PDF input.
+`base-half` (Base Half) and `base-lite` (Base Lite) have the same capabilities
+and output limit, with context windows of 500,000 and 272,000 respectively.
 OpenCode renders its provider metadata from `.chezmoidata/rawroute.json`.
 
 Verify with `node --test tests/opencode-config.test.mjs dot_config/rawroute/setup.test.mjs`.
