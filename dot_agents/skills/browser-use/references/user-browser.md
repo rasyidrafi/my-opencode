@@ -10,7 +10,7 @@ The user installs the [Playwriter extension](https://chromewebstore.google.com/d
 playwriter session new --tab-group task
 ```
 
-The local relay starts automatically on `127.0.0.1:19988`; no system service or browser debugging flags are required. Browser and relay run on the same machine. If the extension is disconnected or no tab is enabled, ask the user to enable the target tab and retry; do not substitute another mode.
+The local relay starts automatically on `127.0.0.1:19988`; no system service or browser debugging flags are required. Browser and relay run on the same machine. If the extension is disconnected or no tab is enabled, ask the user to enable the target tab and retry; do not enable it on their behalf or silently substitute another mode or tool.
 
 Use the returned session ID, never an assumed `1`. Enumerate connected tabs through `context.pages()` and select the intended tab from observed URLs. If multiple browsers are connected, use the CLI's `--browser` selector with the observed browser key. Ask if multiple plausible targets remain ambiguous.
 

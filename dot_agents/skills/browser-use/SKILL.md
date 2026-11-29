@@ -1,16 +1,18 @@
 ---
 name: browser-use
-description: Automate websites with Playwriter, using either an isolated instance of an installed Chromium browser or the user's already-open tabs and login session through the Playwriter extension.
+description: Automate websites with Playwriter in a fresh isolated Chromium profile or in tabs the user enables through the Playwriter extension. Prefer this for website-only tasks with no tool preference; use computer-use instead when the user selects desktop control.
 ---
 
 # Browser Use
+
+This skill covers Playwriter, not all interaction with browsers. If the user selects [computer-use](../computer-use/SKILL.md), leave the entire GUI workflow to `cua-driver`, including any web pages. For website-only tasks with no tool preference, prefer this skill.
 
 Use the mise-managed `playwriter` CLI for both modes. This skill does not use the similarly named browser-use Python package.
 
 ## Choose the connection
 
 - **Isolated (default):** for browsing and testing that do not need the user's existing session, read [isolated.md](references/isolated.md). Launch an installed Chromium-based browser with a fresh temporary profile and connect Playwriter to its explicit CDP endpoint.
-- **Existing user browser:** when the user requests their open browser or authorizes using an existing login, read [user-browser.md](references/user-browser.md). Connect through the Playwriter extension. Honor authorization already given; ask only when the intended browser or tab is unclear.
+- **Extension (existing user browser):** when using Playwriter and the task calls for the user's open browser or existing login, read [user-browser.md](references/user-browser.md). Use only tabs the user has manually enabled through the Playwriter extension.
 
 Respect an explicit mode choice. Do not silently switch modes when a connection fails. In isolated mode, use an existing browser executable; do not download a browser or copy a personal profile. In user mode, preserve the browser and unrelated tabs.
 
