@@ -233,8 +233,7 @@ be auto-discovered alongside the new plugin; unrelated files in that old
 directory are left untouched.
 
 The auto-discovered `my-opencode` plugin stays implicit. Apply manages the
-Muse plugin (`@rasyid_rafi/opencode-muse`) and Antigravity plugin
-(`@rasyid_rafi/opencode-antigravity@0.8.0`), replaces older managed entries,
+Muse plugin (`@rasyid_rafi/opencode-muse`), removes retired Antigravity entries,
 and preserves unrelated plugins and other local checkouts.
 
 Test: `node --test tests/my-opencode-plugin.test.mjs tests/opencode-config.test.mjs`.
