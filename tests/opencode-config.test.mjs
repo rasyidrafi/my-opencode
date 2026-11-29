@@ -287,14 +287,12 @@ test('RawRoute includes managed models with configured names and limits, without
   const { apply, read } = fixture(t);
   apply();
   const models = JSON.parse(read('opencode.json')).providers.rawroute.models;
-  assert.deepEqual(Object.keys(models).sort(), ['base-alpha', 'base-beta', 'base-charlie', 'base-half', 'base-lite', 'gpt-base', 'gpt-core', 'gpt-peak']);
+  assert.deepEqual(Object.keys(models).sort(), ['base-alpha', 'base-beta', 'base-charlie', 'gpt-base', 'gpt-core', 'gpt-peak']);
   for (const [id, name, context, output, input] of [
-    ['base-alpha', 'Base Alpha', 1000000, 128000, ['text', 'image', 'pdf']],
-    ['base-beta', 'Base Beta', 1000000, 128000, ['text', 'image', 'pdf']],
-    ['base-charlie', 'Base Charlie', 1000000, 128000, ['text', 'image', 'pdf']],
-    ['base-half', 'Base Half', 500000, 128000, ['text', 'image', 'pdf']],
-    ['base-lite', 'Base Lite', 272000, 128000, ['text', 'image', 'pdf']],
-    ['gpt-base', 'GPT Base', 1050000, 128000, ['text', 'image']],
+    ['base-alpha', 'Base Alpha', 272000, 128000, ['text', 'image', 'pdf']],
+    ['base-beta', 'Base Beta', 272000, 128000, ['text', 'image', 'pdf']],
+    ['base-charlie', 'Base Charlie', 272000, 128000, ['text', 'image', 'pdf']],
+    ['gpt-base', 'GPT Base', 300000, 128000, ['text', 'image']],
     ['gpt-core', 'GPT Core', 272000, 128000, ['text', 'image']],
     ['gpt-peak', 'GPT Peak', 272000, 128000, ['text', 'image']],
   ]) {
@@ -326,6 +324,8 @@ test('applying removes retired RawRoute and OAI alias models without removing ot
       'base-dawn': { name: 'Retired Base Dawn', limit: { context: 512000, output: 65536 } },
       'base-flash': { name: 'Retired Base Flash', limit: { context: 1000000, output: 131072 } },
       'base-cat': { name: 'Retired Base Cat', limit: { context: 1048576, output: 262144 } },
+      'base-half': { name: 'Retired Base Half', limit: { context: 500000, output: 128000 } },
+      'base-lite': { name: 'Retired Base Lite', limit: { context: 272000, output: 128000 } },
       personal: { name: 'Keep local model', limit: { context: 200000, input: 150000, output: 16000 } },
     } } },
   }));
@@ -342,6 +342,8 @@ test('applying removes retired RawRoute and OAI alias models without removing ot
   assert.ok(!Object.hasOwn(models, 'base-dawn'));
   assert.ok(!Object.hasOwn(models, 'base-flash'));
   assert.ok(!Object.hasOwn(models, 'base-cat'));
+  assert.ok(!Object.hasOwn(models, 'base-half'));
+  assert.ok(!Object.hasOwn(models, 'base-lite'));
   assert.deepEqual(models.personal, { name: 'Keep local model', limit: { context: 200000, output: 16000 } });
   for (const model of Object.values(models)) {
     assert.ok(!Object.hasOwn(model.limit ?? {}, 'input'));

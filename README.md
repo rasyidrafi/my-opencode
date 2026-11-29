@@ -927,14 +927,13 @@ The retired RawRoute models `step-5-preview`, `atria-dawn`, and
 `deepseek-v4.1-flash-1017` are removed from existing configs on apply.
 
 RawRoute also exposes three stable GPT gateway aliases: `gpt-base` (GPT Base,
-1,050,000 context), `gpt-core` (GPT Core, 272,000 context), and `gpt-peak`
+300,000 context), `gpt-core` (GPT Core, 272,000 context), and `gpt-peak`
 (GPT Peak, 272,000 context). Each has a 128,000-token output limit. The backend
 can change which OpenAI model each alias resolves to without changing the
 OpenCode model IDs. RawRoute also exposes `base-alpha` (Base Alpha), `base-beta`
-(Base Beta), and `base-charlie` (Base Charlie), each with a 1,000,000-token
+(Base Beta), and `base-charlie` (Base Charlie), each with a 272,000-token
 context, a 128,000-token output limit, and text, image, and PDF input.
-`base-half` (Base Half) and `base-lite` (Base Lite) have the same capabilities
-and output limit, with context windows of 500,000 and 272,000 respectively.
+The retired `base-half` and `base-lite` entries are removed from existing configs on apply.
 OpenCode renders its provider metadata from `.chezmoidata/rawroute.json`.
 
 Verify with `node --test tests/opencode-config.test.mjs dot_config/rawroute/setup.test.mjs`.

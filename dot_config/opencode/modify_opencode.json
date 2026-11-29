@@ -131,7 +131,7 @@
   {{- end -}}
 {{- end -}}
 {{- /* Retired RawRoute models must be removed: a merge alone retains old entries. */ -}}
-{{- range $retired := list "step-5-preview" "atria-dawn" "deepseek-v4.1-flash-1017" "spark" "cipher" "oai-base" "oai-core" "oai-peak" "base-dawn" "base-flash" "base-cat" -}}
+{{- range $retired := list "step-5-preview" "atria-dawn" "deepseek-v4.1-flash-1017" "spark" "cipher" "oai-base" "oai-core" "oai-peak" "base-dawn" "base-flash" "base-cat" "base-half" "base-lite" -}}
   {{- $_ := unset $config.providers.rawroute.models $retired -}}
 {{- end -}}
 {{- /* RawRoute input limits are intentionally omitted; remove legacy values,

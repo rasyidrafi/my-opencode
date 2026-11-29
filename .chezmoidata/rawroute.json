@@ -14,7 +14,7 @@
         "tools": true,
         "temperature": true,
         "reasoning": true,
-        "context": 1000000,
+        "context": 272000,
         "maxOutput": 128000
       },
       "base-beta": {
@@ -30,43 +30,11 @@
         "tools": true,
         "temperature": true,
         "reasoning": true,
-        "context": 1000000,
+        "context": 272000,
         "maxOutput": 128000
       },
       "base-charlie": {
         "name": "Base Charlie",
-        "input": [
-          "text",
-          "image",
-          "pdf"
-        ],
-        "output": [
-          "text"
-        ],
-        "tools": true,
-        "temperature": true,
-        "reasoning": true,
-        "context": 1000000,
-        "maxOutput": 128000
-      },
-      "base-half": {
-        "name": "Base Half",
-        "input": [
-          "text",
-          "image",
-          "pdf"
-        ],
-        "output": [
-          "text"
-        ],
-        "tools": true,
-        "temperature": true,
-        "reasoning": true,
-        "context": 500000,
-        "maxOutput": 128000
-      },
-      "base-lite": {
-        "name": "Base Lite",
         "input": [
           "text",
           "image",
@@ -93,7 +61,7 @@
         "tools": true,
         "temperature": true,
         "reasoning": true,
-        "context": 1050000,
+        "context": 300000,
         "maxOutput": 128000
       },
       "gpt-core": {
