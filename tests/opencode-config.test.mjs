@@ -76,6 +76,21 @@ test('managed OpenChamber delegation skill replaces the old two-file installatio
   assert.match(skill, /not a permission sandbox/);
 });
 
+test('chezmoi installs the WhatsApp skill and its reference globally', t => {
+  const { applyAll, home } = fixture(t);
+  const source = path.join(repository, 'dot_agents/skills/whatsapp');
+  const target = path.join(home, '.agents/skills/whatsapp');
+  applyAll();
+
+  const skill = fs.readFileSync(path.join(target, 'SKILL.md'), 'utf8');
+  assert.equal(skill, fs.readFileSync(path.join(source, 'SKILL.md'), 'utf8'));
+  assert.match(skill, /^---\nname: whatsapp\ndescription: Use when .+\n---/);
+  const reference = skill.match(/\[REST API reference\]\(([^)]+)\)/)?.[1];
+  assert.equal(reference, 'references/rest-api.md');
+  assert.equal(fs.readFileSync(path.join(target, reference), 'utf8'),
+    fs.readFileSync(path.join(source, reference), 'utf8'));
+});
+
 test('applying retires explicit local plugin paths without changing other plugins', t => {
   const { apply, put, read, directory, home } = fixture(t);
   const others = ['another-plugin', { package: 'custom-plugin', options: { keep: true } }];

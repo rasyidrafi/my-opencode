@@ -326,6 +326,16 @@ with `--apply`, while old Cloudflare binaries are eligible only after the
 separate cleanup step. Reruns do not generically remove unrelated tools, services,
 containers, caches, or user data.
 
+## WhatsApp agent skill
+
+`chezmoi apply` installs `whatsapp` globally under `~/.agents/skills/whatsapp/`,
+alongside `you-search`. It uses the Go WhatsApp (GOWA) REST API with `curl` and `jq`.
+Set `GOWA_BASE_URL`, `GOWA_USERNAME`, and `GOWA_PASSWORD` in the environment,
+then choose a linked device before reading or sending WhatsApp messages.
+See the [skill](dot_agents/skills/whatsapp/SKILL.md)
+for common commands and its [REST reference](dot_agents/skills/whatsapp/references/rest-api.md)
+for device pairing, scheduling, group and channel management, and webhooks.
+
 ## Optional agent skills
 
 `ask-bun` and `ask-docker` are opt-in skills, adapted from the sibling
