@@ -13,6 +13,15 @@ test('registers Simulator Hub values from matching Bitwarden items', () => {
   }
 });
 
+test('registers GOWA values from matching Bitwarden items', () => {
+  const manifest = JSON.parse(readFileSync(new URL('./manifest.json', import.meta.url), 'utf8'));
+  for (const name of ['GOWA_BASE_URL', 'GOWA_USERNAME', 'GOWA_PASSWORD', 'GOWA_WEBHOOK_SECRET']) {
+    assert.deepEqual(manifest.secrets.find(entry => entry.name === name), {
+      name, item: name, field: 'login.password', output: 'env',
+    });
+  }
+});
+
 test('retires only previous managed names and keeps reintroduced names', () => {
   assert.deepEqual(retiredEnvironmentNames(['KEEP', 'RETURNED'], ['KEEP', 'OLD'], ['RETURNED']), ['CCS_LOCAL_API_KEY', 'OLD']);
   assert.throws(() => retiredEnvironmentNames([], ['HOME']), /Invalid/);
