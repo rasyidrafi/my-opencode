@@ -4,6 +4,15 @@ import { readFileSync } from 'node:fs';
 import { test } from 'node:test';
 import { retiredEnvironmentNames, renderEnvironment, renderEnvironmentFish } from './setup.mjs';
 
+test('registers Filen S3 values from matching Bitwarden items', () => {
+  const manifest = JSON.parse(readFileSync(new URL('./manifest.json', import.meta.url), 'utf8'));
+  for (const name of ['FILEN_S3_ACCESS_KEY_ID', 'FILEN_S3_ENDPOINT_URL', 'FILEN_S3_SECRET_ACCESS_KEY']) {
+    assert.deepEqual(manifest.secrets.find(entry => entry.name === name), {
+      name, item: name, field: 'login.password', output: 'env',
+    });
+  }
+});
+
 test('registers Simulator Hub values from matching Bitwarden items', () => {
   const manifest = JSON.parse(readFileSync(new URL('./manifest.json', import.meta.url), 'utf8'));
   for (const name of ['SIMULATOR_HUB_ADMIN_TOKEN', 'SIMULATOR_HUB_BASE_URL', 'SIMULATOR_HUB_CLIENT_TOKEN']) {
