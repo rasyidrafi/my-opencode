@@ -336,6 +336,14 @@ See the [skill](dot_agents/skills/whatsapp/SKILL.md)
 for common commands and its [REST reference](dot_agents/skills/whatsapp/references/rest-api.md)
 for device pairing, scheduling, group and channel management, and webhooks.
 
+## Filen S3 agent skill
+
+`chezmoi apply` installs [`filen-s3`](dot_agents/skills/filen-s3/SKILL.md)
+globally under `~/.agents/skills/filen-s3/`. It uses `uv` and boto3 to access
+the HTTPS endpoint configured by `FILEN_S3_ENDPOINT_URL`,
+`FILEN_S3_ACCESS_KEY_ID`, and `FILEN_S3_SECRET_ACCESS_KEY` from
+`mise run secrets:setup`.
+
 ## Optional agent skills
 
 `ask-bun` and `ask-docker` are opt-in skills, adapted from the sibling
