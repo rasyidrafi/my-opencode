@@ -200,6 +200,11 @@
         "version": "0.7.3"
       },
       {
+        "package": "npm:zcode-acp-server",
+        "platforms": ["linux", "windows"],
+        "version": "0.100.0"
+      },
+      {
         "package": "npm:playwriter",
         "platforms": [
           "linux",
@@ -354,6 +359,14 @@
           "linux",
           "windows"
         ],
+        "androidCleanEnv": false
+      },
+      {
+        "name": "zcode:setup",
+        "description": "Install ZCode Desktop on Debian-family Linux",
+        "script": "zcode/setup.mjs",
+        "args": "",
+        "platforms": ["linux"],
         "androidCleanEnv": false
       },
       {
