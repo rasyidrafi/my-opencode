@@ -37,4 +37,16 @@ Resolve model IDs and supported options through the T3 Code capabilities catalog
 
 ## Handoff
 
-Give each delegate a self-contained assignment with its goal, relevant paths and context, scope, expected output, and whether changes are allowed. For review, identify the change or base to review and ask for findings supported by evidence.
+Give each delegate a self-contained assignment with its goal, relevant paths and context, scope, acceptance criteria, expected output, and whether changes are allowed. Include the relevant scope rules below in the brief.
+
+## Implementation scope
+
+Choose the simplest maintainable change that meets the acceptance criteria and preserves existing contracts. Expand the patch only as needed to fulfill the request or fix a regression it introduces. Skip unrelated cleanup, refactors, and speculative abstractions. Run checks that cover the affected behavior.
+
+## Review scope
+
+Give the reviewer the plan or diff and its base where applicable. Evaluate the change against the acceptance criteria and affected contracts. Trace callers and related code as needed to establish impact.
+
+Report only concrete failures the change introduces or exposes, unmet acceptance criteria, and verification gaps that prevent assessing the change. For each defect, cite the evidence and describe the failing scenario and impact. For each verification gap, name the check and the affected behavior it would verify. Omit unrelated pre-existing issues, style preferences, and speculative hardening. If no in-scope issues are found, say so.
+
+Validate findings against the request and evidence before expanding the patch. In follow-up briefs, focus on confirmed findings and direct regressions from the fixes.
