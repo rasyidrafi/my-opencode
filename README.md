@@ -53,7 +53,7 @@ Task definitions, arguments, and platform matrices live in [`.chezmoidata/mise.j
 | `openchamber:setup` / `openchamber:uninstall` | linux, windows | Manage the OpenChamber startup service on port `3000` |
 | `t3code:setup` / `t3code:uninstall` | linux | Install T3 Code and its service, restart an existing service, or remove the service |
 | `muse:setup` | linux, windows | Install or update Meta's Muse Code CLI natively into `~/.local/bin` |
-| `dsh:setup` | linux, windows | Install the DeepSeek harness ACP bridge plugin into the `acp` profile |
+| `dsh:setup` | linux, windows | Install the DeepSeek harness ACP bridge plugin into the `acp` profile and offer to add DeepSeek to a detected T3 Code installation on Linux. Use `mise run dsh:setup -- --yes` to accept automatically. |
 | `playwriter:setup` | linux, windows | Start or restart the Playwriter relay daemon |
 | `cua:setup` | linux | Install Cua Driver and enable its graphical systemd user service |
 | `chrome:setup` | linux, windows | Verify an existing Chromium browser or install Chrome Stable (Debian/Ubuntu amd64) |

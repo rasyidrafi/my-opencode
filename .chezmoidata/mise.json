@@ -347,7 +347,7 @@
       },
       {
         "name": "dsh:setup",
-        "description": "Install the DeepSeek harness ACP bridge plugin into the acp profile",
+        "description": "Install the DeepSeek harness ACP bridge and offer T3 Code integration on Linux",
         "script": "dsh/setup.mjs",
         "args": "",
         "platforms": [

@@ -5,7 +5,7 @@ import path from 'node:path';
 import { test } from 'node:test';
 import { spawnSync } from 'node:child_process';
 import { fileURLToPath } from 'node:url';
-import { setup } from '../dot_config/dsh/setup.mjs';
+import { integrateT3Code, setup } from '../dot_config/dsh/setup.mjs';
 
 function mockHomeWithShim() {
   const home = fs.mkdtempSync(path.join(os.tmpdir(), 'dsh-setup-test-'));
@@ -87,7 +87,7 @@ test('fails when the dsh shim is missing and refuses unsupported platforms', () 
   } finally { fs.rmSync(home, { recursive: true, force: true }); }
 });
 
-test('fails when the plugin command fails and rejects arguments', () => {
+test('fails when the plugin command fails', () => {
   const { home } = mockHomeWithShim();
   try {
     assert.throws(
@@ -95,4 +95,41 @@ test('fails when the plugin command fails and rejects arguments', () => {
       /dsh:setup failed/,
     );
   } finally { fs.rmSync(home, { recursive: true, force: true }); }
+});
+
+test('offers T3 Code integration only when detected and preserves existing settings', async t => {
+  const { home } = mockHomeWithShim();
+  t.after(() => fs.rmSync(home, { recursive: true, force: true }));
+  const options = { platform: 'linux', home, env: { HOME: home, T3CODE_HOME: path.join(home, 'custom-t3') } };
+  const settingsPath = path.join(options.env.T3CODE_HOME, 'userdata', 'settings.json');
+  const missing = () => ({ status: null });
+  const unexpectedPrompt = () => assert.fail('unexpected integration prompt');
+  await integrateT3Code({ ...options, execute: missing, confirm: unexpectedPrompt });
+  assert.equal(fs.existsSync(settingsPath), false);
+
+  const launcher = path.join(home, '.config', 'dsh', 'acp.mjs');
+  fs.mkdirSync(path.dirname(launcher), { recursive: true });
+  fs.writeFileSync(launcher, '');
+  fs.mkdirSync(path.dirname(settingsPath), { recursive: true });
+  const original = { idleCompaction: false, providerInstances: { codex: { driver: 'codex' } } };
+  fs.writeFileSync(settingsPath, JSON.stringify(original));
+  let prompts = 0;
+  await integrateT3Code({ ...options, execute: missing, confirm: () => { prompts++; return false; } });
+  assert.equal(prompts, 1);
+  assert.deepEqual(JSON.parse(fs.readFileSync(settingsPath, 'utf8')), original);
+
+  await integrateT3Code({ ...options, execute: missing, yes: true, confirm: unexpectedPrompt });
+  const registered = JSON.parse(fs.readFileSync(settingsPath, 'utf8'));
+  const provider = {
+    driver: 'acpRegistry', enabled: true, displayName: 'DeepSeek',
+    config: { source: 'local', commandPath: 'node', commandArgs: [launcher] },
+  };
+  assert.deepEqual(registered, {
+    ...original, providerInstances: { ...original.providerInstances, acpRegistry_dsh: provider },
+  });
+  registered.providerInstances.custom = { ...provider, enabled: false };
+  delete registered.providerInstances.acpRegistry_dsh;
+  fs.writeFileSync(settingsPath, JSON.stringify(registered));
+  await integrateT3Code({ ...options, execute: missing, yes: true, confirm: unexpectedPrompt });
+  assert.deepEqual(JSON.parse(fs.readFileSync(settingsPath, 'utf8')), registered);
 });
