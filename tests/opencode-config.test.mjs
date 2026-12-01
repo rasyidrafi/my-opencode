@@ -58,13 +58,17 @@ function expectedAgentFrontmatter(name) {
   return frontmatter;
 }
 
-test('managed OpenChamber delegation skill replaces the old two-file installation', t => {
+test('chezmoi migrates the OpenChamber delegation skill from the global location to OpenCode', t => {
   const { applyAll, home } = fixture(t);
-  const source = path.join(repository, 'dot_agents/skills/openchamber-delegation');
-  const target = path.join(home, '.agents/skills/openchamber-delegation');
-  fs.mkdirSync(target, { recursive: true });
-  fs.writeFileSync(path.join(target, 'model-routing.md'), 'retired');
+  const source = path.join(repository, 'dot_config/opencode/skills/openchamber-delegation');
+  const target = path.join(home, '.config/opencode/skills/openchamber-delegation');
+  const legacy = path.join(home, '.agents/skills/openchamber-delegation');
+  fs.mkdirSync(legacy, { recursive: true });
+  fs.writeFileSync(path.join(legacy, 'SKILL.md'), 'retired');
+  fs.writeFileSync(path.join(legacy, 'model-routing.md'), 'retired');
   applyAll();
+  assert.equal(fs.existsSync(path.join(legacy, 'SKILL.md')), false);
+  assert.equal(fs.existsSync(path.join(legacy, 'model-routing.md')), false);
   assert.deepEqual(fs.readdirSync(target), ['SKILL.md']);
   const coding = fs.readFileSync(path.join(home, '.config/opencode/skills/coding-workflow/SKILL.md'), 'utf8');
   assert.match(coding, /`openchamber-delegation`/);

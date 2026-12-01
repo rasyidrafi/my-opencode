@@ -85,7 +85,7 @@ Task definitions, arguments, and platform matrices live in [`.chezmoidata/mise.j
   - DSH's `acp` profile receives the same model catalog. Launch it with `node ~/.config/dsh/acp.mjs` to open sessions on RawRoute. The launcher strips all ACP MCP server registrations and disables DSH's MCP resource tools. The initial model is `gpt-base` unless `DSH_MODEL` is set. Restart an existing DSH process after switching endpoints. DSH stored credentials take precedence over environment variables. The pi-ai adapter supports text and image input.
 - **Muse Code**: Chezmoi sets `agents.execution_capacity` to `1` in `~/.config/muse/settings.json`, seeding the required `schema_version` when missing and preserving other settings.
 - **Skills & Userscripts**:
-  - Global skills are deployed under `~/.agents/skills/` (`whatsapp`, `filen-s3`, `you-search`, `computer-use`, `browser-use`, `openchamber-delegation`, `t3code-delegation`, `opensrc`, `classification`) and `~/.config/opencode/skills/` (`coding-workflow`, `session-read`).
+  - Shared skills are deployed under `~/.agents/skills/` (`whatsapp`, `filen-s3`, `you-search`, `computer-use`, `browser-use`, `t3code-delegation`, `opensrc`, `classification`). OpenCode skills are deployed under `~/.config/opencode/skills/` (`coding-workflow`, `openchamber-delegation`).
   - Opt-in skills (`ask-bun`, `ask-docker`) live in [`dot_local/share/my-opencode/optional-skills/`](dot_local/share/my-opencode/optional-skills): install via `mise run skills:install -- ask-bun --global` or `--project /abs/path`.
   - [`userscripts/popup-guard.user.js`](userscripts/popup-guard.user.js) is an opt-in Violentmonkey script with per-host `Off` / `Balanced` / `Strict` / `Allow` popup controls.
 

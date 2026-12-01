@@ -7,6 +7,7 @@
 .config/opencode/plugins/my-opencode/agents.js
 .config/opencode/agents/multi_reviewer.md
 .agents/skills/openchamber-delegation/model-routing.md
+.agents/skills/openchamber-delegation/SKILL.md
 .config/opencode/plugins/my-opencode/fusion.js
 .config/opencode/plugins/my-opencode/fusion.json
 .config/opencode/plugins/my-opencode/simulated.js
