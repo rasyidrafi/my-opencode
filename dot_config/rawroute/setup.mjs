@@ -6,7 +6,6 @@ import { spawnSync } from 'node:child_process';
 import { assertSafe, privateWrite } from '../shell/integration.mjs';
 import { restrictWindowsDirectory } from '../secrets/windows.mjs';
 
-const directory = path.dirname(fileURLToPath(import.meta.url));
 export const modes = {
   local: { urlEnv: 'RAWROUTE_LOCAL_BASE_URL', envKey: 'RAWROUTE_LOCAL_API_KEY' },
   default: { urlEnv: 'RAWROUTE_BASE_URL', envKey: 'RAWROUTE_API_KEY' },
@@ -39,11 +38,15 @@ export function configure({ mode, home = os.homedir(), env = process.env, source
   const baseURL = urlValue || reference;
   const warning = urlValue ? null : `${urlEnv} is empty or unset; Codex and DSH base URLs will contain ${reference}. Reapply when the URL is available.`;
   home = path.resolve(home);
-  if (!source) {
-    const stamp = path.join(directory, 'source.json');
-    if (!fs.existsSync(stamp)) throw new Error('Apply the task assets first, or pass --source /absolute/path/to/checkout.');
-    source = JSON.parse(fs.readFileSync(stamp, 'utf8')).sourceDir;
-  }
+  const flags = ['--destination', home, '--no-tty', '--no-pager'];
+  const cm = (args, input) => {
+    const sourceFlags = source ? ['--source', source] : [];
+    const r = execute(chezmoi, [...flags, ...sourceFlags, ...args], { env: { ...env, HOME: home, ...(platform === 'win32' ? { USERPROFILE: home } : {}) }, cwd: home, input });
+    // Chezmoi errors/diffs can contain existing credentials; never forward them.
+    if (r.error || r.status !== 0) throw new Error('Chezmoi command failed; output withheld because configuration may contain credentials.');
+    return (r.stdout || '').trim();
+  };
+  source ||= cm(['source-path']);
   if (typeof source !== 'string' || !path.isAbsolute(source)) throw new Error('The chezmoi source must be an absolute path.');
   source = path.resolve(source);
   const paths = targets.map(name => path.join(home, name));
@@ -51,13 +54,6 @@ export function configure({ mode, home = os.homedir(), env = process.env, source
   const legacyMarker = path.join(home, '.config/rawroute/rawroute-local-enabled');
   const managedPaths = [...paths, marker, legacyMarker];
   for (const target of managedPaths) assertSafe(home, target);
-  const flags = ['--source', source, '--destination', home, '--no-tty', '--no-pager'];
-  const cm = (args, input) => {
-    const r = execute(chezmoi, [...flags, ...args], { env: { ...env, HOME: home, ...(platform === 'win32' ? { USERPROFILE: home } : {}) }, cwd: home, input });
-    // Chezmoi errors/diffs can contain existing credentials; never forward them.
-    if (r.error || r.status !== 0) throw new Error('Chezmoi command failed; output withheld because configuration may contain credentials.');
-    return (r.stdout || '').trim();
-  };
   for (let i = 0; i < paths.length; i++) {
     const expected = path.join(source, sources[i]);
     if (!fs.existsSync(expected) || path.resolve(cm(['source-path', paths[i]])) !== expected) throw new Error('Source ownership does not match the expected Codex/OpenCode targets.');

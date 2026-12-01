@@ -83,6 +83,7 @@ Task definitions, arguments, and platform matrices live in [`.chezmoidata/mise.j
   - The local plugin `local.my-opencode` ([`dot_config/opencode/plugins/my-opencode/`](dot_config/opencode/plugins/my-opencode)) registers `read_media` and removes `opencode_worktree_remove`. Restart the OpenCode server after editing imported plugin modules.
 - **RawRoute & Codex**: Model metadata lives in [`.chezmoidata/rawroute.json`](.chezmoidata/rawroute.json) (`gpt-base`, `gpt-core`, `gpt-peak`, `base-alpha`, `base-beta`, `base-charlie`). Codex defaults (`gpt-6-luna`, `xhigh`) are managed by [`dot_codex/modify_config.toml`](dot_codex/modify_config.toml).
   - `provider:default` uses `RAWROUTE_BASE_URL` / `RAWROUTE_API_KEY`; `provider:local` uses `RAWROUTE_LOCAL_BASE_URL` / `RAWROUTE_LOCAL_API_KEY`.
+  - Both tasks use the source checkout from the machine's Chezmoi configuration.
   - DSH's `acp` profile receives the same model catalog. Launch it with `node ~/.config/dsh/acp.mjs` to open sessions on RawRoute. The launcher strips all ACP MCP server registrations and disables DSH's MCP resource tools. The initial model is `gpt-base` unless `DSH_MODEL` is set. Restart an existing DSH process after switching endpoints. DSH stored credentials take precedence over environment variables. The pi-ai adapter supports text and image input.
 - **Muse Code**: Chezmoi sets `agents.execution_capacity` to `1` in `~/.config/muse/settings.json`, seeding the required `schema_version` when missing and preserving other settings.
 - **Skills & Userscripts**:

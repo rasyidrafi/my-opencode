@@ -1,5 +1,7 @@
 # Generated local credentials must never enter Git.
 dot_config/secrets/generated/
 dot_config/you-search/secrets.env
+# Local RawRoute source checkout path.
+/dot_config/rawroute/source.json
 __pycache__/
 *.pyc

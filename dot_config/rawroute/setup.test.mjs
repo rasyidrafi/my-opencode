@@ -161,12 +161,15 @@ test('real chezmoi renders both modes, survives reapply and preserves local Code
   expectedEffort = 'low';
   configure({ ...args, mode: 'local' });
   const local = readConfigs('local');
-  const r = spawnSync(chezmoi, ['--source', repository, '--destination', args.home, '--no-tty', 'apply', '--force'], { env: args.env, encoding: 'utf8', timeout: 60_000 });
+  const staleSource = '{"sourceDir":"obsolete-checkout"}\n';
+  put('.config/rawroute/source.json', staleSource);
+  const r = spawnSync(chezmoi, ['--source', repository, '--destination', args.home, '--no-tty', 'apply', '--init', '--force'], { env: args.env, encoding: 'utf8', timeout: 60_000 });
   assert.equal(r.status, 0, 'isolated full chezmoi apply failed (output withheld)');
+  assert.equal(fs.readFileSync(path.join(args.home, '.config/rawroute/source.json'), 'utf8'), staleSource);
   assert.equal(readConfigs('local')[0], local[0]);
   const installed = path.join(args.home, '.config/rawroute/setup.mjs');
   const preview = spawnSync(process.execPath, [installed, 'local', '--dry-run'], { env: args.env, encoding: 'utf8', timeout: 60_000 });
-  assert.equal(preview.status, 0, 'installed task should discover its stamped source automatically');
+  assert.equal(preview.status, 0, 'installed task should discover its source from Chezmoi');
   assert.ok(preview.stdout.includes('Dry run; no changes'));
   assert.equal(readConfigs('local')[0], local[0]);
   configure({ ...args, mode: 'local' });
@@ -193,7 +196,7 @@ test('full apply and switches write references without any Rawroute env', { skip
   }
   const apply = urlEnv => {
     const result = spawnSync(chezmoi, ['--source', repository, '--destination', args.home,
-      '--no-tty', 'apply', '--force'], { env, encoding: 'utf8', timeout: 60_000 });
+      '--no-tty', 'apply', '--init', '--force'], { env, encoding: 'utf8', timeout: 60_000 });
     assert.equal(result.status, 0, result.stderr);
     assert.match(result.stderr, new RegExp(`warning: ${urlEnv} is empty or unset`));
   };
@@ -210,6 +213,7 @@ test('full apply and switches write references without any Rawroute env', { skip
 
   apply(modes.default.urlEnv);
   check(modes.default);
+  assert.equal(fs.existsSync(path.join(args.home, '.config/rawroute/source.json')), false);
   const installed = path.join(args.home, '.config/rawroute/setup.mjs');
   const local = spawnSync(process.execPath, [installed, 'local'], { env, encoding: 'utf8' });
   assert.equal(local.status, 0, local.stderr);
