@@ -1,6 +1,6 @@
 ---
 name: t3code-delegation
-description: Use when delegating general, exploration, or review work from within T3 Code using its MCP delegation tools. Applies the user's provider and model preferences; do not use for other delegation systems.
+description: Coordinate delegated implementation, exploration, and review in T3 Code. Plan work slices, brief delegates, track follow-ups, and apply provider and model preferences.
 ---
 
 # T3 Code Delegation
@@ -25,7 +25,7 @@ Use the following preferences for the chosen provider:
 
 If the user specifies a provider but not a model, use the preferred model for that provider and assignment. If the user specifies a model, use that model instead of the preference above. Honor any explicitly requested settings.
 
-If the user specifies neither provider nor model, prefer DeepSeek: Base Alpha for general or exploration work, and GPT Peak for review.
+When the user leaves the choice open, prefer DeepSeek Base Alpha for routine implementation and exploration, and DeepSeek GPT Peak for review. For critical implementation slices, prefer Codex GPT-6.2 Sol with `reasoningEffort` set to `low`. Classify each slice before dispatch based on the consequences of a defect, such as an authorization regression, a hard-to-reverse data migration, or a breaking contract change affecting multiple callers.
 
 ## Delegate settings
 
@@ -35,9 +35,17 @@ Choose permissions and collaboration mode based on the assignment, or inherit th
 
 Resolve model IDs and supported options through the T3 Code capabilities catalog before dispatch, following the applicable orchestration rules. Use the catalog's exact IDs and option values; do not guess them from display names. If a requested provider, model, or setting is unavailable, report that rather than silently substituting another.
 
-## Handoff
+## Plan and track slices
 
-Give each delegate a self-contained assignment with its goal, relevant paths and context, scope, acceptance criteria, expected output, and whether changes are allowed. Include the relevant scope rules below in the brief.
+Before dispatch, define slices with a verifiable outcome, permitted edit paths, dependencies, acceptance criteria, and checks. Dispatch ready slices in parallel when they can proceed independently and their edits will not conflict. Sequence overlapping or dependent changes. Give dependent delegates the verified interfaces and state they need when their slice becomes ready. Check the integrated result against the overall request.
+
+Keep one parent-owned Markdown handoff for the delegated coding task at an untracked path readable by all delegates, including those in separate worktrees. Record the plan, decisions, and for each slice its scope, dependencies, status, worktree and base, implementer and reviewer thread links, findings, actual verification results, and next action. The parent updates the handoff as results arrive. Delegates report changes, check results, and unresolved issues to the parent.
+
+## Brief each delegate
+
+Treat each new delegate as unfamiliar with the repository and the parent conversation. Put the goal, repository conventions, worktree path, base revision, relevant uncommitted changes, affected entry points and paths, verified facts, and open questions in the prompt. State the slice scope, allowed edits or read-only role, acceptance criteria, checks to run, and expected return. Include the relevant scope rules below.
+
+For tracked work, include the slice identifier and absolute handoff path in every brief, and ask the delegate to read the full handoff before starting. Keep the assignment self-contained in the prompt so the delegate can identify the task and its boundaries immediately. On follow-ups, include the current revision or diff and summarize what changed since the previous assignment.
 
 ## Implementation scope
 
@@ -49,4 +57,8 @@ Give the reviewer the plan or diff and its base where applicable. Evaluate the c
 
 Report only concrete failures the change introduces or exposes, unmet acceptance criteria, and verification gaps that prevent assessing the change. For each defect, cite the evidence and describe the failing scenario and impact. For each verification gap, name the check and the affected behavior it would verify. Omit unrelated pre-existing issues, style preferences, and speculative hardening. If no in-scope issues are found, say so.
 
-Validate findings against the request and evidence before expanding the patch. In follow-up briefs, focus on confirmed findings and direct regressions from the fixes.
+## Follow up on the same slice
+
+Validate review findings against the request and evidence. Fix small findings directly. Send substantial confirmed fixes within the same slice back to its original implementer thread with `t3_thread_send` unless the user requests a new thread. Include the findings, evidence, permitted changes, and checks to rerun.
+
+Start each delegated review or re-check with a new `delegate_task`. Give the new reviewer the same slice identifier and handoff path, the updated diff or revision and its base, and the prior findings and any objections. Scope re-review to the confirmed findings, the original acceptance criteria, and direct regressions from the fixes. Record the new review thread, the diff or revision reviewed, and the outcome under the existing slice in the handoff.
