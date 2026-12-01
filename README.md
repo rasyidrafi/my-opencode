@@ -51,7 +51,7 @@ Task definitions, arguments, and platform matrices live in [`.chezmoidata/mise.j
 | `provider:default` / `provider:local` | linux, windows, android | Switch Codex and OpenCode between default and local RawRoute endpoints |
 | `codex:setup` | linux, windows | Start or restart the Codex app-server daemon |
 | `openchamber:setup` / `openchamber:uninstall` | linux, windows | Manage the OpenChamber startup service on port `3000` |
-| `t3code:setup` / `t3code:uninstall` | linux | Manage the T3 Code systemd user service (`http://127.0.0.1:3773`) |
+| `t3code:setup` / `t3code:uninstall` | linux | Install T3 Code and its service, restart an existing service, or remove the service |
 | `muse:setup` | linux, windows | Install or update Meta's Muse Code CLI natively into `~/.local/bin` |
 | `playwriter:setup` | linux, windows | Start or restart the Playwriter relay daemon |
 | `cua:setup` | linux | Install Cua Driver and enable its graphical systemd user service |

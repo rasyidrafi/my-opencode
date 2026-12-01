@@ -49,10 +49,11 @@ test('Linux and Windows use the shared desktop tool defaults', { skip: !availabl
   assert.ok(tools(linux).includes('"npm:@bitwarden/cli" = "2026.11.1"'));
   assert.ok(!tools(linux).some(line => line.includes('pi-coding-agent')));
   assert.ok(!tools(render('android')).some(line => line.includes('npm:@earendil-works/pi-coding-agent')));
-  assert.ok(tools(linux).includes('"node" = "26.13.1"'));
-  assert.equal(tools(linux).length, 20);
-  assert.ok(tools(linux).includes('"opencode" = { version = "2.4.2", allow_builds = ["@opencode/cli"], allow_low_downloads = true }'));
-  assert.ok(tools(linux).includes('"npm:@openchamber/web" = "2.8.1"'));
+  assert.ok(tools(linux).includes('"node" = "26.14.0"'));
+  assert.equal(tools(linux).length, 19);
+  assert.ok(!tools(linux).some(line => line.startsWith('"agy"')));
+  assert.ok(tools(linux).includes('"opencode" = { version = "2.4.3", allow_builds = ["@opencode/cli"], allow_low_downloads = true }'));
+  assert.ok(tools(linux).includes('"npm:@openchamber/web" = "2.8.2"'));
   assert.ok(!tools(render('android')).some(line => /^"(opencode|npm:@openchamber\/web)"/.test(line)));
   assert.ok(linux.includes('[settings.npm]\nshell_out = true'));
 });
@@ -115,7 +116,7 @@ for (const [arch, termuxArch] of Object.entries({ arm64: 'aarch64', arm: 'arm', 
     const result = spawnSync(binary, ['execute-template', '--source', fileURLToPath(new URL('..', import.meta.url)), '--override-data', JSON.stringify({ chezmoi: { os: 'android', arch } })], { input: template, encoding: 'utf8' });
     assert.equal(result.status, 0, result.stderr);
     const node = catalog.tools.find(tool => tool.package === 'node');
-    assert.ok(result.stdout.includes(`nodejs_${node.version}_${termuxArch}.deb`));
+    assert.ok(result.stdout.includes(`nodejs_${node.android.version ?? node.version}_${termuxArch}.deb`));
     assert.ok(result.stdout.includes(`sha256:${node.android.checksums[arch]}`));
     assert.ok(result.stdout.includes(node.android.npm.checksum));
     assert.ok(result.stdout.includes(`"${node.android.npm.version}"`));
