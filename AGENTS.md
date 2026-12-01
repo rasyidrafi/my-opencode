@@ -1,0 +1,49 @@
+# AGENTS.md
+
+Instructions for AI coding agents working in this repository.
+
+## Documentation Policy
+
+- **Only two documentation `.md` files exist in this repository**: [`README.md`](README.md) (human setup and operational reference) and [`AGENTS.md`](AGENTS.md) (AI agent coding instructions).
+- **Do not create** `docs/` directories, sub-`README.md` files, or extra documentation markdown files. Code, JSON schemas, and tests are the source of truth.
+- Functional runtime markdown assets (`SKILL.md`, `references/*.md`, and OpenCode agent templates under `.chezmoitemplates/opencode-agents/` and `dot_config/opencode/agents/`) are **not** documentation—keep them scoped to their runtime purpose.
+- Update `README.md` only when user-facing setup, tasks, or operational behavior changes, keeping it concise. Update `AGENTS.md` only when repository architecture, invariants, or verification workflows change.
+
+## Architecture & Source of Truth Map
+
+This is a **Chezmoi + Mise** source repository. Never edit deployed files in `$HOME` directly—edit the source files here:
+
+| Area | Source of Truth |
+| --- | --- |
+| Pinned tools, versions, platform support & `mise` task catalog | [`.chezmoidata/mise.json`](.chezmoidata/mise.json), [`dot_config/mise/config.toml.tmpl`](dot_config/mise/config.toml.tmpl) |
+| Platform detection & task guards (`linux`, `windows`, `android`) | [`dot_config/my-opencode/platform.mjs`](dot_config/my-opencode/platform.mjs), [`dot_config/my-opencode/prerequisites.mjs`](dot_config/my-opencode/prerequisites.mjs) |
+| RawRoute model definitions & endpoint switching | [`.chezmoidata/rawroute.json`](.chezmoidata/rawroute.json), [`dot_config/rawroute/setup.mjs`](dot_config/rawroute/setup.mjs) |
+| OpenCode config & agent policy | [`dot_config/opencode/plugins/my-opencode/agent-policy.json`](dot_config/opencode/plugins/my-opencode/agent-policy.json), [`.chezmoitemplates/opencode.json.tmpl`](.chezmoitemplates/opencode.json.tmpl), [`dot_config/opencode/modify_opencode.json`](dot_config/opencode/modify_opencode.json) |
+| OpenCode runtime plugin (`local.my-opencode`) | [`dot_config/opencode/plugins/my-opencode/index.js`](dot_config/opencode/plugins/my-opencode/index.js) |
+| Codex config merge | [`dot_codex/modify_config.toml`](dot_codex/modify_config.toml) |
+| Secrets reference manifest | [`dot_config/secrets/manifest.json`](dot_config/secrets/manifest.json) |
+| SSH managed endpoints | [`dot_ssh/modify_config`](dot_ssh/modify_config) |
+| Non-deployed repo paths / retired home targets | [`.chezmoiignore`](.chezmoiignore), [`.chezmoiremove`](.chezmoiremove) |
+
+## Editing Conventions & Invariants
+
+- **Chezmoi `modify_*` templates**: Must remain idempotent, preserve unmanaged user settings (e.g., local SSH `IdentityAgent`/`IdentityFile`, Codex `model`/trust entries, unrelated OpenCode plugins/settings), and keep LF line endings as configured in [`.gitattributes`](.gitattributes).
+- **Platform parity**: When adding or changing platform support for a task in [`.chezmoidata/mise.json`](.chezmoidata/mise.json), keep runtime guards in the script (`requireTaskPlatform` from `platform.mjs`) and Mise task rendering aligned. On Android/Termux, check `TERMUX_VERSION` / `PREFIX` via `platform.mjs` rather than ad-hoc `process.platform` checks.
+- **Ignore & cleanup rules**:
+  - Any repository-only file (`AGENTS.md`, `README.md`, tests, `userscripts/**`, generated/lock markers) must be excluded in [`.chezmoiignore`](.chezmoiignore) so `chezmoi apply` does not copy it into `$HOME`.
+  - When retiring previously deployed files from `$HOME`, add their target paths to [`.chezmoiremove`](.chezmoiremove).
+- **OpenCode plugin separation**: `chezmoi apply` generates agent files and `opencode.json` settings from `agent-policy.json`. Do not re-enforce agent prompts/permissions/models inside `dot_config/opencode/plugins/my-opencode/index.js`. Note that edits to transitive ESM imports under `my-opencode/` require an OpenCode server restart due to Bun module caching.
+- **Security & secrets**: Never commit secret values, generated secret files, backups, or tokens. Keep `dot_config/secrets/manifest.json` limited to Bitwarden item references.
+
+## Verification
+
+Run the affected tests (or full suite) after edits; tests run in isolation without mutating the real `$HOME` or installing system packages:
+
+```sh
+node --test tests/*.test.mjs dot_config/*/*.test.mjs
+python3 -m unittest discover -s dot_config/cloudflared -p '*_test.py'
+python3 -m unittest discover -s dot_config/docker-forward -p '*_test.py'
+python3 -B -m unittest discover -s dot_local/share/my-opencode/optional-skills/tests
+```
+
+Note: `tests/ssh-config.test.mjs` requires `chezmoi` and OpenSSH; full file-transfer tests in `dot_config/azure-mnt-cache/setup.test.mjs` require `rsync`.

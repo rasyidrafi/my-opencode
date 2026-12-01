@@ -15,3 +15,4 @@
 .pi/agent/models-store.json
 .pi/agent/settings.json
 .pi/agent/auth.json
+.config/desktop/TASKBAR.md
