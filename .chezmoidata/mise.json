@@ -127,6 +127,14 @@
         "options": "allow_builds = [\"@opencode/cli\"], allow_low_downloads = true"
       },
       {
+        "package": "pnpm",
+        "platforms": [
+          "linux",
+          "windows"
+        ],
+        "version": "12.25.1"
+      },
+      {
         "package": "uv",
         "platforms": [
           "linux",
@@ -149,6 +157,14 @@
           "windows"
         ],
         "version": "1.0.163"
+      },
+      {
+        "package": "npm:@deepseek-ai/dsh",
+        "platforms": [
+          "linux",
+          "windows"
+        ],
+        "version": "0.2.2-rc.5"
       },
       {
         "package": "npm:@openchamber/web",
@@ -322,6 +338,17 @@
         "name": "muse:setup",
         "description": "Install or update Meta's Muse Code CLI natively via its official installer",
         "script": "muse/setup.mjs",
+        "args": "",
+        "platforms": [
+          "linux",
+          "windows"
+        ],
+        "androidCleanEnv": false
+      },
+      {
+        "name": "dsh:setup",
+        "description": "Install the DeepSeek harness ACP bridge plugin into the acp profile",
+        "script": "dsh/setup.mjs",
         "args": "",
         "platforms": [
           "linux",

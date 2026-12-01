@@ -1,0 +1,35 @@
+{{- /* chezmoi:modify-template */ -}}
+{{- $input := trim .chezmoi.stdin -}}
+{{- /* Cordis permits executable YAML tags, which chezmoi cannot round-trip. */ -}}
+{{- if regexMatch `(^|[[:space:]\[{,:])!` $input -}}{{ fail "DSH patch has YAML tags; refusing a lossy merge" }}{{- end -}}
+{{- $entries := list -}}
+{{- if ne $input "" -}}{{- $entries = fromYaml $input -}}{{- end -}}
+{{- if not (kindIs "slice" $entries) -}}{{ fail "DSH patch must be an array" }}{{- end -}}
+{{- $endpoint := includeTemplate "rawroute-endpoint" . | fromJson -}}
+{{- $url := env $endpoint.urlEnv | trim -}}
+{{- if eq $url "" -}}{{- $url = $endpoint.baseURL -}}{{- end -}}
+{{- $models := list -}}
+{{- range $id, $model := .rawroute.models -}}
+  {{- $inputTypes := list -}}
+  {{- range $model.input -}}{{- if has . (list "text" "image") -}}{{- $inputTypes = append $inputTypes . -}}{{- end -}}{{- end -}}
+  {{- $models = append $models (dict "id" $id "name" $model.name "contextWindow" $model.context "maxTokens" $model.maxOutput "input" $inputTypes) -}}
+{{- end -}}
+{{- $provider := dict "displayName" "RawRoute" "api" "openai-completions" "baseURL" $url "apiKeyEnv" $endpoint.envKey "models" $models -}}
+{{- $result := list -}}
+{{- $found := false -}}
+{{- range $entry := $entries -}}
+  {{- if and (kindIs "map" $entry) (eq (get $entry "id") "llm-pi-ai") -}}
+    {{- if $found -}}{{ fail "DSH patch has multiple llm-pi-ai entries" }}{{- end -}}
+    {{- $found = true -}}
+    {{- $config := get $entry "config" | default dict -}}
+    {{- if not (kindIs "map" $config) -}}{{ fail "DSH llm-pi-ai config must be a map" }}{{- end -}}
+    {{- $providers := get $config "providers" | default dict -}}
+    {{- if not (kindIs "map" $providers) -}}{{ fail "DSH providers must be a map" }}{{- end -}}
+    {{- $_ := set $providers "rawroute" $provider -}}
+    {{- $_ := set $config "providers" $providers -}}
+    {{- $_ := set $entry "config" $config -}}
+  {{- end -}}
+  {{- $result = append $result $entry -}}
+{{- end -}}
+{{- if not $found -}}{{- $result = append $result (dict "id" "llm-pi-ai" "config" (dict "providers" (dict "rawroute" $provider))) -}}{{- end -}}
+{{ toYaml $result }}

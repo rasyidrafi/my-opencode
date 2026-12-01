@@ -40,6 +40,31 @@ function installCli({ home, env, execute }) {
   return launcher;
 }
 
+function systemdArgument(value) {
+  return '"' + value.replaceAll('\\', '\\\\').replaceAll('"', '\\"')
+    .replaceAll('%', '%%').replaceAll('$', '$$') + '"';
+}
+
+function installServiceOverride(configHome, launcher) {
+  const wrapper = path.join(configHome, 't3code', 'service.sh');
+  fs.accessSync(wrapper, fs.constants.R_OK);
+  const directory = path.join(configHome, 'systemd', 'user', 't3code.service.d');
+  fs.mkdirSync(directory, { recursive: true });
+  const temporary = fs.mkdtempSync(path.join(directory, '.setup-'));
+  try {
+    const file = path.join(temporary, 'secrets-loader.conf');
+    fs.writeFileSync(file, [
+      '[Service]',
+      'ExecStart=',
+      `ExecStart=/bin/sh ${systemdArgument(wrapper)} ${systemdArgument(launcher)}`,
+      '',
+    ].join('\n'));
+    fs.renameSync(file, path.join(directory, 'secrets-loader.conf'));
+  } finally {
+    fs.rmSync(temporary, { recursive: true, force: true });
+  }
+}
+
 export function setup({ platform = process.platform, env = process.env, execute = spawnSync } = {}) {
   requireTaskPlatform('t3code:setup', ['linux'], platform, env);
   const home = env.HOME || os.homedir();
@@ -52,7 +77,11 @@ export function setup({ platform = process.platform, env = process.env, execute 
     throw new Error('Could not determine whether the T3 service is installed.');
   }
   if (service.otherBaseDir) throw new Error(`T3 service uses a different data directory: ${service.otherBaseDir}`);
-  run(launcher, ['service', service.installed ? 'restart' : 'install'], { execute, env });
+  const configHome = env.XDG_CONFIG_HOME || path.join(home, '.config');
+  if (!service.installed) run(launcher, ['service', 'install'], { execute, env });
+  installServiceOverride(configHome, launcher);
+  run('systemctl', ['--user', 'daemon-reload'], { execute, env });
+  run(launcher, ['service', 'restart'], { execute, env });
 }
 
 if (process.argv[1] && path.resolve(process.argv[1]) === fileURLToPath(import.meta.url)) {

@@ -11,8 +11,8 @@ export const modes = {
   local: { urlEnv: 'RAWROUTE_LOCAL_BASE_URL', envKey: 'RAWROUTE_LOCAL_API_KEY' },
   default: { urlEnv: 'RAWROUTE_BASE_URL', envKey: 'RAWROUTE_API_KEY' },
 };
-const targets = ['.codex/config.toml', '.config/opencode/opencode.json'];
-const sources = ['dot_codex/modify_config.toml', 'dot_config/opencode/modify_opencode.json'];
+const targets = ['.codex/config.toml', '.config/opencode/opencode.json', '.dsh/profiles/acp/cordis.patch.yml'];
+const sources = ['dot_codex/modify_config.toml', 'dot_config/opencode/modify_opencode.json', 'dot_dsh/profiles/acp/modify_cordis.patch.yml'];
 
 export function options(argv) {
   const mode = argv[0];
@@ -37,7 +37,7 @@ export function configure({ mode, home = os.homedir(), env = process.env, source
   const reference = `{env:${urlEnv}}`;
   const urlValue = env[urlEnv]?.trim();
   const baseURL = urlValue || reference;
-  const warning = urlValue ? null : `${urlEnv} is empty or unset; Codex base_url will contain ${reference}. Reapply when the URL is available.`;
+  const warning = urlValue ? null : `${urlEnv} is empty or unset; Codex and DSH base URLs will contain ${reference}. Reapply when the URL is available.`;
   home = path.resolve(home);
   if (!source) {
     const stamp = path.join(directory, 'source.json');
@@ -90,12 +90,15 @@ export function configure({ mode, home = os.homedir(), env = process.env, source
       if (fs.existsSync(legacyMarker)) fs.unlinkSync(legacyMarker);
       for (const target of paths) fs.mkdirSync(path.dirname(target), { recursive: true, mode: 0o700 });
       cm(['apply', '--force', ...paths]);
-      const [codexPath, openCodePath] = paths;
+      const [codexPath, openCodePath, dshPath] = paths;
       const query = '{{ $p := index (fromToml .chezmoi.stdin) "model_providers" "rawroute" }}{{ dict "baseURL" $p.base_url "envKey" $p.env_key | toJson }}';
       const codex = JSON.parse(cm(['execute-template', '--with-stdin', query], fs.readFileSync(codexPath, 'utf8')));
       const provider = JSON.parse(fs.readFileSync(openCodePath, 'utf8')).providers.rawroute;
+      const dshQuery = '{{ range (fromYaml .chezmoi.stdin) }}{{ if eq .id "llm-pi-ai" }}{{ index .config.providers "rawroute" | toJson }}{{ end }}{{ end }}';
+      const dsh = JSON.parse(cm(['execute-template', '--with-stdin', dshQuery], fs.readFileSync(dshPath, 'utf8')));
       if (codex.baseURL !== baseURL || codex.envKey !== envKey ||
-          provider.settings.baseURL !== reference || provider.env.length !== 1 || provider.env[0] !== envKey) {
+          provider.settings.baseURL !== reference || provider.env.length !== 1 || provider.env[0] !== envKey ||
+          dsh.baseURL !== baseURL || dsh.apiKeyEnv !== envKey) {
         throw new Error('Rendered provider settings do not match the requested mode.');
       }
     } catch {
@@ -121,7 +124,7 @@ export function configure({ mode, home = os.homedir(), env = process.env, source
 if (process.argv[1] && path.resolve(process.argv[1]) === fileURLToPath(import.meta.url)) {
   try {
     const result = configure(options(process.argv.slice(2)));
-    console.log(`${result.dryRun ? 'Dry run; no changes' : 'Updated Codex and OpenCode'}: ${result.mode}, ${result.urlEnv}, ${result.envKey}.`);
+    console.log(`${result.dryRun ? 'Dry run; no changes' : 'Updated Codex, OpenCode and DSH'}: ${result.mode}, ${result.urlEnv}, ${result.envKey}.`);
     if (result.warning) console.warn(`Warning: ${result.warning}`);
     if (result.backup) console.log(`Private backup: ${result.backup}. Restart existing applications/services separately if needed.`);
   } catch (error) { console.error(error.message); process.exitCode = 1; }

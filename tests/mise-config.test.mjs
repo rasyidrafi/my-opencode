@@ -50,7 +50,7 @@ test('Linux and Windows use the shared desktop tool defaults', { skip: !availabl
   assert.ok(!tools(linux).some(line => line.includes('pi-coding-agent')));
   assert.ok(!tools(render('android')).some(line => line.includes('npm:@earendil-works/pi-coding-agent')));
   assert.ok(tools(linux).includes('"node" = "26.14.0"'));
-  assert.equal(tools(linux).length, 19);
+  assert.equal(tools(linux).length, 21);
   assert.ok(!tools(linux).some(line => line.startsWith('"agy"')));
   assert.ok(tools(linux).includes('"opencode" = { version = "2.4.3", allow_builds = ["@opencode/cli"], allow_low_downloads = true }'));
   assert.ok(tools(linux).includes('"npm:@openchamber/web" = "2.8.2"'));
@@ -74,7 +74,7 @@ for (const platform of ['linux', 'windows', 'android']) {
     const config = render(platform);
     const names = [...config.matchAll(/\[tasks\."([^"]+)"\]/g)].map(match => match[1]);
     assert.deepEqual(names, catalog.tasks.filter(task => task.platforms.includes(platform)).map(task => task.name));
-    assert.equal(names.length, { linux: 30, windows: 15, android: 10 }[platform]);
+    assert.equal(names.length, { linux: 31, windows: 16, android: 10 }[platform]);
     assert.ok(names.includes('provider:default'));
     assert.ok(names.includes('provider:local'));
     assert.ok(!names.includes('rawroute:default'));
@@ -92,6 +92,7 @@ for (const platform of ['linux', 'windows', 'android']) {
     assert.equal(names.includes('cua:startup'), false);
     assert.equal(names.includes('crd:setup'), platform === 'linux');
     assert.equal(names.includes('codex:setup'), platform !== 'android');
+    assert.equal(names.includes('dsh:setup'), platform !== 'android');
     assert.equal(names.includes('playwriter:setup'), platform !== 'android');
     assert.equal(names.includes('openchamber:setup'), platform !== 'android');
     assert.equal(names.includes('openchamber:uninstall'), platform !== 'android');

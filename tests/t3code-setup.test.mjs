@@ -7,9 +7,16 @@ import { setup } from '../dot_config/t3code/setup.mjs';
 
 function mockInstallerExecute(home, calls, installed = false) {
   const launcher = path.join(home, '.local/bin/t3');
+  const wrapper = path.join(home, '.config/t3code/service.sh');
+  fs.mkdirSync(path.dirname(wrapper), { recursive: true });
+  fs.writeFileSync(wrapper, '');
   return (command, args, options) => {
     calls.push([command, ...args]);
     if (args[0] === 'status') return { status: 0, stdout: JSON.stringify({ service: { supported: true, installed } }) };
+    if (command === 'systemctl') {
+      const override = fs.readFileSync(path.join(home, '.config/systemd/user/t3code.service.d/secrets-loader.conf'), 'utf8');
+      assert.equal(override, `[Service]\nExecStart=\nExecStart=/bin/sh "${wrapper}" "${launcher}"\n`);
+    }
     if (command === 'sh') {
       assert.equal(options.env.T3CODE_INSTALL_BIN_DIR, path.join(home, '.local/bin'));
       assert.equal(options.env.T3CODE_HOME, path.join(home, '.t3'));
@@ -29,12 +36,14 @@ test('installs the CLI and service on first setup', () => {
       env: { HOME: home },
       execute: mockInstallerExecute(home, calls),
     });
-    assert.equal(calls.length, 4);
+    assert.equal(calls.length, 6);
     assert.equal(calls[0][0], 'curl');
     assert.ok(calls[0].includes('https://t3.codes/install.sh'));
     assert.equal(calls[1][0], 'sh');
     assert.deepEqual(calls[2], [path.join(home, '.local/bin/t3'), 'status', '--json']);
     assert.deepEqual(calls[3], [path.join(home, '.local/bin/t3'), 'service', 'install']);
+    assert.deepEqual(calls[4], ['systemctl', '--user', 'daemon-reload']);
+    assert.deepEqual(calls[5], [path.join(home, '.local/bin/t3'), 'service', 'restart']);
   } finally { fs.rmSync(home, { recursive: true, force: true }); }
 });
 
@@ -46,7 +55,11 @@ test('restarts an existing service without reinstalling the CLI', () => {
     fs.writeFileSync(launcher, '');
     const calls = [];
     setup({ platform: 'linux', env: { HOME: home }, execute: mockInstallerExecute(home, calls, true) });
-    assert.deepEqual(calls, [[launcher, 'status', '--json'], [launcher, 'service', 'restart']]);
+    assert.deepEqual(calls, [
+      [launcher, 'status', '--json'],
+      ['systemctl', '--user', 'daemon-reload'],
+      [launcher, 'service', 'restart'],
+    ]);
   } finally { fs.rmSync(home, { recursive: true, force: true }); }
 });
 
@@ -58,7 +71,12 @@ test('installs a missing service when the CLI is already present', () => {
     fs.writeFileSync(launcher, '');
     const calls = [];
     setup({ platform: 'linux', env: { HOME: home }, execute: mockInstallerExecute(home, calls) });
-    assert.deepEqual(calls, [[launcher, 'status', '--json'], [launcher, 'service', 'install']]);
+    assert.deepEqual(calls, [
+      [launcher, 'status', '--json'],
+      [launcher, 'service', 'install'],
+      ['systemctl', '--user', 'daemon-reload'],
+      [launcher, 'service', 'restart'],
+    ]);
   } finally { fs.rmSync(home, { recursive: true, force: true }); }
 });
 

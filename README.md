@@ -48,11 +48,12 @@ Task definitions, arguments, and platform matrices live in [`.chezmoidata/mise.j
 
 | Task | Platforms | Purpose |
 | --- | --- | --- |
-| `provider:default` / `provider:local` | linux, windows, android | Switch Codex and OpenCode between default and local RawRoute endpoints |
+| `provider:default` / `provider:local` | linux, windows, android | Switch Codex, OpenCode, and the DSH ACP profile between RawRoute endpoints |
 | `codex:setup` | linux, windows | Start or restart the Codex app-server daemon |
 | `openchamber:setup` / `openchamber:uninstall` | linux, windows | Manage the OpenChamber startup service on port `3000` |
 | `t3code:setup` / `t3code:uninstall` | linux | Install T3 Code and its service, restart an existing service, or remove the service |
 | `muse:setup` | linux, windows | Install or update Meta's Muse Code CLI natively into `~/.local/bin` |
+| `dsh:setup` | linux, windows | Install the DeepSeek harness ACP bridge plugin into the `acp` profile |
 | `playwriter:setup` | linux, windows | Start or restart the Playwriter relay daemon |
 | `cua:setup` | linux | Install Cua Driver and enable its graphical systemd user service |
 | `chrome:setup` | linux, windows | Verify an existing Chromium browser or install Chrome Stable (Debian/Ubuntu amd64) |
@@ -81,6 +82,7 @@ Task definitions, arguments, and platform matrices live in [`.chezmoidata/mise.j
   - The local plugin `local.my-opencode` ([`dot_config/opencode/plugins/my-opencode/`](dot_config/opencode/plugins/my-opencode)) registers `read_media` and removes `opencode_worktree_remove`. Restart the OpenCode server after editing imported plugin modules.
 - **RawRoute & Codex**: Model metadata lives in [`.chezmoidata/rawroute.json`](.chezmoidata/rawroute.json) (`gpt-base`, `gpt-core`, `gpt-peak`, `base-alpha`, `base-beta`, `base-charlie`). Codex defaults (`gpt-6-luna`, `xhigh`) are managed by [`dot_codex/modify_config.toml`](dot_codex/modify_config.toml).
   - `provider:default` uses `RAWROUTE_BASE_URL` / `RAWROUTE_API_KEY`; `provider:local` uses `RAWROUTE_LOCAL_BASE_URL` / `RAWROUTE_LOCAL_API_KEY`.
+  - DSH's `acp` profile receives the same model catalog. Launch it with `node ~/.config/dsh/acp.mjs` to open sessions on RawRoute. The launcher strips all ACP MCP server registrations and disables DSH's MCP resource tools. The initial model is `gpt-base` unless `DSH_MODEL` is set. Restart an existing DSH process after switching endpoints. DSH stored credentials take precedence over environment variables. The pi-ai adapter supports text and image input.
 - **Muse Code**: Chezmoi sets `agents.execution_capacity` to `1` in `~/.config/muse/settings.json`, seeding the required `schema_version` when missing and preserving other settings.
 - **Skills & Userscripts**:
   - Global skills are deployed under `~/.agents/skills/` (`whatsapp`, `filen-s3`, `you-search`, `computer-use`, `browser-use`, `openchamber-delegation`, `opensrc`, `classification`) and `~/.config/opencode/skills/` (`coding-workflow`, `session-read`).
