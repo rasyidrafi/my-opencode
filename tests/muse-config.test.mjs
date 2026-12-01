@@ -28,7 +28,7 @@ test('creates Muse settings and reapplies without changes', t => {
   let result = f.apply();
   assert.equal(result.status, 0, result.stderr);
   const first = f.read();
-  assert.deepEqual(JSON.parse(first), { agents: { execution_capacity: 1 } });
+  assert.deepEqual(JSON.parse(first), { schema_version: 1, agents: { execution_capacity: 1 } });
   result = f.apply();
   assert.equal(result.status, 0, result.stderr);
   assert.equal(f.read(), first);
@@ -36,16 +36,28 @@ test('creates Muse settings and reapplies without changes', t => {
 
 test('only overrides agent capacity and preserves all other settings', t => {
   const f = fixture(t);
-  const original = { model: 'example', agents: { execution_capacity: 8, other: { enabled: false } }, mcp_servers: { local: { args: ['a', 'b'] } } };
+  const original = { schema_version: 1, model: 'example', agents: { execution_capacity: 8, other: { enabled: false } }, mcp_servers: { local: { args: ['a', 'b'] } } };
   f.put(JSON.stringify(original));
   let result = f.apply();
   assert.equal(result.status, 0, result.stderr);
   assert.deepEqual(JSON.parse(f.read()), { ...original, agents: { ...original.agents, execution_capacity: 1 } });
-  const customized = '{ "agents": { "execution_capacity": 1, "other": false }, "model": "local" }';
+  const customized = '{ "schema_version": 1, "agents": { "execution_capacity": 1, "other": false }, "model": "local" }';
   f.put(customized);
   result = f.apply();
   assert.equal(result.status, 0, result.stderr);
   assert.equal(f.read(), customized);
+});
+
+test('repairs missing schema version while preserving existing fields and versions', t => {
+  const f = fixture(t);
+  f.put('{"agents":{"execution_capacity":1},"tui":{"theme":"default"}}');
+  let result = f.apply();
+  assert.equal(result.status, 0, result.stderr);
+  assert.deepEqual(JSON.parse(f.read()), { schema_version: 1, agents: { execution_capacity: 1 }, tui: { theme: 'default' } });
+  f.put('{"schema_version":2,"agents":{"execution_capacity":4}}');
+  result = f.apply();
+  assert.equal(result.status, 0, result.stderr);
+  assert.deepEqual(JSON.parse(f.read()), { schema_version: 2, agents: { execution_capacity: 1 } });
 });
 
 test('rejects invalid settings without overwriting them', t => {

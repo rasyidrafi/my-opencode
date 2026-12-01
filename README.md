@@ -81,7 +81,7 @@ Task definitions, arguments, and platform matrices live in [`.chezmoidata/mise.j
   - The local plugin `local.my-opencode` ([`dot_config/opencode/plugins/my-opencode/`](dot_config/opencode/plugins/my-opencode)) registers `read_media` and removes `opencode_worktree_remove`. Restart the OpenCode server after editing imported plugin modules.
 - **RawRoute & Codex**: Model metadata lives in [`.chezmoidata/rawroute.json`](.chezmoidata/rawroute.json) (`gpt-base`, `gpt-core`, `gpt-peak`, `base-alpha`, `base-beta`, `base-charlie`). Codex defaults (`gpt-6-luna`, `xhigh`) are managed by [`dot_codex/modify_config.toml`](dot_codex/modify_config.toml).
   - `provider:default` uses `RAWROUTE_BASE_URL` / `RAWROUTE_API_KEY`; `provider:local` uses `RAWROUTE_LOCAL_BASE_URL` / `RAWROUTE_LOCAL_API_KEY`.
-- **Muse Code**: Chezmoi sets `agents.execution_capacity` to `1` in `~/.config/muse/settings.json`, preserving other settings and preventing native child agents from starting.
+- **Muse Code**: Chezmoi sets `agents.execution_capacity` to `1` in `~/.config/muse/settings.json`, seeding the required `schema_version` when missing and preserving other settings.
 - **Skills & Userscripts**:
   - Global skills are deployed under `~/.agents/skills/` (`whatsapp`, `filen-s3`, `you-search`, `computer-use`, `browser-use`, `openchamber-delegation`, `opensrc`, `classification`) and `~/.config/opencode/skills/` (`coding-workflow`, `session-read`).
   - Opt-in skills (`ask-bun`, `ask-docker`) live in [`dot_local/share/my-opencode/optional-skills/`](dot_local/share/my-opencode/optional-skills): install via `mise run skills:install -- ask-bun --global` or `--project /abs/path`.

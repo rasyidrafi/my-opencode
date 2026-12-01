@@ -11,6 +11,10 @@
   {{- fail "Muse settings.json agents must be a JSON object" -}}
 {{- end -}}
 {{- $before := toJson $config -}}
+{{- /* Muse requires a schema version even for a newly created settings file. */ -}}
+{{- if not (hasKey $config "schema_version") -}}
+  {{- $_ := set $config "schema_version" 1 -}}
+{{- end -}}
 {{- $config = setValueAtPath "agents.execution_capacity" 1 $config -}}
 {{- if and (ne (trim $raw) "") (eq $before (toJson $config)) -}}
   {{- $raw -}}
