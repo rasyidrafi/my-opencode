@@ -1,0 +1,19 @@
+{{- /* chezmoi:modify-template */ -}}
+{{- $raw := .chezmoi.stdin -}}
+{{- $config := dict -}}
+{{- if ne (trim $raw) "" -}}
+  {{- $config = mustFromJson $raw -}}
+{{- end -}}
+{{- if not (kindIs "map" $config) -}}
+  {{- fail "Muse settings.json must be a JSON object" -}}
+{{- end -}}
+{{- if and (hasKey $config "agents") (not (kindIs "map" (get $config "agents"))) -}}
+  {{- fail "Muse settings.json agents must be a JSON object" -}}
+{{- end -}}
+{{- $before := toJson $config -}}
+{{- $config = setValueAtPath "agents.execution_capacity" 1 $config -}}
+{{- if and (ne (trim $raw) "") (eq $before (toJson $config)) -}}
+  {{- $raw -}}
+{{- else -}}
+  {{- printf "%s\n" (toPrettyJson $config) -}}
+{{- end -}}
