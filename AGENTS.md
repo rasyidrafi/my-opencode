@@ -19,6 +19,7 @@ This is a **Chezmoi + Mise** source repository. Never edit deployed files in `$H
 | Platform detection & task guards (`linux`, `windows`, `android`) | [`dot_config/my-opencode/platform.mjs`](dot_config/my-opencode/platform.mjs), [`dot_config/my-opencode/prerequisites.mjs`](dot_config/my-opencode/prerequisites.mjs) |
 | RawRoute model definitions & endpoint switching | [`.chezmoidata/rawroute.json`](.chezmoidata/rawroute.json), [`dot_config/rawroute/setup.mjs`](dot_config/rawroute/setup.mjs) |
 | DSH ACP RawRoute provider | [`dot_dsh/profiles/acp/modify_cordis.patch.yml`](dot_dsh/profiles/acp/modify_cordis.patch.yml), [`dot_config/dsh/acp.mjs`](dot_config/dsh/acp.mjs) |
+| OpenClaw RawRoute catalog sync | [`private_dot_openclaw/modify_private_openclaw.json`](private_dot_openclaw/modify_private_openclaw.json) |
 | OpenCode config & agent policy | [`dot_config/opencode/plugins/my-opencode/agent-policy.json`](dot_config/opencode/plugins/my-opencode/agent-policy.json), [`.chezmoitemplates/opencode.json.tmpl`](.chezmoitemplates/opencode.json.tmpl), [`dot_config/opencode/modify_opencode.json`](dot_config/opencode/modify_opencode.json) |
 | OpenCode runtime plugin (`local.my-opencode`) | [`dot_config/opencode/plugins/my-opencode/index.js`](dot_config/opencode/plugins/my-opencode/index.js) |
 | Codex config merge | [`dot_codex/modify_config.toml`](dot_codex/modify_config.toml) |

@@ -312,9 +312,9 @@ test('RawRoute includes managed models with configured names and limits, without
     ['base-alpha', 'Base Alpha', 512000, 128000, ['text', 'image', 'pdf']],
     ['base-beta', 'Base Beta', 272000, 128000, ['text', 'image', 'pdf']],
     ['base-charlie', 'Base Charlie', 272000, 128000, ['text', 'image', 'pdf']],
-    ['gpt-base', 'GPT Base', 512000, 128000, ['text', 'image']],
-    ['gpt-core', 'GPT Core', 272000, 128000, ['text', 'image']],
-    ['gpt-peak', 'GPT Peak', 272000, 128000, ['text', 'image']],
+    ['gpt-base', 'GPT Base', 512000, 128000, ['text', 'image', 'pdf']],
+    ['gpt-core', 'GPT Core', 272000, 128000, ['text', 'image', 'pdf']],
+    ['gpt-peak', 'GPT Peak', 272000, 128000, ['text', 'image', 'pdf']],
   ]) {
     assert.equal(models[id].name, name);
     assert.deepEqual(models[id].limit, { context, output });

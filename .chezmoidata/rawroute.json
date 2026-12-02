@@ -53,7 +53,8 @@
         "name": "GPT Base",
         "input": [
           "text",
-          "image"
+          "image",
+          "pdf"
         ],
         "output": [
           "text"
@@ -68,7 +69,8 @@
         "name": "GPT Core",
         "input": [
           "text",
-          "image"
+          "image",
+          "pdf"
         ],
         "output": [
           "text"
@@ -83,7 +85,8 @@
         "name": "GPT Peak",
         "input": [
           "text",
-          "image"
+          "image",
+          "pdf"
         ],
         "output": [
           "text"
