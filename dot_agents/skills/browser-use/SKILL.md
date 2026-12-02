@@ -1,11 +1,11 @@
 ---
 name: browser-use
-description: Automate websites with Playwriter in a fresh isolated Chromium profile or in tabs the user enables through the Playwriter extension. Prefer this for website-only tasks with no tool preference; use computer-use instead when the user selects desktop control.
+description: Fallback browser automation with Playwriter in isolated Chromium or extension-enabled tabs. Prefer suitable browser tools provided by the harness.
 ---
 
 # Browser Use
 
-This skill covers Playwriter, not all interaction with browsers. If the user selects [computer-use](../computer-use/SKILL.md), leave the entire GUI workflow to `cua-driver`, including any web pages. For website-only tasks with no tool preference, prefer this skill.
+Use suitable browser tools provided by the harness first. Use Playwriter when those tools are unavailable or cannot perform the task, or when the user explicitly requests it. If the user selects desktop control, follow [computer-use](../computer-use/SKILL.md) for the entire GUI workflow.
 
 Use the mise-managed `playwriter` CLI for both modes. This skill does not use the similarly named browser-use Python package.
 

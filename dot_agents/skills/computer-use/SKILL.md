@@ -1,11 +1,11 @@
 ---
 name: computer-use
-description: Operate the graphical desktop on Windows, macOS, or Linux through cua-driver, including native apps, browser windows, and web pages. When the user selects computer-use, use it for the entire authorized GUI workflow, including in the user's browser.
+description: Fallback desktop automation with cua-driver on Windows, macOS, or Linux. Prefer suitable computer-use tools provided by the harness.
 ---
 
 # Computer Use
 
-When the user selects computer-use, keep the authorized GUI workflow in `cua-driver` from start to finish, even when it moves into a browser. Do not switch to Playwriter or ask the user to enable its extension. If `cua-driver` cannot perform a step, report the actual blocker and ask before switching tools.
+Use suitable computer-use tools provided by the harness first. Use `cua-driver` when those tools are unavailable or cannot perform the task, or when the user explicitly requests it. Once using `cua-driver`, keep the authorized GUI workflow there, including in browser windows. Do not switch to Playwriter or ask the user to enable its extension. If `cua-driver` cannot perform a step, report the actual blocker and ask before switching tools.
 
 ## Prerequisite
 
