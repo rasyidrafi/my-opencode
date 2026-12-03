@@ -205,12 +205,9 @@
         "version": "0.100.0"
       },
       {
-        "package": "npm:playwriter",
-        "platforms": [
-          "linux",
-          "windows"
-        ],
-        "version": "0.13.0"
+        "package": "github:Tencent/BrowserSkill",
+        "platforms": ["linux", "windows"],
+        "version": "cli-v0.6.0"
       }
     ],
     "tasks": [
@@ -512,6 +509,14 @@
           "linux",
           "windows"
         ],
+        "androidCleanEnv": false
+      },
+      {
+        "name": "playwriter:uninstall",
+        "description": "Stop the local Playwriter relay daemon",
+        "script": "services/playwriter-uninstall.mjs",
+        "args": "",
+        "platforms": ["linux", "windows"],
         "androidCleanEnv": false
       },
       {

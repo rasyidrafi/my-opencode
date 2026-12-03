@@ -17,3 +17,5 @@
 .pi/agent/settings.json
 .pi/agent/auth.json
 .config/desktop/TASKBAR.md
+.agents/skills/browser-use/references/isolated.md
+.agents/skills/browser-use/references/user-browser.md
