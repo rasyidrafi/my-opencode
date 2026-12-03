@@ -52,6 +52,7 @@ Task definitions, arguments, and platform matrices live in [`.chezmoidata/mise.j
 | `codex:setup` | linux, windows | Start or restart the Codex app-server daemon |
 | `openchamber:setup` / `openchamber:uninstall` | linux, windows | Manage the OpenChamber startup service on port `3000` |
 | `zcode:setup` | linux | Install ZCode Desktop 4.1.2 on Debian-family amd64 or arm64; open it and sign in to use its account |
+| `openclaw:setup` | linux | Wrap and restart the existing OpenClaw gateway user service with managed shell settings and secrets; run `secrets:setup` first |
 | `t3code:setup` / `t3code:uninstall` | linux | Install T3 Code and its service, restart an existing service, or remove the service |
 | `muse:setup` | linux, windows | Install or update Meta's Muse Code CLI natively into `~/.local/bin` |
 | `dsh:setup` | linux, windows | Install the DeepSeek harness ACP bridge plugin into the `acp` profile and offer to add DeepSeek to a detected T3 Code installation on Linux. Use `mise run dsh:setup -- --yes` to accept automatically. |
