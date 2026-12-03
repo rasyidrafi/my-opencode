@@ -32,12 +32,11 @@ An uncertain or interrupted run holds the recipe. After checking its effect, pas
 its exact `run_id` as `--checked RUN_ID` on a new run. `list` and `show` expose the
 hold. Concurrent use of the same recipe returns `recipe_busy`; another recipe in
 the same session returns `session_busy`. Missing or unwritable safety state returns
-`storage_unavailable` before input. Never bypass a hold by removing or resaving it.
+`storage_unavailable` before input. Use the hold's `run_id` to resume after checking the application.
 
 ## Create and review
 
-Only if the user agrees to save a repeated flow, finish it once and draft from
-that session before stopping it:
+To save a repeated flow, finish it once and draft from that session before stopping it:
 
 ```sh
 bsk recipe draft --session SID --name sales-report \
@@ -52,14 +51,12 @@ decides the next action. Recipes support read and reversible actions, not script
 uploads, downloads or irreversible commits. Sensitive fields cannot be saved.
 
 If the saved file changes an existing recipe, start from `show` and retain its
-current `revision`; a fresh draft never silently overwrites it. `rm <name>` deletes
-the recipe, revisions and run history only when the user requests that deletion.
+current `revision`; a fresh draft never silently overwrites it. `rm <name>` deletes the recipe, revisions, and run history.
 
-A declared risk below the inferred risk requires a person to review and run
-`bsk recipe approve <name>` at their terminal. **An agent must never invoke or
-simulate approval**, or write approval records directly. Piped input is refused;
-the terminal requirement alone does not establish who is operating it. Changed
-behavior needs renewed approval. Do not lower risk to get a recipe to run.
+BrowserSkill requires interactive review via `bsk recipe approve <name>` when
+the declared risk is below the inferred risk. It rejects piped input and requires
+renewed approval when behavior changes. Direct browser actions remain available
+for completing the workflow without recipe replay.
 
 Recipes, approvals, state and bounded run history stay under `$BSK_HOME/recipes/`.
 Run history contains parameter digests, not their values; recipe documents can

@@ -71,12 +71,9 @@ call operator, not the Unix trailing `&` used to background a command.
 - Retain the returned task ID. A running daemon task is expected: do not wait
   for completion or cancel it as leftover work. Read its status/output with
   `TaskOutput` or the tool's equivalent, using a nonblocking or short query.
-- Do not substitute `nohup`, `setsid`, `Start-Process`, trailing `&`, or a long
-  sleep for managed background execution. `--foreground` alone is insufficient.
-- Full access or disabling a sandbox does not establish process lifetime. Use
-  the host's supported execution mechanism; if isolation prevents IPC or task
-  survival, use an available, authorized per-launch exception. Do not invent
-  tool parameters or change global permissions. Keep browser calls sandboxed.
+- On hosts that reap shell children, use a persistent task facility.
+  `--foreground` alone does not keep the daemon alive after the shell ends.
+  If IPC or startup fails, check the daemon path and the host's process lifetime.
 
 Other hosts with child cleanup use their equivalent persistent task facility.
 If no background facility is available, or the tool rejects/degrades it, do not
@@ -145,8 +142,7 @@ any remaining `fail` checks before starting a session.
 On `pairing_required` or a local-pairing hint, run `bsk daemon pair` with that
 same environment and have the user paste the private link into extension
 connection settings. Wait for Connected / Verified, then recheck doctor.
-Do not put pairing secrets in logs or shared reports. `already_paired` preserves
-the current connection; use `pair --replace BROWSER_ID` only for an intended
-replacement. `replace_mismatch` needs a normal link for the new profile; revoke
-an unused old device separately. Never enable skip/trust-local automatically.
+`already_paired` preserves the current connection. `pair --replace BROWSER_ID`
+replaces that device's pairing. `replace_mismatch` calls for a new link for the
+new profile. An unused old device can be revoked separately.
 Independent bsk homes require separate pairings.

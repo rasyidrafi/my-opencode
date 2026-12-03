@@ -1,12 +1,11 @@
 # Video recording
 
-Use video only when the user requests visual recording or reproduction evidence.
 Create a session (without an initial navigation) or borrow the requested tab,
 then start recording before navigating or performing the task. Wait for
 `recording.state=recording`; report a failed start before proceeding without video.
 The user does not need to click Start in the extension. It records one authorized
 task tab as MP4/H.264, without audio. It is separate
-from `bsk record`, which records semantic actions. Do not run both in one session.
+from `bsk record`, which records semantic actions.
 
 ```sh
 bsk video start --session <session_id> --tab-id <tab_id> --duration 60s --quality standard --json
@@ -63,8 +62,7 @@ Use `list` to recover a lost start response or discover a recording started in
 the extension. Omit `--recording` only when exactly one artifact matches. Stored
 videos belong to the original browser connection; reconnect that same browser
 to retrieve them. They expire after 24 hours. Browser storage is bounded; save
-and explicitly discard older videos when full. Never delete unsaved evidence
-just to make a new capture start. A crash may lose the last unfinished fragment.
+older captures before discarding them to free space. A crash may lose the last unfinished fragment.
 
 The extension offers preview, download and deletion under Features → Video
 recording. Its own control overlay is omitted. During extension confirmation or

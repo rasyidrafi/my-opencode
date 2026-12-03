@@ -288,9 +288,8 @@ If the target tab is inactive, select it within the Agent Window and sync before
 resizing. A fixed emulated viewport may need its own `emulate` adjustment; resize
 does not clear emulation or focus the window. When a resize reports an unconfirmed
 result, inspect its actual dimensions and sync before deciding what to do next.
-`evaluate` is a last resort: inspect JSON `.ok`, since a script exception can have
-CLI exit code 0. Never evaluate secrets. On a page that keeps changing, state what
-the script relies on with `--expect` rather than retrying; `--unverified` skips the
-page check entirely and comes last ([scripts](cooperation.md#scripts)). `record start` captures user actions;
-read its help first and never record banking, SSO or password-manager pages.
+Check the JSON `.ok` field from `evaluate`. A script exception can return CLI exit
+code 0. Use `--expect` to declare facts the script depends on for a changing page.
+`--unverified` skips the page check. See [script modes](cooperation.md#scripts).
+`record start` captures user actions. See its help for recording options.
 Use `bsk --help` to find navigation/history, tab, wait and window commands.

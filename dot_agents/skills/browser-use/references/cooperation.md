@@ -105,8 +105,7 @@ tool operation; verify business success from the application before deciding wha
 
 After hand-back, skip steps the person already completed and correct recoverable mistakes.
 Missing activity history does not block progress when application state proves the result.
-Request help only for an actual human requirement such as login or a CAPTCHA; do not ask the
-person to repeat completed help because an old action was revoked. Verify success from page evidence.
+Use help for steps that require the person. Verify completed steps from page evidence.
 
 Creation pins the task tab. Explicit creation, borrowing, selection or sync with `--tab-id`
 selects another task tab; human tab activation does not retarget operations. If the task tab
@@ -129,7 +128,7 @@ what a script relies on, so say it. Use the first of these that fits:
      stay exact; a child-frame navigation still revokes a strict context.
 2. **Declare nothing.** The whole page must still match the sync: pass `--observation ID` under
    target policy. Suitable only for pages that hold still.
-3. **`--unverified`, the last resort,** when what the script relies on cannot be stated.
+3. **`--unverified`** lets the script check its own preconditions.
 
 ```sh
 bsk evaluate 'submitOrder()' --session SID --context CONTEXT_ID \
@@ -150,8 +149,7 @@ Requires CLI, daemon, and extension protocol 2.0; incompatible peers below 2.0 a
 before handshake/dispatch. Update the CLI, restart its daemon and reload the matching
 extension together.
 
-After a refusal, read `observed_changes` and choose from the list above. Do not resubmit the
-same script in a sync loop, and do not reach for `--unverified` when a fact can be stated.
+After a refusal, read `observed_changes` and choose the mode that fits the script.
 
 ## File transfers
 

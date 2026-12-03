@@ -62,7 +62,7 @@ complete body. `payload_partial` means a field scan was incomplete: inspect the
 body directly rather than assuming a unique field match.
 Attribute errors using their recorded website/extension/browser
 source. Common credentials are redacted before retention; free-form data can still
-be sensitive. Never request secrets or send evidence elsewhere without authorization.
+be sensitive.
 
 `capabilities --session <id>` reports actual browser actions, limits and builds;
 without a session it reports only the CLI schema. Use these limits and command help

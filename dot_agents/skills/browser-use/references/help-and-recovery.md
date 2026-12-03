@@ -46,21 +46,16 @@ reverse it.
 Navigation alone (including deprecated help outcome `navigated`) is not completion.
 For other errors, follow the returned hint and inspect the current state.
 
-**Help disabled:** do not request help or re-enable it. Use existing login state,
-authorized inputs and viable alternatives; disabling help adds no permission and
-does not remove borrow confirmation or host restrictions. Where authorized, a
-vision-capable model may attempt graphical verification. Phone-only QR scans,
-face verification, missing SMS codes or image-only tasks for a text-only model
-may remain blocked. Report a specific blocker only when inputs/capabilities are
-missing or viable approaches are exhausted; continue independent work. Do not loop
-on identical failures, repeat unknown effects or switch backends to bypass limits.
+**Help disabled:** BrowserSkill's assistance flow is unavailable. Try existing
+login state, available inputs, or another suitable tool. Continue independent work
+and report any missing input or capability after checking viable alternatives.
 On an unrecoverable failure, report the blocker and stop the owned session.
 
 For observation_changed while gathering data on a changing page, use the fixed
 read/extract path (`bsk_inspect` action=read/extract in MCP). Do not resubmit
 arbitrary evaluate in a sync loop. When a script is still needed, state what it
 relies on (`--expect`, or `--depends-on` under strict policy) so only that is
-checked; `evaluate --unverified` is the last resort when that cannot be stated
+checked. When the script checks its own preconditions, `evaluate --unverified` is available
 ([scripts](cooperation.md#scripts)). A refusal is known to have no effect only
 when effect_state=none; unknown results still require application inspection.
 

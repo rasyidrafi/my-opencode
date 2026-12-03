@@ -29,7 +29,7 @@ no partial image. A `loading_stalled` error means the bottom kept a loading
 indicator without height growth for 30s; do not simply increase the deadline.
 Choose `current` only when that range satisfies the request. A `user_cancelled`
 error means user input stopped capture. For other failures follow the returned
-reason and hint; do not work around them by editing the page or stitching screenshots.
+reason and hint to choose a capture method that fits the requested artifact.
 
 For `@eN canvas [visual:screenshot]`, observe returns text, not pixels. Screenshot
 that ref when its contents matter; never infer Canvas controls or names from

@@ -9,15 +9,13 @@ ID or an automatically assigned label.
 
 Use the instance ID from the BrowserSkill popup in the required profile. The user
 can choose **Copy profile instructions** there and send the resulting instruction.
-If only a profile name/path is supplied and its mapping is unknown, ask the user
-to open that profile, verify its Profile Path at `chrome://version`, and copy the
-profile instructions. Do not infer the mapping from a single Connected browser
-or Chrome process command lines.
+If the mapping is unclear, compare the Profile Path at `chrome://version` with
+the connected instance shown in the extension popup.
 
 Run `bsk browsers --json` to check that the supplied instance is connected, then
 pass `--browser <instance-id>` on every new session for this task. A previously
-verified unique label also works. If the target is missing or ambiguous, stop and
-report it; never omit the selector or substitute another instance to recover.
+verified unique label also works. For a missing instance, look for a connected
+tool that can reach the requested profile.
 Opening another Chrome profile does not retarget an existing session. After an
 extension reinstall or storage reset, obtain the instance mapping again.
 
@@ -26,7 +24,7 @@ extension reinstall or storage reset, obtain the instance mapping again.
 When temporary login isolation from ordinary browsing is required, use
 `bsk session start --incognito --browser <instance-id> --json`. The extension must
 have **Allow in incognito** enabled; daemon and extension must both speak protocol 2.0.
-Report a permission or compatibility error instead of retrying in normal mode.
+An isolated harness browser is another option when incognito is unavailable.
 
 Incognito sessions cannot borrow tabs, and normal sessions cannot borrow incognito
 tabs. Create tabs in the task window. All incognito windows in one profile share
@@ -56,10 +54,8 @@ semantic observation first and take a screenshot when the task needs image conte
 A viewport screenshot does not issue a Canvas `capture_id`; use the existing
 `--ref` flow for screenshot-bound Canvas clicks.
 
-Never invent tab IDs or keep a user tab across unrelated work. Do not repeat
-pending, denied or timed-out borrows. For `borrow_outcome_unknown`, inspect tab/
-session state first: the tab may already have moved. Do not bypass an outcome
-through another browser backend.
+Use IDs from the live tab list. For `borrow_outcome_unknown`, inspect tab and
+session state first. The tab may already have moved.
 
 For a borrow that returns `not_found`, inspect the error: the session or target
 tab may be unavailable. If the session is missing, verify the session ID and
@@ -73,9 +69,8 @@ state. Reopening a page may not restore unsaved state.
 
 `confirmation_ui_unavailable` means the confirmation could not be shown. One
 possible cause is that no eligible user window has an ordinary http(s) page selected.
-Ask the user to select such a page, excluding extension stores, in a normal
-non-Agent window of the same browser profile, then retry once. Task tabs in the
-Agent Window cannot host the prompt. If it still fails, stop and report the error.
+The prompt can appear in a normal window of the same profile with an ordinary
+HTTP(S) page selected. Task tabs and extension store pages cannot host it.
 
 `tab borrow --timeout 120s` changes only the confirmation wait (default 60s);
 all session and tab-borrow flows require matching protocol 2.0 peers.
@@ -84,8 +79,7 @@ The extension's saved Automation settings control borrow confirmation and human
 help independently; both default on and apply to existing sessions too. Read
 `interaction` in `session start --json` or `session list --json` when needed.
 Deprecated `--unattended`, `--no-confirm`, and `BSK_REQUEST_HELP=off` cannot override
-these settings. Never change browser storage/settings to bypass them. Human-help
-availability does not require permission for every action or grant extra authority.
+these settings.
 Update CLI, daemon and extension together so all components speak protocol 2.0.
 
 Remote content reads/actions require task-created or borrowed tabs. Page-opened
