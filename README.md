@@ -52,7 +52,6 @@ Task definitions, arguments, and platform matrices live in [`.chezmoidata/mise.j
 | `codex:setup` | linux, windows | Start or restart the Codex app-server daemon |
 | `openchamber:setup` / `openchamber:uninstall` | linux, windows | Manage the OpenChamber startup service on port `3000` |
 | `zcode:setup` | linux | Install ZCode Desktop 4.1.2 on Debian-family amd64 or arm64; open it and sign in to use its account |
-| `openclaw:setup` | linux | Wrap and restart the existing OpenClaw gateway user service with managed shell settings and secrets; run `secrets:setup` first |
 | `t3code:setup` / `t3code:uninstall` | linux | Install T3 Code and its service, restart an existing service, or remove the service |
 | `muse:setup` | linux, windows | Install or update Meta's Muse Code CLI natively into `~/.local/bin` |
 | `dsh:setup` | linux, windows | Install the DeepSeek harness ACP bridge plugin into the `acp` profile and offer to add DeepSeek to a detected T3 Code installation on Linux. Use `mise run dsh:setup -- --yes` to accept automatically. |
@@ -86,7 +85,6 @@ Task definitions, arguments, and platform matrices live in [`.chezmoidata/mise.j
   - `provider:default` uses `RAWROUTE_BASE_URL` / `RAWROUTE_API_KEY`; `provider:local` uses `RAWROUTE_LOCAL_BASE_URL` / `RAWROUTE_LOCAL_API_KEY`.
   - Both tasks use the source checkout from the machine's Chezmoi configuration.
   - DSH's `acp` profile receives the same model catalog. Launch it with `node ~/.config/dsh/acp.mjs` to open sessions on RawRoute. The launcher strips all ACP MCP server registrations and disables DSH's MCP resource tools. The initial model is `gpt-base` unless `DSH_MODEL` is set. Restart an existing DSH process after switching endpoints. DSH stored credentials take precedence over environment variables. The pi-ai adapter supports text and image input.
-  - OpenClaw's existing RawRoute provider in `~/.openclaw/openclaw.json` receives the shared catalog on `chezmoi apply`. The config must be JSON. Add the provider in OpenClaw first, with its endpoint and credentials. Chezmoi replaces its model list and preserves the provider connection settings and agent model selections. The catalog maps text/image input, reasoning, tools, temperature, and token limits. OpenClaw’s PDF tool can send extracted text and page images to RawRoute.
 - **Muse Code**: Chezmoi sets `agents.execution_capacity` to `1` in `~/.config/muse/settings.json`, seeding the required `schema_version` when missing and preserving other settings.
 - **Skills & Userscripts**:
   - Shared skills are deployed under `~/.agents/skills/` (`whatsapp`, `filen-s3`, `you-search`, `computer-use`, `browser-use`, `t3code-delegation`, `opensrc`, `classification`). OpenCode skills are deployed under `~/.config/opencode/skills/` (`coding-workflow`, `openchamber-delegation`).

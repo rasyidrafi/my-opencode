@@ -367,14 +367,6 @@
         "androidCleanEnv": false
       },
       {
-        "name": "openclaw:setup",
-        "description": "Load managed environment in the existing OpenClaw gateway user service and restart it",
-        "script": "openclaw/setup.mjs",
-        "args": "",
-        "platforms": ["linux"],
-        "androidCleanEnv": false
-      },
-      {
         "name": "t3code:setup",
         "description": "Install T3 Code and its service, or restart the existing service",
         "script": "t3code/setup.mjs",

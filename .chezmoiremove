@@ -19,3 +19,6 @@
 .config/desktop/TASKBAR.md
 .agents/skills/browser-use/references/isolated.md
 .agents/skills/browser-use/references/user-browser.md
+.config/openclaw/setup.mjs
+.config/openclaw/service.sh
+.config/systemd/user/openclaw-gateway.service.d/my-opencode-environment.conf
