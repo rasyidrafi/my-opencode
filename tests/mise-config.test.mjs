@@ -53,10 +53,10 @@ test('Linux and Windows use the shared desktop tool defaults', { skip: !availabl
   assert.equal(tools(linux).length, 22);
   assert.ok(tools(linux).includes('"github:Tencent/BrowserSkill" = "cli-v0.6.0"'));
   assert.ok(!tools(linux).some(line => line.startsWith('"agy"')));
-  assert.ok(tools(linux).includes('"opencode" = { version = "2.4.3", allow_builds = ["@opencode/cli"], allow_low_downloads = true }'));
+  assert.ok(tools(linux).includes('"opencode" = { version = "2.4.4", allow_builds = ["@opencode/cli"], allow_low_downloads = true }'));
   assert.ok(tools(linux).includes('"npm:@openchamber/web" = "2.8.2"'));
-  assert.ok(tools(linux).includes('"npm:zcode-acp-server" = "0.100.0"'));
-  assert.ok(windows.includes('"npm:zcode-acp-server" = "0.100.0"'));
+  assert.ok(tools(linux).includes('"npm:zcode-acp-server" = "0.103.1"'));
+  assert.ok(windows.includes('"npm:zcode-acp-server" = "0.103.1"'));
   assert.ok(!tools(render('android')).some(line => line.includes('npm:zcode-acp-server')));
   assert.ok(!tools(render('android')).some(line => /^"(opencode|npm:@openchamber\/web)"/.test(line)));
   assert.ok(linux.includes('[settings.npm]\nshell_out = true'));

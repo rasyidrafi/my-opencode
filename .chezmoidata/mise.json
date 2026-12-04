@@ -41,7 +41,7 @@
           "linux",
           "windows"
         ],
-        "version": "2026.11.2"
+        "version": "2026.12.0"
       },
       {
         "package": "ffmpeg",
@@ -76,7 +76,7 @@
             "amd64": "521e8949289b00159a310ffa9fb54afa4de47a4dbca6abd6494c47105c732154"
           }
         },
-        "version": "2.106.0"
+        "version": "2.106.1"
       },
       {
         "package": "kubectl",
@@ -123,7 +123,7 @@
           "linux",
           "windows"
         ],
-        "version": "2.4.3",
+        "version": "2.4.4",
         "options": "allow_builds = [\"@opencode/cli\"], allow_low_downloads = true"
       },
       {
@@ -132,7 +132,7 @@
           "linux",
           "windows"
         ],
-        "version": "12.25.1"
+        "version": "12.26.0"
       },
       {
         "package": "uv",
@@ -140,7 +140,7 @@
           "linux",
           "windows"
         ],
-        "version": "0.13.10"
+        "version": "0.13.12"
       },
       {
         "package": "yarn",
@@ -181,7 +181,7 @@
           "windows",
           "android"
         ],
-        "version": "0.172.0",
+        "version": "0.174.0",
         "android": {
           "template": "mise/termux-codex",
           "version": "0.167.2",
@@ -202,7 +202,7 @@
       {
         "package": "npm:zcode-acp-server",
         "platforms": ["linux", "windows"],
-        "version": "0.100.0"
+        "version": "0.103.1"
       },
       {
         "package": "github:Tencent/BrowserSkill",

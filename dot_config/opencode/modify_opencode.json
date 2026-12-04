@@ -18,7 +18,7 @@
 {{- $managedPackages := list -}}
 {{- $managedNames := list -}}
 {{- $managedPaths := list -}}
-{{- $retiredPlugins := list "@rasyid_rafi/opencode-antigravity" (joinPath .chezmoi.destDir "projects" "opencode-antigrvity") -}}
+{{- $retiredPlugins := list "@rasyid_rafi/opencode-antigravity" "@rasyid_rafi/opencode-muse" (joinPath .chezmoi.destDir "projects" "opencode-antigrvity") -}}
 {{- range concat $managedPlugins $retiredPlugins -}}
   {{- $specifier := . -}}
   {{- if kindIs "map" . -}}{{- $specifier = get . "package" | default "" -}}{{- end -}}
