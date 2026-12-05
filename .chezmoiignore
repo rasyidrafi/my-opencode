@@ -1,4 +1,7 @@
 README.md
+{{ if not (and (eq .chezmoi.os "linux") (stat "/sys/class/dmi/id/sys_vendor") (stat "/sys/class/dmi/id/board_name") (stat "/sys/bus/acpi/devices/ESSX8326:00") (eq (trim (include "/sys/class/dmi/id/sys_vendor")) "Infinix") (eq (trim (include "/sys/class/dmi/id/board_name")) "EM_IC325_200B_V1.0 20211012")) }}
+restart-audio.sh
+{{ end }}
 tests/**
 userscripts/**
 .config/github/setup.test.mjs

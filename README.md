@@ -736,6 +736,8 @@ Debian 13 amd64 kernel `6.12.118+deb13-amd64` only. Other boards, kernel ABIs
 and Secure Boot systems are skipped; setup never builds, reloads a module or
 reboots the laptop. See the [driver guide](https://github.com/rasyidrafi/inbook-x2-audio#readme)
 for verification, kernel upgrades and rollback.
+On that same board, `chezmoi apply` installs `~/restart-audio.sh` to reset
+PipeWire and WirePlumber when audio drops out, without sudo or reboot.
 
 XFCE Custom DPI also scales the Mint panel, tray, Whisker menu, desktop icons,
 Thunar sidebar, and selected XFWM distances. The panel and its icons use
