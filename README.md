@@ -50,7 +50,7 @@ Task definitions, arguments, and platform matrices live in [`.chezmoidata/mise.j
 | --- | --- | --- |
 | `provider:default` / `provider:local` | linux, windows, android | Switch Codex, OpenCode, and the DSH ACP profile between RawRoute endpoints |
 | `codex:setup` | linux, windows | Start or restart the Codex app-server daemon |
-| `openchamber:setup` / `openchamber:uninstall` | linux, windows | Manage the OpenChamber startup service on port `3000` |
+| `openchamber:setup` / `openchamber:uninstall` | linux, windows | Manage OpenChamber startup (Linux: port `3563` with an Nginx proxy on `3000`; Windows: port `3000`) |
 | `zcode:setup` | linux | Install ZCode Desktop 4.1.2 on Debian-family amd64 or arm64; open it and sign in to use its account |
 | `t3code:setup` / `t3code:uninstall` | linux | Install T3 Code and its service, restart an existing service, or remove the service |
 | `muse:setup` | linux, windows | Install or update Meta's Muse Code CLI natively into `~/.local/bin` |
@@ -78,7 +78,7 @@ Task definitions, arguments, and platform matrices live in [`.chezmoidata/mise.j
 
 ## AI Tools, Providers & Skills
 
-- **OpenCode & OpenChamber**: Run `opencode` for CLI or `openchamber --port 3000` for Web.
+- **OpenCode & OpenChamber**: Run `opencode` for CLI. On Linux, `mise run openchamber:setup` requires Nginx and exposes OpenChamber through a loopback proxy on port `3000` (upstream `3563`); passwordless access through Tailscale relies on tailnet access controls. Windows uses port `3000` directly.
   - Agent profiles (`build` default, `general`, `explore`, `reviewer`; `plan` disabled) are generated from [`dot_config/opencode/plugins/my-opencode/agent-policy.json`](dot_config/opencode/plugins/my-opencode/agent-policy.json).
   - The local plugin `local.my-opencode` ([`dot_config/opencode/plugins/my-opencode/`](dot_config/opencode/plugins/my-opencode)) registers `read_media` and removes `opencode_worktree_remove`. Restart the OpenCode server after editing imported plugin modules.
 - **RawRoute & Codex**: Model metadata lives in [`.chezmoidata/rawroute.json`](.chezmoidata/rawroute.json) (`gpt-base`, `gpt-core`, `gpt-peak`, `base-alpha`, `base-beta`, `base-charlie`). Codex defaults (`gpt-6-luna`, `xhigh`) are managed by [`dot_codex/modify_config.toml`](dot_codex/modify_config.toml).

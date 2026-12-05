@@ -55,7 +55,7 @@ test('Linux preserves native startup commands and stops on a failed command', ()
 test('Linux first-time OpenChamber setup resolves global OpenCode and runs the enable sequence directly', t => {
   const fixture = fakeGlobalOpencode(t);
   const calls = [];
-  setup('openchamber', { platform: 'linux', env: { PATH: '/usr/bin' }, execute: (command, args, options) => {
+  setup('openchamber', { platform: 'linux', configureProxy: () => {}, env: { PATH: '/usr/bin' }, execute: (command, args, options) => {
     calls.push({ command, args, options });
     if (command === 'mise') return { status: 0, stdout: fixture.listing };
     if (args[0] === 'startup') return { status: 0, stdout: JSON.stringify({ enabled: false }) };
@@ -66,7 +66,7 @@ test('Linux first-time OpenChamber setup resolves global OpenCode and runs the e
     ['openchamber', ['startup', 'status', '--json']],
     ['openchamber', ['startup', 'disable']],
     ['openchamber', ['stop', '--port', '3000']],
-    ['openchamber', ['startup', 'enable', '--port', '3000']],
+    ['openchamber', ['startup', 'enable', '--port', '3563']],
   ]);
   assert.equal(calls.at(-1).options.env.OPENCODE_BINARY, fixture.binary);
   assert.equal(calls.at(-1).options.env.PATH, '/usr/bin');
@@ -80,7 +80,7 @@ test('Linux OpenChamber setup resolves the current Mise npm bin layout', t => {
   fs.mkdirSync(path.dirname(binary), { recursive: true });
   fs.writeFileSync(binary, '#!/bin/sh\n');
   const calls = [];
-  setup('openchamber', { platform: 'linux', env: { PATH: '/usr/bin' }, execute: (command, args, options) => {
+  setup('openchamber', { platform: 'linux', configureProxy: () => {}, env: { PATH: '/usr/bin' }, execute: (command, args, options) => {
     calls.push({ command, args, options });
     if (command === 'mise') return { status: 0, stdout: JSON.stringify({ opencode: [{ version: '2.3.0', installed: true, install_path: installPath }] }) };
     if (args[0] === 'startup') return { status: 0, stdout: JSON.stringify({ enabled: false }) };
@@ -92,7 +92,7 @@ test('Linux OpenChamber setup resolves the current Mise npm bin layout', t => {
 test('Linux OpenChamber setup leaves the environment alone without a global OpenCode', () => {
   const calls = [];
   const env = { PATH: '/usr/bin', OPENCODE_BINARY: '/custom/opencode' };
-  setup('openchamber', { platform: 'linux', env, execute: (command, args, options) => {
+  setup('openchamber', { platform: 'linux', configureProxy: () => {}, env, execute: (command, args, options) => {
     calls.push({ command, args, options });
     if (command === 'mise') return { status: 0, stdout: '{}' };
     if (args[0] === 'startup') return { status: 0, stdout: JSON.stringify({ enabled: false }) };
@@ -109,7 +109,7 @@ test('Linux existing OpenChamber setup schedules the update asynchronously with 
     HOME: '/home/user', XDG_RUNTIME_DIR: '/run/user/1000', PATH: '/home/user/.local/bin',
     OPENCODE_BINARY: '/old/opencode/2.2.6/node_modules/.bin/opencode',
   };
-  setup('openchamber', { platform: 'linux', env, execute: (command, args, options) => {
+  setup('openchamber', { platform: 'linux', configureProxy: () => {}, env, execute: (command, args, options) => {
     calls.push({ command, args, options });
     if (command === 'mise') return { status: 0, stdout: fixture.listing };
     if (args[0] === 'startup') return { status: 0, stdout: JSON.stringify({ enabled: true }) };

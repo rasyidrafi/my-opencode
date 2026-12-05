@@ -4,6 +4,16 @@ set -euo pipefail
 unit=openchamber.service
 user_units="$HOME/.config/systemd/user"
 
+if [[ -e $user_units/openchamber-proxy.service ]]; then
+  if systemctl --user show-environment >/dev/null 2>&1; then
+    systemctl --user disable --now openchamber-proxy.service
+  else
+    systemctl --user --no-reload disable openchamber-proxy.service
+  fi
+  rm -f -- "$user_units/openchamber-proxy.service"
+  rm -rf -- "$HOME/.config/openchamber-proxy"
+fi
+
 if systemctl --user show-environment >/dev/null 2>&1; then
   load_state=$(systemctl --user show "$unit" --property=LoadState --value)
   if [[ $load_state != not-found ]]; then
@@ -46,7 +56,7 @@ is_openchamber_server() {
       --port=*) port=${args[index]#*=} ;;
     esac
   done
-  [[ $port == 3000 ]]
+  [[ $port == 3000 || $port == 3563 ]]
 }
 
 pids=()
@@ -71,4 +81,4 @@ for pid in "${pids[@]}"; do
   fi
 done
 
-echo 'OpenChamber startup removed and port 3000 server stopped.'
+echo 'OpenChamber startup and proxy removed; servers on ports 3000 and 3563 stopped.'

@@ -521,7 +521,7 @@
       },
       {
         "name": "openchamber:setup",
-        "description": "Replace OpenChamber on port 3000 with its native user startup service",
+        "description": "Set up OpenChamber startup and its local proxy (Linux: ports 3563 and 3000)",
         "script": "services/setup.mjs",
         "args": " openchamber",
         "platforms": [
