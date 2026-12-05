@@ -1,12 +1,12 @@
 ---
 name: you-search
-description: Search the web, retrieve live news, or scrape and read public
-  website content through You.com. Use when you need web research, current
-  events, targeted domain or file searches, query-relevant excerpts, full-page
-  content, or batch extraction from known URLs.
+description: Fallback web search, live news, and public page extraction through
+  You.com. Prefer suitable search and retrieval tools provided by the harness.
 ---
 
 # Search, news, and page extraction
+
+Use suitable harness tools first. Use You.com only when those tools are unavailable or cannot perform the required search or extraction.
 
 Use the You.com REST APIs with `curl`. `YDC_API_KEY` must be configured in the environment. Send it as `X-API-Key`; never print the key. If it is missing, report that it must be set.
 

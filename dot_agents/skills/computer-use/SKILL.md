@@ -1,11 +1,11 @@
 ---
 name: computer-use
-description: Operate native desktop applications on Windows, macOS, or Linux through the cua-driver CLI. Use for GUI tasks involving application windows, controls, menus, or desktop input. Use browser-use for browser automation.
+description: Fallback desktop automation with cua-driver on Windows, macOS, or Linux. Prefer suitable computer-use tools provided by the harness.
 ---
 
 # Computer Use
 
-Use the `cua-driver` CLI for native desktop interaction. Route browser tasks to [browser-use](../browser-use/SKILL.md).
+Use suitable computer-use tools provided by the harness first. Use `cua-driver` when those tools are unavailable or cannot perform the task, or when the user explicitly requests it. Once using `cua-driver`, keep the authorized GUI workflow there, including in browser windows. Do not switch to Playwriter or ask the user to enable its extension. If `cua-driver` cannot perform a step, report the actual blocker and ask before switching tools.
 
 ## Prerequisite
 
@@ -22,6 +22,12 @@ Use `cua-driver list-tools` and `cua-driver describe <tool>` to check unfamiliar
 - Find the intended app and window with `list_apps` and `list_windows`; use `launch_app` when opening the app is part of the task.
 - Take `pid` and `window_id` from live results. On Windows, packaged apps may launch through an AUMID and have a separate window-host process; use the returned live window identity rather than a launcher stub's PID.
 - Keep one task-specific, non-default `session` label across calls that accept it. A session does not isolate application state, desktop focus, or keyboard input. Avoid competing controllers on the same desktop.
+
+## Work in a browser window
+
+Use the intended browser window and its existing login when authorized. Use ordinary GUI input: navigate through the address bar, inspect the page with `get_window_state` and screenshots, and click or type in the browser just as in any other app. Verify the destination and the result in that window.
+
+Ordinary window input needs neither Playwriter nor programmatic profile attachment. Do not attach to the browser's debugging interface, click the Playwriter extension to grant tab access, or bypass OS, driver, or site permission prompts. Preserve unrelated tabs and settings.
 
 ## Observe, act, verify
 

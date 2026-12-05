@@ -7,6 +7,7 @@
 .config/opencode/plugins/my-opencode/agents.js
 .config/opencode/agents/multi_reviewer.md
 .agents/skills/openchamber-delegation/model-routing.md
+.agents/skills/openchamber-delegation/SKILL.md
 .config/opencode/plugins/my-opencode/fusion.js
 .config/opencode/plugins/my-opencode/fusion.json
 .config/opencode/plugins/my-opencode/simulated.js
@@ -15,3 +16,9 @@
 .pi/agent/models-store.json
 .pi/agent/settings.json
 .pi/agent/auth.json
+.config/desktop/TASKBAR.md
+.agents/skills/browser-use/references/isolated.md
+.agents/skills/browser-use/references/user-browser.md
+.config/openclaw/setup.mjs
+.config/openclaw/service.sh
+.config/systemd/user/openclaw-gateway.service.d/my-opencode-environment.conf

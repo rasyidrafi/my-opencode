@@ -14,7 +14,7 @@
         "tools": true,
         "temperature": true,
         "reasoning": true,
-        "context": 1000000,
+        "context": 512000,
         "maxOutput": 128000
       },
       "base-beta": {
@@ -30,7 +30,7 @@
         "tools": true,
         "temperature": true,
         "reasoning": true,
-        "context": 1000000,
+        "context": 272000,
         "maxOutput": 128000
       },
       "base-charlie": {
@@ -46,14 +46,15 @@
         "tools": true,
         "temperature": true,
         "reasoning": true,
-        "context": 1000000,
+        "context": 272000,
         "maxOutput": 128000
       },
       "gpt-base": {
         "name": "GPT Base",
         "input": [
           "text",
-          "image"
+          "image",
+          "pdf"
         ],
         "output": [
           "text"
@@ -61,14 +62,15 @@
         "tools": true,
         "temperature": true,
         "reasoning": true,
-        "context": 1000000,
+        "context": 512000,
         "maxOutput": 128000
       },
       "gpt-core": {
         "name": "GPT Core",
         "input": [
           "text",
-          "image"
+          "image",
+          "pdf"
         ],
         "output": [
           "text"
@@ -76,14 +78,15 @@
         "tools": true,
         "temperature": true,
         "reasoning": true,
-        "context": 640000,
+        "context": 272000,
         "maxOutput": 128000
       },
       "gpt-peak": {
         "name": "GPT Peak",
         "input": [
           "text",
-          "image"
+          "image",
+          "pdf"
         ],
         "output": [
           "text"
@@ -91,7 +94,7 @@
         "tools": true,
         "temperature": true,
         "reasoning": true,
-        "context": 400000,
+        "context": 272000,
         "maxOutput": 128000
       }
     }

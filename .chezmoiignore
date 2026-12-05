@@ -1,3 +1,4 @@
+AGENTS.md
 README.md
 {{ if not (and (eq .chezmoi.os "linux") (stat "/sys/class/dmi/id/sys_vendor") (stat "/sys/class/dmi/id/board_name") (stat "/sys/bus/acpi/devices/ESSX8326:00") (eq (trim (include "/sys/class/dmi/id/sys_vendor")) "Infinix") (eq (trim (include "/sys/class/dmi/id/board_name")) "EM_IC325_200B_V1.0 20211012")) }}
 restart-audio.sh
@@ -13,11 +14,9 @@ userscripts/**
 .config/skills/setup.test.mjs
 .config/services/setup.test.mjs
 .local/share/my-opencode/optional-skills/tests/**
-.config/secrets/README.md
 .config/secrets/setup.test.mjs
 .config/secrets/windows.test.mjs
 .config/secrets/generated/**
-.config/tailscale/README.md
 .config/tailscale/setup.test.mjs
 .config/chrome/setup.test.mjs
 .config/muse/setup.test.mjs
@@ -31,5 +30,6 @@ userscripts/**
 .config/docker-forward/*_test.py
 .config/docker-forward/__pycache__/**
 .config/rawroute/setup.test.mjs
+.config/rawroute/source.json
 .config/rawroute/local-enabled
 .config/rawroute/.switch.lock

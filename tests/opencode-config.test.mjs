@@ -58,13 +58,17 @@ function expectedAgentFrontmatter(name) {
   return frontmatter;
 }
 
-test('managed OpenChamber delegation skill replaces the old two-file installation', t => {
+test('chezmoi migrates the OpenChamber delegation skill from the global location to OpenCode', t => {
   const { applyAll, home } = fixture(t);
-  const source = path.join(repository, 'dot_agents/skills/openchamber-delegation');
-  const target = path.join(home, '.agents/skills/openchamber-delegation');
-  fs.mkdirSync(target, { recursive: true });
-  fs.writeFileSync(path.join(target, 'model-routing.md'), 'retired');
+  const source = path.join(repository, 'dot_config/opencode/skills/openchamber-delegation');
+  const target = path.join(home, '.config/opencode/skills/openchamber-delegation');
+  const legacy = path.join(home, '.agents/skills/openchamber-delegation');
+  fs.mkdirSync(legacy, { recursive: true });
+  fs.writeFileSync(path.join(legacy, 'SKILL.md'), 'retired');
+  fs.writeFileSync(path.join(legacy, 'model-routing.md'), 'retired');
   applyAll();
+  assert.equal(fs.existsSync(path.join(legacy, 'SKILL.md')), false);
+  assert.equal(fs.existsSync(path.join(legacy, 'model-routing.md')), false);
   assert.deepEqual(fs.readdirSync(target), ['SKILL.md']);
   const coding = fs.readFileSync(path.join(home, '.config/opencode/skills/coding-workflow/SKILL.md'), 'utf8');
   assert.match(coding, /`openchamber-delegation`/);
@@ -74,6 +78,21 @@ test('managed OpenChamber delegation skill replaces the old two-file installatio
   assert.match(skill, /ownWork: true/);
   assert.match(skill, /returnResult: true/);
   assert.match(skill, /not a permission sandbox/);
+});
+
+test('chezmoi installs the WhatsApp skill and its reference globally', t => {
+  const { applyAll, home } = fixture(t);
+  const source = path.join(repository, 'dot_agents/skills/whatsapp');
+  const target = path.join(home, '.agents/skills/whatsapp');
+  applyAll();
+
+  const skill = fs.readFileSync(path.join(target, 'SKILL.md'), 'utf8');
+  assert.equal(skill, fs.readFileSync(path.join(source, 'SKILL.md'), 'utf8'));
+  assert.match(skill, /^---\nname: whatsapp\ndescription: Use when .+\n---/);
+  const reference = skill.match(/\[REST API reference\]\(([^)]+)\)/)?.[1];
+  assert.equal(reference, 'references/rest-api.md');
+  assert.equal(fs.readFileSync(path.join(target, reference), 'utf8'),
+    fs.readFileSync(path.join(source, reference), 'utf8'));
 });
 
 test('applying retires explicit local plugin paths without changing other plugins', t => {
@@ -86,16 +105,15 @@ test('applying retires explicit local plugin paths without changing other plugin
     others[1],
   ] }));
   const first = apply();
-  assert.deepEqual(JSON.parse(read('opencode.json')).plugins, [...others]);
+  assert.deepEqual(JSON.parse(read('opencode.json')).plugins, others);
   assert.deepEqual(apply(), first);
 });
 
-test('applying retires retired plugin packages and paths', t => {
+test('applying removes Antigravity packages and paths', t => {
   const { apply, put, read, home } = fixture(t);
   put('opencode.json', JSON.stringify({ plugins: [
-    '@rasyid_rafi/opencode-muse',
-    '@rasyid_rafi/opencode-muse@0.1.2',
     '@rasyid_rafi/opencode-antigravity@1.0.0',
+    { package: '@rasyid_rafi/opencode-antigravity@0.8.0', options: { keep: false } },
     managedAntigravity(home),
     'another-plugin',
     { package: 'custom-plugin', options: { keep: true } },
@@ -108,25 +126,25 @@ test('applying retires retired plugin packages and paths', t => {
   assert.deepEqual(apply(), first);
 });
 
-test('applying retires a local checkout of a retired plugin without changing other plugins', t => {
+test('applying retires Muse packages and local checkout duplicates', t => {
   const { apply, put, read, home } = fixture(t);
   const checkout = path.join(home, 'projects', 'opencode-muse');
   fs.mkdirSync(checkout, { recursive: true });
   fs.writeFileSync(path.join(checkout, 'package.json'), JSON.stringify({ name: '@rasyid_rafi/opencode-muse', version: '0.1.4' }));
   const others = ['another-plugin', { package: 'custom-plugin', options: { keep: true } }];
-  put('opencode.json', JSON.stringify({ plugins: [checkout, ...others] }));
+  put('opencode.json', JSON.stringify({ plugins: [checkout, '@rasyid_rafi/opencode-muse@0.1.2', { package: '@rasyid_rafi/opencode-muse@0.1.12' }, ...others] }));
   const first = apply();
-  assert.deepEqual(JSON.parse(read('opencode.json')).plugins, [...others]);
+  assert.deepEqual(JSON.parse(read('opencode.json')).plugins, others);
   assert.deepEqual(apply(), first);
 });
 
-test('applying retires a missing local checkout of a retired plugin by directory name', t => {
+test('applying removes a missing retired checkout by directory name', t => {
   const { apply, put, read, home } = fixture(t);
-  const checkout = path.join(home, 'projects', 'opencode-muse');
+  const checkout = path.join(home, 'projects', 'opencode-antigravity');
   const others = ['another-plugin'];
   put('opencode.json', JSON.stringify({ plugins: [checkout, ...others] }));
   const first = apply();
-  assert.deepEqual(JSON.parse(read('opencode.json')).plugins, [...others]);
+  assert.deepEqual(JSON.parse(read('opencode.json')).plugins, others);
   assert.deepEqual(apply(), first);
 });
 
@@ -142,13 +160,9 @@ test('applying keeps a local checkout that is not a retired package', t => {
   assert.deepEqual(apply(), first);
 });
 
-test('applying retires object plugin entries for retired packages and local paths', t => {
+test('applying replaces object plugin entries for managed local paths', t => {
   const { apply, put, read, home } = fixture(t);
-  const muse = path.join(home, 'projects', 'opencode-muse');
-  fs.mkdirSync(muse, { recursive: true });
-  fs.writeFileSync(path.join(muse, 'package.json'), JSON.stringify({ name: '@rasyid_rafi/opencode-muse', version: '0.1.4' }));
   put('opencode.json', JSON.stringify({ plugins: [
-    { package: muse },
     managedAntigravity(home),
     'another-plugin',
   ] }));
@@ -293,12 +307,12 @@ test('RawRoute includes managed models with configured names and limits, without
   const models = JSON.parse(read('opencode.json')).providers.rawroute.models;
   assert.deepEqual(Object.keys(models).sort(), ['base-alpha', 'base-beta', 'base-charlie', 'gpt-base', 'gpt-core', 'gpt-peak']);
   for (const [id, name, context, output, input] of [
-    ['base-alpha', 'Base Alpha', 1000000, 128000, ['text', 'image', 'pdf']],
-    ['base-beta', 'Base Beta', 1000000, 128000, ['text', 'image', 'pdf']],
-    ['base-charlie', 'Base Charlie', 1000000, 128000, ['text', 'image', 'pdf']],
-    ['gpt-base', 'GPT Base', 1000000, 128000, ['text', 'image']],
-    ['gpt-core', 'GPT Core', 640000, 128000, ['text', 'image']],
-    ['gpt-peak', 'GPT Peak', 400000, 128000, ['text', 'image']],
+    ['base-alpha', 'Base Alpha', 512000, 128000, ['text', 'image', 'pdf']],
+    ['base-beta', 'Base Beta', 272000, 128000, ['text', 'image', 'pdf']],
+    ['base-charlie', 'Base Charlie', 272000, 128000, ['text', 'image', 'pdf']],
+    ['gpt-base', 'GPT Base', 512000, 128000, ['text', 'image', 'pdf']],
+    ['gpt-core', 'GPT Core', 272000, 128000, ['text', 'image', 'pdf']],
+    ['gpt-peak', 'GPT Peak', 272000, 128000, ['text', 'image', 'pdf']],
   ]) {
     assert.equal(models[id].name, name);
     assert.deepEqual(models[id].limit, { context, output });
@@ -328,6 +342,8 @@ test('applying removes retired RawRoute and OAI alias models without removing ot
       'base-dawn': { name: 'Retired Base Dawn', limit: { context: 512000, output: 65536 } },
       'base-flash': { name: 'Retired Base Flash', limit: { context: 1000000, output: 131072 } },
       'base-cat': { name: 'Retired Base Cat', limit: { context: 1048576, output: 262144 } },
+      'base-half': { name: 'Retired Base Half', limit: { context: 500000, output: 128000 } },
+      'base-lite': { name: 'Retired Base Lite', limit: { context: 272000, output: 128000 } },
       personal: { name: 'Keep local model', limit: { context: 200000, input: 150000, output: 16000 } },
     } } },
   }));
@@ -344,6 +360,8 @@ test('applying removes retired RawRoute and OAI alias models without removing ot
   assert.ok(!Object.hasOwn(models, 'base-dawn'));
   assert.ok(!Object.hasOwn(models, 'base-flash'));
   assert.ok(!Object.hasOwn(models, 'base-cat'));
+  assert.ok(!Object.hasOwn(models, 'base-half'));
+  assert.ok(!Object.hasOwn(models, 'base-lite'));
   assert.deepEqual(models.personal, { name: 'Keep local model', limit: { context: 200000, output: 16000 } });
   for (const model of Object.values(models)) {
     assert.ok(!Object.hasOwn(model.limit ?? {}, 'input'));

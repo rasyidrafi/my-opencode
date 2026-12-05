@@ -4,4 +4,4 @@
 [ ! -r "$HOME/.config/secrets/load.sh" ] || . "$HOME/.config/secrets/load.sh"
 PATH="$HOME/.local/bin:${XDG_DATA_HOME:-$HOME/.local/share}/mise/shims:$PATH"
 export PATH
-exec mise exec -- t3 __service-launcher
+exec "${1:-$HOME/.local/bin/t3}" __service-launcher

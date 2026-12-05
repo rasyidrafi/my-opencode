@@ -4,6 +4,7 @@ import { mkdtempSync, readFileSync, realpathSync, rmSync, writeFileSync } from '
 import os from 'node:os';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
+import { setupProxy } from './openchamber-proxy.mjs';
 
 export const windowsTaskRepair = `
   $ErrorActionPreference = 'Stop'
@@ -59,10 +60,10 @@ function globalOpencodeBinary(env, execute) {
   return null;
 }
 
-export function setup(app, { platform = process.platform, env = process.env, execute = spawnSync, deferred = false } = {}) {
+export function setup(app, { platform = process.platform, env = process.env, execute = spawnSync, deferred = false, configureProxy = setupProxy } = {}) {
   requireTaskPlatform(app + ':setup', ['linux', 'windows'], platform, env);
   const commands = app === 'codex' ? [['app-server', 'daemon', 'restart']]
-    : app === 'openchamber' ? [['startup', 'disable'], ['stop', '--port', '3000'], ['startup', 'enable', '--port', '3000']]
+    : app === 'openchamber' ? [['startup', 'disable'], ['stop', '--port', '3000'], ['startup', 'enable', '--port', platform === 'linux' ? '3563' : '3000']]
       : null;
   if (!commands) throw new Error('Usage: services/setup.mjs codex|openchamber');
   const serviceEnv = { ...env };
@@ -133,6 +134,7 @@ export function setup(app, { platform = process.platform, env = process.env, exe
       if (result.error?.code === 'ENOENT') throw new Error(`${app} is not installed or not on PATH. Run mise install and mise reshim, then retry.`);
       if (result.error || result.status !== 0) throw new Error(`${app}:setup failed. Check the command output above.`);
     }
+    if (app === 'openchamber' && platform === 'linux') configureProxy(serviceEnv, execute);
   }
 }
 

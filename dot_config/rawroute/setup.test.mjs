@@ -25,7 +25,7 @@ function fakeRunner(home, apply) {
     const i = args.indexOf('source-path');
     if (i !== -1) {
       const target = args[i + 1];
-      const name = target.endsWith('.toml') ? 'dot_codex/modify_config.toml' : 'dot_config/opencode/modify_opencode.json';
+      const name = target.endsWith('.toml') ? 'dot_codex/modify_config.toml' : target.endsWith('.yml') ? 'dot_dsh/profiles/acp/modify_cordis.patch.yml' : 'dot_config/opencode/modify_opencode.json';
       return { status: 0, stdout: path.join(repository, name) };
     }
     if (args.includes('apply')) return apply();
@@ -66,6 +66,18 @@ test('partial apply failure restores configs and marker byte-for-byte', () => fi
   assert.equal(fs.existsSync(path.join(args.home, '.config/rawroute/.switch.lock')), false);
 }));
 
+test('unsupported DSH YAML tags fail the switch and restore all files', { skip: !chezmoi && 'chezmoi is required' }, () => fixture(({ put, ...args }) => {
+  put('.codex/config.toml', 'local = "keep"\n');
+  put('.config/opencode/opencode.json', '{"local":true}\n');
+  const patch = '- id: other\n  config: !!js "example"\n';
+  put('.dsh/profiles/acp/cordis.patch.yml', patch);
+  assert.throws(() => configure({ ...args, mode: 'local' }), /previous configs and marker restored/);
+  assert.equal(fs.readFileSync(path.join(args.home, '.codex/config.toml'), 'utf8'), 'local = "keep"\n');
+  assert.equal(fs.readFileSync(path.join(args.home, '.config/opencode/opencode.json'), 'utf8'), '{"local":true}\n');
+  assert.equal(fs.readFileSync(path.join(args.home, '.dsh/profiles/acp/cordis.patch.yml'), 'utf8'), patch);
+  assert.equal(fs.existsSync(path.join(args.home, '.config/rawroute/local-enabled')), false);
+}));
+
 test('failed first opt-in removes newly created files and restores default marker state', () => fixture(({ put, ...args }) => {
   const execute = fakeRunner(args.home, () => { put('.codex/config.toml', 'partial = true\n'); return { status: 1 }; });
   assert.throws(() => configure({ ...args, mode: 'local', execute }), /restored/);
@@ -88,6 +100,7 @@ test('symlink targets and concurrent switches are refused', () => fixture(({ put
 test('real chezmoi renders both modes, survives reapply and preserves local Codex/OpenCode choices', { skip: !chezmoi && 'Set CHEZMOI_TEST_BINARY to a real chezmoi executable.' }, () => fixture(({ put, ...args }) => {
   put('.codex/config.toml', 'custom_setting = "keep-me"\n[projects."/example"]\ntrust_level = "trusted"\n');
   put('.config/opencode/opencode.json', JSON.stringify({ model: 'custom/main', agents: { custom: { model: 'custom/general#high' } } }));
+  put('.dsh/profiles/acp/cordis.patch.yml', '- id: unrelated\n  config:\n    keep: true\n- id: llm-pi-ai\n  config:\n    providers:\n      custom:\n        api: openai-completions\n        baseURL: https://custom.example/v1\n        models:\n          - id: custom-model\n');
   put('.config/rawroute/rawroute-local-enabled', '1\n');
   put('.config/unrelated-file', 'must stay untouched\n');
   let expectedModel = 'gpt-6-luna';
@@ -100,6 +113,22 @@ test('real chezmoi renders both modes, survives reapply and preserves local Code
     assert.match(toml, new RegExp(`^model = ['"]${expectedModel}['"]$`, 'm'));
     assert.match(toml, new RegExp(`^model_reasoning_effort = ['"]${expectedEffort}['"]$`, 'm'));
     const { urlEnv, envKey } = modes[mode];
+    const patch = fs.readFileSync(path.join(args.home, '.dsh/profiles/acp/cordis.patch.yml'), 'utf8');
+    const parsed = spawnSync(chezmoi, ['execute-template', '--with-stdin', '{{ fromYaml .chezmoi.stdin | toJson }}'], { input: patch, encoding: 'utf8' });
+    assert.equal(parsed.status, 0);
+    const entries = JSON.parse(parsed.stdout);
+    assert.equal(entries.find(entry => entry.id === 'unrelated').config.keep, true);
+    const routes = entries.find(entry => entry.id === 'llm-pi-ai').config.providers;
+    assert.equal(routes.custom.models[0].id, 'custom-model');
+    assert.equal(routes.rawroute.baseURL, args.env[urlEnv]);
+    assert.equal(routes.rawroute.apiKeyEnv, envKey);
+    assert.deepEqual(routes.rawroute.models.map(model => model.id).sort(), Object.keys(catalog).sort());
+    for (const model of routes.rawroute.models) {
+      assert.equal(model.contextWindow, catalog[model.id].context);
+      assert.equal(model.maxTokens, catalog[model.id].maxOutput);
+      assert.deepEqual(model.input, catalog[model.id].input.filter(item => ['text', 'image'].includes(item)));
+    }
+    assert.ok(!patch.includes(args.env[envKey]));
     assert.deepEqual(Object.keys(json.providers.rawroute.models).sort(), Object.keys(catalog).sort());
     for (const [id, source] of Object.entries(catalog)) {
       const openCode = json.providers.rawroute.models[id];
@@ -132,12 +161,15 @@ test('real chezmoi renders both modes, survives reapply and preserves local Code
   expectedEffort = 'low';
   configure({ ...args, mode: 'local' });
   const local = readConfigs('local');
-  const r = spawnSync(chezmoi, ['--source', repository, '--destination', args.home, '--no-tty', 'apply', '--force'], { env: args.env, encoding: 'utf8', timeout: 60_000 });
+  const staleSource = '{"sourceDir":"obsolete-checkout"}\n';
+  put('.config/rawroute/source.json', staleSource);
+  const r = spawnSync(chezmoi, ['--source', repository, '--destination', args.home, '--no-tty', 'apply', '--init', '--force'], { env: args.env, encoding: 'utf8', timeout: 60_000 });
   assert.equal(r.status, 0, 'isolated full chezmoi apply failed (output withheld)');
+  assert.equal(fs.readFileSync(path.join(args.home, '.config/rawroute/source.json'), 'utf8'), staleSource);
   assert.equal(readConfigs('local')[0], local[0]);
   const installed = path.join(args.home, '.config/rawroute/setup.mjs');
   const preview = spawnSync(process.execPath, [installed, 'local', '--dry-run'], { env: args.env, encoding: 'utf8', timeout: 60_000 });
-  assert.equal(preview.status, 0, 'installed task should discover its stamped source automatically');
+  assert.equal(preview.status, 0, 'installed task should discover its source from Chezmoi');
   assert.ok(preview.stdout.includes('Dry run; no changes'));
   assert.equal(readConfigs('local')[0], local[0]);
   configure({ ...args, mode: 'local' });
@@ -164,7 +196,7 @@ test('full apply and switches write references without any Rawroute env', { skip
   }
   const apply = urlEnv => {
     const result = spawnSync(chezmoi, ['--source', repository, '--destination', args.home,
-      '--no-tty', 'apply', '--force'], { env, encoding: 'utf8', timeout: 60_000 });
+      '--no-tty', 'apply', '--init', '--force'], { env, encoding: 'utf8', timeout: 60_000 });
     assert.equal(result.status, 0, result.stderr);
     assert.match(result.stderr, new RegExp(`warning: ${urlEnv} is empty or unset`));
   };
@@ -181,6 +213,7 @@ test('full apply and switches write references without any Rawroute env', { skip
 
   apply(modes.default.urlEnv);
   check(modes.default);
+  assert.equal(fs.existsSync(path.join(args.home, '.config/rawroute/source.json')), false);
   const installed = path.join(args.home, '.config/rawroute/setup.mjs');
   const local = spawnSync(process.execPath, [installed, 'local'], { env, encoding: 'utf8' });
   assert.equal(local.status, 0, local.stderr);

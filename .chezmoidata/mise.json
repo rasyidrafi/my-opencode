@@ -2,20 +2,12 @@
   "mise": {
     "tools": [
       {
-        "package": "agy",
-        "platforms": [
-          "linux",
-          "windows"
-        ],
-        "version": "1.5.18"
-      },
-      {
         "package": "azure",
         "platforms": [
           "linux",
           "windows"
         ],
-        "version": "2.93.0"
+        "version": "2.94.0"
       },
       {
         "package": "npm:@bitwarden/cli",
@@ -49,7 +41,7 @@
           "linux",
           "windows"
         ],
-        "version": "2026.11.2"
+        "version": "2026.12.0"
       },
       {
         "package": "ffmpeg",
@@ -84,7 +76,7 @@
             "amd64": "521e8949289b00159a310ffa9fb54afa4de47a4dbca6abd6494c47105c732154"
           }
         },
-        "version": "2.106.0"
+        "version": "2.106.1"
       },
       {
         "package": "kubectl",
@@ -109,9 +101,10 @@
           "windows",
           "android"
         ],
-        "version": "26.13.1",
+        "version": "26.14.0",
         "android": {
           "template": "mise/termux-node",
+          "version": "26.13.1",
           "checksums": {
             "arm64": "88351835fcfc5e51799891e42b93e90cf8c0e42793a825e13415e4ee372f3d47",
             "arm": "33a5f2fba04d06aeb047dfac2627639cbc11a257e96a0466557a8ca43c32cce8",
@@ -130,8 +123,16 @@
           "linux",
           "windows"
         ],
-        "version": "2.4.2",
+        "version": "2.4.5",
         "options": "allow_builds = [\"@opencode/cli\"], allow_low_downloads = true"
+      },
+      {
+        "package": "pnpm",
+        "platforms": [
+          "linux",
+          "windows"
+        ],
+        "version": "12.26.0"
       },
       {
         "package": "uv",
@@ -139,7 +140,7 @@
           "linux",
           "windows"
         ],
-        "version": "0.13.10"
+        "version": "0.13.13"
       },
       {
         "package": "yarn",
@@ -158,12 +159,20 @@
         "version": "1.0.163"
       },
       {
+        "package": "npm:@deepseek-ai/dsh",
+        "platforms": [
+          "linux",
+          "windows"
+        ],
+        "version": "0.2.2-rc.5"
+      },
+      {
         "package": "npm:@openchamber/web",
         "platforms": [
           "linux",
           "windows"
         ],
-        "version": "2.8.1"
+        "version": "2.9.0"
       },
       {
         "package": "npm:@openai/codex",
@@ -172,7 +181,7 @@
           "windows",
           "android"
         ],
-        "version": "0.172.0",
+        "version": "0.174.0",
         "android": {
           "template": "mise/termux-codex",
           "version": "0.167.2",
@@ -191,12 +200,14 @@
         "version": "0.7.3"
       },
       {
-        "package": "npm:playwriter",
-        "platforms": [
-          "linux",
-          "windows"
-        ],
-        "version": "0.12.0"
+        "package": "npm:zcode-acp-server",
+        "platforms": ["linux", "windows"],
+        "version": "0.105.0"
+      },
+      {
+        "package": "github:Tencent/BrowserSkill",
+        "platforms": ["linux", "windows"],
+        "version": "cli-v0.6.0"
       }
     ],
     "tasks": [
@@ -337,8 +348,27 @@
         "androidCleanEnv": false
       },
       {
+        "name": "dsh:setup",
+        "description": "Install the DeepSeek harness ACP bridge and offer T3 Code integration on Linux",
+        "script": "dsh/setup.mjs",
+        "args": "",
+        "platforms": [
+          "linux",
+          "windows"
+        ],
+        "androidCleanEnv": false
+      },
+      {
+        "name": "zcode:setup",
+        "description": "Install ZCode Desktop on Debian-family Linux",
+        "script": "zcode/setup.mjs",
+        "args": "",
+        "platforms": ["linux"],
+        "androidCleanEnv": false
+      },
+      {
         "name": "t3code:setup",
-        "description": "Start or restart the T3 Code service with the managed environment",
+        "description": "Install T3 Code and its service, or restart the existing service",
         "script": "t3code/setup.mjs",
         "args": "",
         "platforms": ["linux"],
@@ -482,8 +512,16 @@
         "androidCleanEnv": false
       },
       {
+        "name": "playwriter:uninstall",
+        "description": "Stop the local Playwriter relay daemon",
+        "script": "services/playwriter-uninstall.mjs",
+        "args": "",
+        "platforms": ["linux", "windows"],
+        "androidCleanEnv": false
+      },
+      {
         "name": "openchamber:setup",
-        "description": "Replace OpenChamber on port 3000 with its native user startup service",
+        "description": "Set up OpenChamber startup and its local proxy (Linux: ports 3563 and 3000)",
         "script": "services/setup.mjs",
         "args": " openchamber",
         "platforms": [
