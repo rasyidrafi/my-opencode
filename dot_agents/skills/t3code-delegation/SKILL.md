@@ -1,6 +1,6 @@
 ---
 name: t3code-delegation
-description: Coordinate delegated implementation, exploration, and review in T3 Code. Plan work slices, brief delegates, track follow-ups, and apply provider and model preferences.
+description: Coordinate delegated implementation, exploration, and review inside T3 Code when its MCP delegation tools are available.
 ---
 
 # T3 Code Delegation
@@ -39,13 +39,15 @@ Resolve model IDs and supported options through the T3 Code capabilities catalog
 
 Before dispatch, define slices with a verifiable outcome, permitted edit paths, dependencies, acceptance criteria, and checks. Dispatch ready slices in parallel when they can proceed independently and their edits will not conflict. Sequence overlapping or dependent changes. Give dependent delegates the verified interfaces and state they need when their slice becomes ready. Check the integrated result against the overall request.
 
-Keep one parent-owned Markdown handoff for the delegated coding task at an untracked path readable by all delegates, including those in separate worktrees. Record the plan, decisions, and for each slice its scope, dependencies, status, worktree and base, implementer and reviewer thread links, findings, actual verification results, and next action. The parent updates the handoff as results arrive. Delegates report changes, check results, and unresolved issues to the parent.
+Track a single slice in its thread. For dependent handoffs or work spanning worktrees, keep one parent-owned, untracked Markdown handoff readable by all delegates. Record decisions, slice status and dependencies, worktree and base, thread links, findings, check results, and next action.
 
 ## Brief each delegate
 
-Treat each new delegate as unfamiliar with the repository and the parent conversation. Put the goal, repository conventions, worktree path, base revision, relevant uncommitted changes, affected entry points and paths, verified facts, and open questions in the prompt. State the slice scope, allowed edits or read-only role, acceptance criteria, checks to run, and expected return. Include the relevant scope rules below.
+Give each delegate a self-contained brief with the goal, repository conventions, checkout and base, relevant paths and local changes, verified facts, open questions, permitted edits, acceptance criteria, checks, and expected return. Include the applicable scope rules below.
 
-For tracked work, include the slice identifier and absolute handoff path in every brief, and ask the delegate to read the full handoff before starting. Keep the assignment self-contained in the prompt so the delegate can identify the task and its boundaries immediately. On follow-ups, include the current revision or diff and summarize what changed since the previous assignment.
+An isolated worktree starts at the parent commit. Before dispatch, verify that commit contains the slice prerequisites. If required edits are uncommitted, use a shared checkout when appropriate or defer the slice until its base includes them.
+
+When using a handoff, give each delegate its absolute path and slice identifier and ask them to read it first. On follow-up, include the current revision or diff and what changed.
 
 ## Implementation scope
 
@@ -61,4 +63,4 @@ Report only concrete failures the change introduces or exposes, unmet acceptance
 
 Validate review findings against the request and evidence. Fix small findings directly. Send substantial confirmed fixes within the same slice back to its original implementer thread with `t3_thread_send` unless the user requests a new thread. Include the findings, evidence, permitted changes, and checks to rerun.
 
-Start each delegated review or re-check with a new `delegate_task`. Give the new reviewer the same slice identifier and handoff path, the updated diff or revision and its base, and the prior findings and any objections. Scope re-review to the confirmed findings, the original acceptance criteria, and direct regressions from the fixes. Record the new review thread, the diff or revision reviewed, and the outcome under the existing slice in the handoff.
+Start each delegated review or re-check with a new `delegate_task`. Give the new reviewer the slice identifier, the updated diff or revision and its base, and the prior findings and any objections. Scope re-review to the confirmed findings, the original acceptance criteria, and direct regressions from the fixes. Record the review thread, reviewed revision or diff, and outcome with the slice.
