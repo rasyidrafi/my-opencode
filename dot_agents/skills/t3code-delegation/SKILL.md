@@ -37,13 +37,13 @@ Resolve model IDs and supported options through the T3 Code capabilities catalog
 
 ## Plan and track slices
 
-Before dispatch, define slices with a verifiable outcome, permitted edit paths, dependencies, acceptance criteria, and checks. Dispatch ready slices in parallel when they can proceed independently and their edits will not conflict. Sequence overlapping or dependent changes. Give dependent delegates the verified interfaces and state they need when their slice becomes ready. Check the integrated result against the overall request.
+Before dispatch, define slices with a verifiable outcome, permitted edit paths, dependencies, acceptance criteria, and checks. Dispatch ready slices in parallel when they can proceed independently and their edits will not conflict. Sequence overlapping or dependent changes. Give dependent delegates the verified interfaces and state they need when their slice becomes ready. For a blocked required check, the worker returns the command, blocker, and behavior still unverified. The parent runs it where authorized and available or reports the remaining blocker. Check the integrated result against the overall request.
 
 Track a single slice in its thread. For dependent handoffs or work spanning worktrees, keep one parent-owned, untracked Markdown handoff readable by all delegates. Record decisions, slice status and dependencies, worktree and base, thread links, findings, check results, and next action.
 
 ## Brief each delegate
 
-Give each delegate a self-contained brief with the goal, repository conventions, checkout and base, relevant paths and local changes, verified facts, open questions, permitted edits, acceptance criteria, checks, and expected return. Include the applicable scope rules below.
+Give each delegate a self-contained brief with the goal, repository conventions, checkout and base, relevant paths and local changes, verified facts, open questions, permitted edits, acceptance criteria, checks, and expected return. For investigations, include the failing test or shortest relevant evidence and explain any causes already ruled out. Include the applicable scope rules below.
 
 An isolated worktree starts at the parent commit. Before dispatch, verify that commit contains the slice prerequisites. If required edits are uncommitted, use a shared checkout when appropriate or defer the slice until its base includes them.
 
