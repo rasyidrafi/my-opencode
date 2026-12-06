@@ -94,7 +94,7 @@ Task definitions, arguments, and platform matrices live in [`.chezmoidata/mise.j
 ## Operational Notes
 
 - **Secrets**: [`dot_config/secrets/manifest.json`](dot_config/secrets/manifest.json) maps Bitwarden items to env vars, restricted files (`~/.config/secrets/generated/`), or `gh-auth`. On Linux, GitHub CLI stores its token in plaintext in its user-only configuration file to avoid keyring dependency. Rerun `mise run secrets:setup` after Bitwarden updates; never run `gh auth setup-git` afterwards (it hardcodes a versioned `gh` path).
-- **SSH & Docker**: [`dot_ssh/modify_config`](dot_ssh/modify_config) manages endpoints for `soy`, `soy-wb`, and `bull` while preserving local `IdentityAgent`/`IdentityFile` and including `~/.ssh/config.d/docker-*.conf`.
+- **SSH & Docker**: [`dot_ssh/modify_config`](dot_ssh/modify_config) manages endpoints for `soy`, `soy-wb`, `bull`, and `halotec` while preserving local `IdentityAgent`/`IdentityFile` and including `~/.ssh/config.d/docker-*.conf`.
   - Host setup: `mise run docker:setup -- --role host` (authorize guest keys with `--authorize-key /path/to/key.pub`).
   - Guest setup: `mise run docker:setup -- --role guest --context <name> --ssh-alias <alias> --host <ip> --user <user> --identity <key> --known-hosts <file>`.
   - `azure-mnt-cache:setup` removes `/var/lib/docker` and `/var/lib/containerd` source trees after verified transfer (no rollback copy retained); host bind mounts must already reside on `/mnt`.

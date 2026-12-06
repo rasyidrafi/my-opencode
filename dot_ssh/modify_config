@@ -28,7 +28,7 @@
     {{- $owned = regexMatch "(?i)^\\s*host[\\s=]+\"?(soy|soy-wb|bull|bull-wb|halotec)\"?\\s*(#.*)?$" $line -}}
     {{- $halotec = regexMatch "(?i)^\\s*host[\\s=]+\"?halotec\"?\\s*(#.*)?$" $line -}}
   {{- end -}}
-  {{- $endpoint := or (and $owned (not $halotec) (regexMatch "(?i)^\\s*(hostname|user|port)(\\s|=)" $line)) (and $halotec (regexMatch "(?i)^\\s*hostname(\\s|=)" $line)) -}}
+  {{- $endpoint := and $owned (regexMatch "(?i)^\\s*(hostname|user|port)(\\s|=)" $line) -}}
   {{- $legacyAuth := and $managed $halotec (or (eq $line "    PubkeyAuthentication no") (eq $line "    PreferredAuthentications password")) -}}
   {{- $include := and $global (regexMatch "(?i)^\\s*include\\s+config\\.d/docker-\\*\\.conf\\s*$" $line) -}}
   {{- $comment := or (eq $line $begin) (eq $line $end) (eq $line "# Machine-local Docker SSH transports, managed by mise run docker:setup.") (eq $line "# Restore global scope for the preserved user configuration below.") -}}
@@ -60,6 +60,8 @@ Host bull
 
 Host halotec
     HostName halotec.qilin-elver.ts.net
+    User halotec
+    Port 22
 
 # Restore global scope for the preserved user configuration below.
 Host *

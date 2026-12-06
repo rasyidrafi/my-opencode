@@ -56,7 +56,9 @@ test('enables the fallback when the Linux Bitwarden desktop executable is presen
   const { apply, effective } = fixture(t, undefined, { PATH: `${bin}${path.delimiter}${process.env.PATH}` });
   const first = apply();
   assert.ok(first.includes('# >>> my-opencode SSH agent fallback >>>'));
-  assert.equal(effective('soy').identityagent, path.join(os.homedir(), '.bitwarden-ssh-agent.sock'));
+  for (const alias of ['soy', 'soy-wb', 'bull', 'halotec']) {
+    assert.equal(effective(alias).identityagent, path.join(os.homedir(), '.bitwarden-ssh-agent.sock'));
+  }
   assert.equal(apply(), first);
 });
 
@@ -67,7 +69,7 @@ test('creates endpoints on a fresh home and is stable on reapply', t => {
   for (const alias of ['soy', 'soy-wb', 'bull', 'halotec']) {
     const config = effective(alias);
     assert.equal(config.hostname, `${alias}.qilin-elver.ts.net`);
-    if (alias !== 'halotec') assert.equal(config.user, alias);
+    assert.equal(config.user, alias);
     assert.equal(config.port, '22');
     if (first.includes('# >>> my-opencode SSH agent fallback >>>')) {
       assert.equal(config.identityagent, path.join(os.homedir(), '.bitwarden-ssh-agent.sock'));
@@ -76,14 +78,14 @@ test('creates endpoints on a fresh home and is stable on reapply', t => {
   assert.equal(effective('halotec').pubkeyauthentication, 'true');
 });
 
-test('preserves local Halotec authentication and connection settings', t => {
+test('preserves local Halotec authentication while managing its endpoint', t => {
   const { apply, effective } = fixture(t, 'Host halotec\n    HostName old.example\n    User local-user\n    Port 2222\n    PubkeyAuthentication yes\n    PreferredAuthentications publickey\n    IdentityFile /tmp/local-key\n    IdentitiesOnly yes\n');
   const first = apply();
   assert.equal(apply(), first);
   const config = effective('halotec');
   assert.equal(config.hostname, 'halotec.qilin-elver.ts.net');
-  assert.equal(config.user, 'local-user');
-  assert.equal(config.port, '2222');
+  assert.equal(config.user, 'halotec');
+  assert.equal(config.port, '22');
   assert.equal(config.pubkeyauthentication, 'true');
   assert.equal(config.preferredauthentications, 'publickey');
   assert.equal(config.identityfile, '/tmp/local-key');
