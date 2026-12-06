@@ -49,7 +49,7 @@ Omit `is_from_me=false` to include sent messages. Fetching does not require `POS
 
 ## Send or quote
 
-Use the authorized device, recipient, content and time; clarify anything ambiguous. `phone` is a string: country-code digits without `+`, or a full JID. To quote, set `REPLY_ID` to the stored `results.data[].id` from the **same** chat. Don't send unsolicited bulk messages.
+Use the authorized device, recipient, content and time; clarify anything ambiguous. When the user asks to send a message to themselves, use the nonempty `USER_PHONE_NUMBER` environment variable as the recipient. If it is missing or empty, ask the user for their phone number. Use an explicitly supplied recipient for messages to someone else; do not substitute the user's number. `phone` is a string: country-code digits without `+`, or a full JID. For example, an Indonesian local number starting with `08` becomes `628...` (drop the leading `0`). Ask for the country code if it cannot be determined. To quote, set `REPLY_ID` to the stored `results.data[].id` from the **same** chat. Don't send unsolicited bulk messages.
 
 ```bash
 jq -cn --arg phone "${TO:?Choose a recipient}" --arg text "${TEXT:?Provide text}" \
