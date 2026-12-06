@@ -136,6 +136,36 @@ for state in ['Z', 'S']:
   execFileSync('python3', ['-B', '-c', code, scanner]);
 });
 
+test('scanner handles inaccessible paths on unrelated mounts and fails closed on candidate mounts', { skip: process.platform !== 'linux' }, () => {
+  const scanner = fileURLToPath(new URL('./scan.py', import.meta.url));
+  const code = `import runpy,sys,os,errno,tempfile
+from unittest.mock import patch
+from types import SimpleNamespace
+scan=runpy.run_path(sys.argv[1])['scan']
+with tempfile.TemporaryDirectory() as proc:
+    base=os.path.join(proc,'123'); os.mkdir(base); os.mkdir(base+'/fd')
+    open(base+'/cmdline','wb').write(b'/run/user/113/gvfs\\0')
+    open(base+'/maps','w').close()
+    open(base+'/status','w').write('State:\\tS (sleeping)\\n')
+    open(base+'/mountinfo','w').write('1 0 8:1 / / rw - ext4 /dev/a rw\\n2 1 0:55 / /run/user/113/gvfs rw - fuse.gvfsd-fuse gvfs rw\\n')
+    realstat=os.stat
+    def fake(path,*args,**kwargs):
+        if path == '/candidate': return SimpleNamespace(st_dev=os.makedev(8,1),st_ino=42)
+        if path == base+'/root/run/user/113/gvfs': raise PermissionError(errno.EACCES,'denied')
+        return realstat(path,*args,**kwargs)
+    with patch('os.stat',side_effect=fake):
+        assert scan([{'id':'old','path':'/candidate'}],proc) == []
+    def same_device(path,*args,**kwargs):
+        if path == '/candidate': return SimpleNamespace(st_dev=os.makedev(0,55),st_ino=42)
+        return fake(path,*args,**kwargs)
+    with patch('os.stat',side_effect=same_device):
+        try: scan([{'id':'old','path':'/candidate'}],proc)
+        except PermissionError: pass
+        else: raise AssertionError('candidate filesystem must remain protected')
+`;
+  execFileSync('python3', ['-B', '-c', code, scanner]);
+});
+
 for (const mode of ['preview', 'busy', 'denied', 'interactive-auth', 'apply', 'uninstall-failure', 'not-prunable', 'config-changed', 'scan-denied']) {
   test(`CLI ${mode}: safe preflight before uninstall`, { skip: process.platform !== 'linux' }, () => {
     const dir = mkdtempSync(join(tmpdir(), 'tools-cleanup-cli-'));
