@@ -446,6 +446,8 @@ fi
 
 if [ "$phase" = desktop ]; then
   install_desktop_packages
+  desktop_source=$(CDPATH='' cd -- "$(dirname -- "$0")" && pwd)
+  sh "$desktop_source/power-patches/install-debian-packages.sh"
   start_desktop_audio
   install_xapp_plugin
 fi

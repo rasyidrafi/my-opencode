@@ -1,0 +1,169 @@
+diff --git a/data/interfaces/Makefile.am b/data/interfaces/Makefile.am
+index 7e47b19..209f4d0 100644
+--- a/data/interfaces/Makefile.am
++++ b/data/interfaces/Makefile.am
+@@ -4,14 +4,12 @@ interfaces =					\
+ interfaces_h =					\
+ 	$(interfaces:.ui=_ui.h)
+ 
+-if MAINTAINER_MODE
+ 
+ BUILT_SOURCES = $(interfaces_h)
+ 
+ xfpm-settings_ui.h: xfpm-settings.ui
+ 	xdt-csource --static --strip-comments --strip-content --name=xfpm_settings_ui $< > $@
+ 
+-endif
+ 
+ CLEANFILES =					\
+ 	$(BUILT_SOURCES)
+diff --git a/data/interfaces/xfpm-settings.ui b/data/interfaces/xfpm-settings.ui
+index 37171af..94a7ddf 100644
+--- a/data/interfaces/xfpm-settings.ui
++++ b/data/interfaces/xfpm-settings.ui
+@@ -875,11 +875,12 @@
+                               </packing>
+                             </child>
+                             <child>
+-                              <object class="GtkLabel" id="power-profile-label-on-battery">
++                              <object class="GtkLabel" id="power-profile-header-on-battery">
+                                 <property name="visible">True</property>
+                                 <property name="can_focus">False</property>
+-                                <property name="label" translatable="yes">&lt;b&gt;Power profile&lt;/b&gt;</property>a
++                                <property name="label" translatable="yes">&lt;b&gt;Power profile&lt;/b&gt;</property>
+                                 <property name="use_markup">True</property>
++                                <property name="margin_top">12</property>
+                                 <property name="xalign">0</property>
+                               </object>
+                               <packing>
+@@ -888,6 +889,19 @@
+                                 <property name="width">2</property>
+                               </packing>
+                             </child>
++                            <child>
++                              <object class="GtkLabel" id="power-profile-label-on-battery">
++                                <property name="visible">True</property>
++                                <property name="can_focus">False</property>
++                                <property name="label" translatable="yes">Profile:</property>
++                                <property name="margin_left">18</property>
++                                <property name="xalign">0</property>
++                              </object>
++                              <packing>
++                                <property name="left_attach">0</property>
++                                <property name="top_attach">6</property>
++                              </packing>
++                            </child>
+                             <child>
+                               <object class="GtkComboBox" id="power-profile-on-battery">
+                                 <property name="visible">True</property>
+@@ -897,14 +911,13 @@
+                                 <child>
+                                   <object class="GtkCellRendererText" id="renderer12"/>
+                                   <attributes>
+-                                    <attribute name="text">0</attribute>
++                                    <attribute name="text">1</attribute>
+                                   </attributes>
+                                 </child>
+                               </object>
+                               <packing>
+-                                <property name="left_attach">0</property>
++                                <property name="left_attach">1</property>
+                                 <property name="top_attach">6</property>
+-                                <property name="width">2</property>
+                               </packing>
+                             </child>
+                           </object>
+@@ -1066,11 +1079,12 @@
+                               </packing>
+                             </child>
+                             <child>
+-                              <object class="GtkLabel" id="power-profile-label-on-ac">
++                              <object class="GtkLabel" id="power-profile-header-on-ac">
+                                 <property name="visible">True</property>
+                                 <property name="can_focus">False</property>
+-                                <property name="label" translatable="yes">&lt;b&gt;Power profile&lt;/b&gt;</property>a
++                                <property name="label" translatable="yes">&lt;b&gt;Power profile&lt;/b&gt;</property>
+                                 <property name="use_markup">True</property>
++                                <property name="margin_top">12</property>
+                                 <property name="xalign">0</property>
+                               </object>
+                               <packing>
+@@ -1079,6 +1093,19 @@
+                                 <property name="width">2</property>
+                               </packing>
+                             </child>
++                            <child>
++                              <object class="GtkLabel" id="power-profile-label-on-ac">
++                                <property name="visible">True</property>
++                                <property name="can_focus">False</property>
++                                <property name="label" translatable="yes">Profile:</property>
++                                <property name="margin_left">18</property>
++                                <property name="xalign">0</property>
++                              </object>
++                              <packing>
++                                <property name="left_attach">0</property>
++                                <property name="top_attach">6</property>
++                              </packing>
++                            </child>
+                             <child>
+                               <object class="GtkComboBox" id="power-profile-on-ac">
+                                 <property name="visible">True</property>
+@@ -1088,14 +1115,13 @@
+                                 <child>
+                                   <object class="GtkCellRendererText" id="renderer6"/>
+                                   <attributes>
+-                                    <attribute name="text">0</attribute>
++                                    <attribute name="text">1</attribute>
+                                   </attributes>
+                                 </child>
+                               </object>
+                               <packing>
+-                                <property name="left_attach">0</property>
++                                <property name="left_attach">1</property>
+                                 <property name="top_attach">6</property>
+-                                <property name="width">2</property>
+                               </packing>
+                             </child>
+                           </object>
+diff --git a/settings/xfpm-settings.c b/settings/xfpm-settings.c
+index 47f3207..a911ab7 100644
+--- a/settings/xfpm-settings.c
++++ b/settings/xfpm-settings.c
+@@ -558,7 +558,7 @@ xfpm_settings_power_supply (XfconfChannel *channel,
+   power_profile = GTK_WIDGET (gtk_builder_get_object (xml, widget_id));
+   if (profiles_proxy != NULL && (profiles = xfpm_ppd_get_profiles (profiles_proxy)) != NULL)
+   {
+-    list_store = gtk_list_store_new (1, G_TYPE_STRING);
++    list_store = gtk_list_store_new (2, G_TYPE_STRING, G_TYPE_STRING);
+     gtk_combo_box_set_model (GTK_COMBO_BOX (power_profile), GTK_TREE_MODEL (list_store));
+ 
+     for (GSList *l = profiles; l != NULL; l = l->next)
+@@ -566,7 +566,18 @@ xfpm_settings_power_supply (XfconfChannel *channel,
+       gchar *profile = l->data;
+ 
+       gtk_list_store_append (list_store, &iter);
+-      gtk_list_store_set (list_store, &iter, 0, profile, -1);
++      const gchar *label = profile;
++
++      if (g_strcmp0 (profile, "power-saver") == 0)
++        label = _("Power Saver");
++      else if (g_strcmp0 (profile, "balanced") == 0)
++        label = _("Balanced");
++      else if (g_strcmp0 (profile, "performance") == 0)
++        label = _("Performance");
++      else if (g_strcmp0 (profile, "power-saver-turbo-off") == 0)
++        label = _("Power Saver (Turbo Off)");
++
++      gtk_list_store_set (list_store, &iter, 0, profile, 1, label, -1);
+       if (g_strcmp0 (profile, on_ac ? DEFAULT_PROFILE_ON_AC : DEFAULT_PROFILE_ON_BATTERY) == 0)
+         gtk_combo_box_set_active_iter (GTK_COMBO_BOX (power_profile), &iter);
+     }
+@@ -580,6 +591,8 @@ xfpm_settings_power_supply (XfconfChannel *channel,
+     widget_id = on_ac ? "power-profile-label-on-ac" : "power-profile-label-on-battery";
+     gtk_widget_hide (GTK_WIDGET (gtk_builder_get_object (xml, widget_id)));
+     gtk_widget_hide (power_profile);
++    widget_id = on_ac ? "power-profile-header-on-ac" : "power-profile-header-on-battery";
++    gtk_widget_hide (GTK_WIDGET (gtk_builder_get_object (xml, widget_id)));
+   }
+ 
+   /*

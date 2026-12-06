@@ -5,6 +5,8 @@ restart-audio.sh
 {{ end }}
 tests/**
 userscripts/**
+.config/desktop/power-patches/*.patch
+.config/desktop/power-patches/build-debian-packages.sh
 .config/github/setup.test.mjs
 .config/cloudflared/*.test.mjs
 .config/cloudflared/*_test.py
