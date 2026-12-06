@@ -12,6 +12,7 @@
 {{- end -}}
 
 {{- $owned := false -}}
+{{- $halotec := false -}}
 {{- $global := true -}}
 {{- $lines := list -}}
 {{- $section := list "Host *" -}}
@@ -22,9 +23,10 @@
     {{- $section = list $line -}}
     {{- $content = false -}}
     {{- $global = false -}}
-    {{- $owned = regexMatch "(?i)^\\s*host[\\s=]+\"?(soy|soy-wb|bull|bull-wb)\"?\\s*(#.*)?$" $line -}}
+    {{- $owned = regexMatch "(?i)^\\s*host[\\s=]+\"?(soy|soy-wb|bull|bull-wb|halotec)\"?\\s*(#.*)?$" $line -}}
+    {{- $halotec = regexMatch "(?i)^\\s*host[\\s=]+\"?halotec\"?\\s*(#.*)?$" $line -}}
   {{- end -}}
-  {{- $endpoint := and $owned (regexMatch "(?i)^\\s*(hostname|user|port)(\\s|=)" $line) -}}
+  {{- $endpoint := or (and $owned (regexMatch "(?i)^\\s*(hostname|user|port)(\\s|=)" $line)) (and $halotec (regexMatch "(?i)^\\s*(pubkeyauthentication|preferredauthentications)(\\s|=)" $line)) -}}
   {{- $include := and $global (regexMatch "(?i)^\\s*include\\s+config\\.d/docker-\\*\\.conf\\s*$" $line) -}}
   {{- $comment := or (eq $line $begin) (eq $line $end) (eq $line "# Machine-local Docker SSH transports, managed by mise run docker:setup.") (eq $line "# Restore global scope for the preserved user configuration below.") -}}
   {{- if not (or $endpoint $include $comment (regexMatch "(?i)^\\s*(host|match)(\\s|=)" $line)) -}}
@@ -51,6 +53,13 @@ Host bull
     HostName bull.qilin-elver.ts.net
     User bull
     Port 22
+
+Host halotec
+    HostName halotec.qilin-elver.ts.net
+    User halotec
+    Port 22
+    PubkeyAuthentication no
+    PreferredAuthentications password
 
 # Restore global scope for the preserved user configuration below.
 Host *

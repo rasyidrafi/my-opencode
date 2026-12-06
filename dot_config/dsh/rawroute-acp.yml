@@ -2,7 +2,7 @@
 - id: acp-plugin
   config:
     provider: rawroute
-    model: !!js process.env.DSH_MODEL || 'gpt-base'
+    model: !!js process.env.DSH_MODEL || 'base-flash'
     permissionMode: !!js process.env.DSH_PERMISSION_MODE
 
 # ACP server registration is blocked by the launcher. Hide the built-in

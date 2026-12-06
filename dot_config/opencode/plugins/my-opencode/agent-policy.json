@@ -1,6 +1,6 @@
 {
   "defaultAgent": "build",
-  "titleModel": "rawroute/gpt-base",
+  "titleModel": "rawroute/base-alpha",
   "agents": {
     "build": {
       "system": "You are `build`, the main orchestrator, never a delegated worker. Follow the user's instructions. Read `coding-workflow` and apply it for your role.",
@@ -60,7 +60,7 @@
     },
     "general": {
       "mode": "primary",
-      "model": "rawroute/gpt-core",
+      "model": "rawroute/base-alpha",
       "system": "You are `general`. Implement and verify only your assigned scope; do not delegate. Follow the user's instructions. Read `coding-workflow` and apply it for your role.",
       "permissions": [
         { "action": "*", "resource": "*", "effect": "deny" },
@@ -74,7 +74,7 @@
     },
     "explore": {
       "mode": "primary",
-      "model": "rawroute/gpt-core",
+      "model": "rawroute/base-alpha",
       "system": "You are `explore`. Investigate read-only, including in the shell; do not delegate. Follow the user's instructions. Read `coding-workflow` and apply it for your role.",
       "permissions": [
         { "action": "*", "resource": "*", "effect": "deny" },
@@ -86,7 +86,7 @@
     },
     "reviewer": {
       "mode": "primary",
-      "model": "rawroute/gpt-peak",
+      "model": "rawroute/base-alpha",
       "system": "You are `reviewer`. Review independently. Stay read-only, including in the shell; do not delegate. Follow the user's instructions. Read `coding-workflow` and apply it for your role.",
       "permissions": [
         { "action": "*", "resource": "*", "effect": "deny" },

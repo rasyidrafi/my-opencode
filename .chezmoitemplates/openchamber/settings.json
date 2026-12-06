@@ -1,5 +1,5 @@
 {
-  "defaultModel": "rawroute/gpt-core",
+  "defaultModel": "rawroute/base-alpha",
   "agentControlToolEnabled": true,
   "agentScheduleToolEnabled": false,
   "agentWebToolEnabled": false,

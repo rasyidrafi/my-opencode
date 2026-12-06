@@ -64,7 +64,7 @@ test('creates endpoints on a fresh home and is stable on reapply', t => {
   const { apply, effective } = fixture(t);
   const first = apply();
   assert.equal(apply(), first);
-  for (const alias of ['soy', 'soy-wb', 'bull']) {
+  for (const alias of ['soy', 'soy-wb', 'bull', 'halotec']) {
     const config = effective(alias);
     assert.equal(config.hostname, `${alias}.qilin-elver.ts.net`);
     assert.equal(config.user, alias);
@@ -73,6 +73,18 @@ test('creates endpoints on a fresh home and is stable on reapply', t => {
       assert.equal(config.identityagent, path.join(os.homedir(), '.bitwarden-ssh-agent.sock'));
     }
   }
+  assert.equal(effective('halotec').pubkeyauthentication, 'false');
+  assert.equal(effective('halotec').preferredauthentications, 'password');
+});
+
+test('enforces password authentication for halotec while preserving local options', t => {
+  const { apply, effective } = fixture(t, 'Host halotec\n    HostName old.example\n    PubkeyAuthentication yes\n    PreferredAuthentications publickey\n    IdentityFile /tmp/local-key\n');
+  const first = apply();
+  assert.equal(apply(), first);
+  assert.equal(effective('halotec').hostname, 'halotec.qilin-elver.ts.net');
+  assert.equal(effective('halotec').pubkeyauthentication, 'false');
+  assert.equal(effective('halotec').preferredauthentications, 'password');
+  assert.equal(effective('halotec').identityfile, '/tmp/local-key');
 });
 
 test('removes the retired bull-wb endpoint on reapply', t => {

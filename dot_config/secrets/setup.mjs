@@ -35,7 +35,7 @@ function authenticateGitHub(token) {
   delete env.GH_TOKEN;
   delete env.GITHUB_TOKEN;
   for (const args of [
-    ['auth', 'login', '--hostname', 'github.com', '--with-token'],
+    ['auth', 'login', '--hostname', 'github.com', '--with-token', ...(process.platform === 'linux' ? ['--insecure-storage'] : [])],
     ['auth', 'status', '--hostname', 'github.com'],
   ]) {
     const result = spawnSync('gh', args, {

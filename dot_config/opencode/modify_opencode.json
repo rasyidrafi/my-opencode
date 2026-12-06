@@ -89,9 +89,9 @@
 {{- end -}}
 {{- $config = mustMergeOverwrite $config $managed -}}
 {{- $config = setValueAtPath "plugins" $plugins $config -}}
-{{- /* Migrate only known RawRoute OAI aliases in OpenCode's model-selection fields.
+{{- /* Migrate retired RawRoute model selections in OpenCode's model-selection fields.
       Keep variants and all custom/provider selections untouched. */ -}}
-{{- $modelAliases := dict "rawroute/oai-base" "rawroute/gpt-base" "rawroute/oai-core" "rawroute/gpt-core" "rawroute/oai-peak" "rawroute/gpt-peak" -}}
+{{- $modelAliases := dict "rawroute/oai-base" "rawroute/base-alpha" "rawroute/oai-core" "rawroute/base-alpha" "rawroute/oai-peak" "rawroute/base-alpha" "rawroute/gpt-base" "rawroute/base-alpha" "rawroute/gpt-peak" "rawroute/base-alpha" "rawroute/gpt-core" "rawroute/base-alpha" -}}
 {{- range $key := list "model" "small_model" -}}
   {{- $selection := get $config $key -}}
   {{- if kindIs "string" $selection -}}
@@ -131,8 +131,14 @@
   {{- end -}}
 {{- end -}}
 {{- /* Retired RawRoute models must be removed: a merge alone retains old entries. */ -}}
-{{- range $retired := list "step-5-preview" "atria-dawn" "deepseek-v4.1-flash-1017" "spark" "cipher" "oai-base" "oai-core" "oai-peak" "base-dawn" "base-flash" "base-cat" "base-half" "base-lite" -}}
+{{- range $retired := list "step-5-preview" "atria-dawn" "deepseek-v4.1-flash-1017" "spark" "cipher" "oai-base" "oai-core" "oai-peak" "base-dawn" "gpt-base" "gpt-core" "gpt-peak" "base-cat" "base-half" "base-lite" -}}
   {{- $_ := unset $config.providers.rawroute.models $retired -}}
+{{- end -}}
+{{- /* Remove managed models excluded from OpenCode, including stale entries. */ -}}
+{{- range $id, $model := .rawroute.models -}}
+  {{- if and (hasKey $model "harnesses") (not (has "opencode" $model.harnesses)) -}}
+    {{- $_ := unset $config.providers.rawroute.models $id -}}
+  {{- end -}}
 {{- end -}}
 {{- /* RawRoute input limits are intentionally omitted; remove legacy values,
       including from locally-added models under this provider. */ -}}

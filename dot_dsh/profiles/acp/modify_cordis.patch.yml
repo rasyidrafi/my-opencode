@@ -10,9 +10,11 @@
 {{- if eq $url "" -}}{{- $url = $endpoint.baseURL -}}{{- end -}}
 {{- $models := list -}}
 {{- range $id, $model := .rawroute.models -}}
+  {{- if or (not (hasKey $model "harnesses")) (has "dsh" $model.harnesses) -}}
   {{- $inputTypes := list -}}
   {{- range $model.input -}}{{- if has . (list "text" "image") -}}{{- $inputTypes = append $inputTypes . -}}{{- end -}}{{- end -}}
   {{- $models = append $models (dict "id" $id "name" $model.name "contextWindow" $model.context "maxTokens" $model.maxOutput "input" $inputTypes) -}}
+  {{- end -}}
 {{- end -}}
 {{- $provider := dict "displayName" "RawRoute" "api" "openai-completions" "baseURL" $url "apiKeyEnv" $endpoint.envKey "models" $models -}}
 {{- $result := list -}}

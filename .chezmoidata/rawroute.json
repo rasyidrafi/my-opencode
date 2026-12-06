@@ -15,7 +15,10 @@
         "temperature": true,
         "reasoning": true,
         "context": 512000,
-        "maxOutput": 128000
+        "maxOutput": 128000,
+        "harnesses": [
+          "opencode"
+        ]
       },
       "base-beta": {
         "name": "Base Beta",
@@ -31,7 +34,10 @@
         "temperature": true,
         "reasoning": true,
         "context": 272000,
-        "maxOutput": 128000
+        "maxOutput": 128000,
+        "harnesses": [
+          "opencode"
+        ]
       },
       "base-charlie": {
         "name": "Base Charlie",
@@ -47,10 +53,13 @@
         "temperature": true,
         "reasoning": true,
         "context": 272000,
-        "maxOutput": 128000
+        "maxOutput": 128000,
+        "harnesses": [
+          "opencode"
+        ]
       },
-      "gpt-base": {
-        "name": "GPT Base",
+      "base-flash": {
+        "name": "Base Flash",
         "input": [
           "text",
           "image",
@@ -63,10 +72,13 @@
         "temperature": true,
         "reasoning": true,
         "context": 512000,
-        "maxOutput": 128000
+        "maxOutput": 128000,
+        "harnesses": [
+          "dsh"
+        ]
       },
-      "gpt-core": {
-        "name": "GPT Core",
+      "base-pro": {
+        "name": "Base Pro",
         "input": [
           "text",
           "image",
@@ -79,23 +91,10 @@
         "temperature": true,
         "reasoning": true,
         "context": 272000,
-        "maxOutput": 128000
-      },
-      "gpt-peak": {
-        "name": "GPT Peak",
-        "input": [
-          "text",
-          "image",
-          "pdf"
-        ],
-        "output": [
-          "text"
-        ],
-        "tools": true,
-        "temperature": true,
-        "reasoning": true,
-        "context": 272000,
-        "maxOutput": 128000
+        "maxOutput": 128000,
+        "harnesses": [
+          "dsh"
+        ]
       }
     }
   }

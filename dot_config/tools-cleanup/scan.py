@@ -2,6 +2,7 @@
 import errno
 import json
 import os
+import re
 import sys
 
 
@@ -11,6 +12,22 @@ def scan(targets, proc='/proc'):
         st = os.stat(target['path'])
         identities[(st.st_dev, st.st_ino)] = target['id']
     hits = set()
+
+    def separate_mount(pid, path):
+        # Mountinfo is in the process namespace, like the paths inspected below.
+        # The most specific mount includes bind mounts nested under a FUSE mount.
+        mounts = []
+        with open(f'{proc}/{pid}/mountinfo') as stream:
+            for line in stream:
+                fields = line.split()
+                device = fields[2].split(':')
+                mount = re.sub(r'\\([0-7]{3})', lambda m: chr(int(m[1], 8)), fields[4])
+                if path == mount or path.startswith(mount.rstrip('/') + '/'):
+                    mounts.append((len(mount), os.makedev(int(device[0]), int(device[1]))))
+        if not mounts:
+            return False
+        device = max(mounts)[1]
+        return all(dev != device for dev, _ in identities)
 
     def inspect(pid, path, kind, namespace=True):
         if not path.startswith('/'):
@@ -27,6 +44,9 @@ def scan(targets, proc='/proc'):
                     hits.add((tool, int(pid), kind))
                     return
             except OSError as error:
+                if error.errno in (errno.EACCES, errno.EPERM) and separate_mount(pid, path):
+                    path = os.path.dirname(path)
+                    continue
                 # ENAMETOOLONG means the component cannot exist. Command lines
                 # can be a single argument longer than NAME_MAX, so keep walking
                 # up: a real ancestor may still be the install path.
