@@ -125,6 +125,78 @@ index 37171af..94a7ddf 100644
                                </packing>
                              </child>
                            </object>
+diff --git a/panel-plugins/power-manager-plugin/power-manager-button.c b/panel-plugins/power-manager-plugin/power-manager-button.c
+index e83f533..4c987b4 100644
+--- a/panel-plugins/power-manager-plugin/power-manager-button.c
++++ b/panel-plugins/power-manager-plugin/power-manager-button.c
+@@ -38,6 +38,7 @@
+ #include "src/xfpm-inhibit.h"
+ #endif
+ 
++#include <gio/gdesktopappinfo.h>
+ #include <libxfce4ui/libxfce4ui.h>
+ #include <libxfce4util/libxfce4util.h>
+ #include <upower.h>
+@@ -1398,27 +1399,29 @@ static void
+ add_inhibitor_to_menu (PowerManagerButton *button,
+                        const gchar *text)
+ {
+-  GtkWidget *mi, *img;
+-
+-  /* Translators this is to display which app is inhibiting
+-   * power in the plugin menu. Example:
+-   * VLC is currently inhibiting power management
+-   */
+-  gchar *label = g_strdup_printf (_("%s is currently inhibiting power management"), text);
++  g_autofree gchar *basename = g_path_is_absolute (text) ? g_path_get_basename (text) : g_strdup (text);
++  g_autofree gchar *desktop_id = g_str_has_suffix (basename, ".desktop")
++                                 ? g_strdup (basename) : g_strconcat (basename, ".desktop", NULL);
++  g_autoptr(GDesktopAppInfo) app = g_desktop_app_info_new (desktop_id);
++  const gchar *name = app ? g_app_info_get_display_name (G_APP_INFO (app)) : basename;
++  /* Translators: %s is the name of the application pausing power saving. */
++  g_autofree gchar *label = g_strdup_printf (_("%s · Power saving paused"), name);
++  GtkWidget *mi, *img, *status;
+ 
+   G_GNUC_BEGIN_IGNORE_DEPRECATIONS
+   mi = gtk_image_menu_item_new_with_label (label);
+-  G_GNUC_END_IGNORE_DEPRECATIONS
+-  /* add the image */
+   img = gtk_image_new_from_icon_name ("dialog-information", GTK_ICON_SIZE_MENU);
+-  G_GNUC_BEGIN_IGNORE_DEPRECATIONS
+   gtk_image_menu_item_set_image (GTK_IMAGE_MENU_ITEM (mi), img);
+   G_GNUC_END_IGNORE_DEPRECATIONS
+ 
++  status = gtk_bin_get_child (GTK_BIN (mi));
++  gtk_label_set_single_line_mode (GTK_LABEL (status), TRUE);
++  gtk_label_set_max_width_chars (GTK_LABEL (status), 36);
++  gtk_label_set_ellipsize (GTK_LABEL (status), PANGO_ELLIPSIZE_END);
++  gtk_widget_set_tooltip_text (mi, text);
+   gtk_widget_set_can_focus (mi, FALSE);
+-  gtk_widget_show (mi);
++  gtk_widget_show_all (mi);
+   gtk_menu_shell_append (GTK_MENU_SHELL (button->priv->menu), mi);
+-  g_free (label);
+ }
+ 
+ #ifdef XFCE_PLUGIN
+@@ -1448,7 +1451,7 @@ display_inhibitors (PowerManagerButton *button,
+     if (reply != NULL)
+     {
+       GVariantIter *iter;
+-      gchar *value;
++      const gchar *value;
+ 
+       g_variant_get (reply, "(as)", &iter);
+ 
+@@ -1458,7 +1461,7 @@ display_inhibitors (PowerManagerButton *button,
+       }
+ 
+       /* Add the list of programs to the menu */
+-      while (g_variant_iter_next (iter, "s", &value))
++      while (g_variant_iter_next (iter, "&s", &value))
+       {
+         add_inhibitor_to_menu (button, value);
+       }
 diff --git a/settings/xfpm-settings.c b/settings/xfpm-settings.c
 index 47f3207..a911ab7 100644
 --- a/settings/xfpm-settings.c

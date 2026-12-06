@@ -6,7 +6,7 @@ if [ "$ID:${VERSION_ID:-}:$(dpkg --print-architecture)" != debian:13:amd64 ]; th
   exit 0
 fi
 
-xfce_version=4.20.0-1+opencode3
+xfce_version=4.20.0-1+opencode6
 daemon_version=0.30-1.1+opencode1
 changed=no
 check_version() {
@@ -43,9 +43,9 @@ fetch() {
   printf '%s  %s\n' "$hash" "$tmp/$package.deb" | sha256sum -c -
 }
 
-fetch xfce4-power-manager desktop-debian13-opencode3 xfce4-power-manager bacbd71f753f03fff679df4ccf240d0568dc3dcf68b8e29e389064836b064135
-fetch xfce4-power-manager desktop-debian13-opencode3 xfce4-power-manager-data baa21f0b70faa4e299f116b34a21a8c805ea4a6281a242f742c615d0253791bb
-fetch xfce4-power-manager desktop-debian13-opencode3 xfce4-power-manager-plugins f3ba89ae3079fb14db39f837f169b8ae7d1e96ecec924d0670f1069268130d61
+fetch xfce4-power-manager desktop-debian13-opencode6 xfce4-power-manager 538e36929d5c64604885ec7f9bf31ce95eb4e72095379f56e2c5f7a65fad664d
+fetch xfce4-power-manager desktop-debian13-opencode6 xfce4-power-manager-data 8e036e3729199561850f036a0c09b625a02304bbe971a66eca3ef37a19c51866
+fetch xfce4-power-manager desktop-debian13-opencode6 xfce4-power-manager-plugins e66abc9a68e40df302cb1a3f2e152e9afbed3e3ed68fe637d2280bde82734d54
 fetch power-profiles-daemon desktop-debian13-opencode1 power-profiles-daemon 782418267d49e32fb99715cf476b3163e67cb2d6dc19d638495e35ab7679273f
 
 sudo apt-get install -y --no-remove "$tmp"/*.deb
