@@ -67,24 +67,58 @@ test('creates endpoints on a fresh home and is stable on reapply', t => {
   for (const alias of ['soy', 'soy-wb', 'bull', 'halotec']) {
     const config = effective(alias);
     assert.equal(config.hostname, `${alias}.qilin-elver.ts.net`);
-    assert.equal(config.user, alias);
+    if (alias !== 'halotec') assert.equal(config.user, alias);
     assert.equal(config.port, '22');
     if (first.includes('# >>> my-opencode SSH agent fallback >>>')) {
       assert.equal(config.identityagent, path.join(os.homedir(), '.bitwarden-ssh-agent.sock'));
     }
   }
-  assert.equal(effective('halotec').pubkeyauthentication, 'false');
-  assert.equal(effective('halotec').preferredauthentications, 'password');
+  assert.equal(effective('halotec').pubkeyauthentication, 'true');
 });
 
-test('enforces password authentication for halotec while preserving local options', t => {
-  const { apply, effective } = fixture(t, 'Host halotec\n    HostName old.example\n    PubkeyAuthentication yes\n    PreferredAuthentications publickey\n    IdentityFile /tmp/local-key\n');
+test('preserves local Halotec authentication and connection settings', t => {
+  const { apply, effective } = fixture(t, 'Host halotec\n    HostName old.example\n    User local-user\n    Port 2222\n    PubkeyAuthentication yes\n    PreferredAuthentications publickey\n    IdentityFile /tmp/local-key\n    IdentitiesOnly yes\n');
   const first = apply();
   assert.equal(apply(), first);
-  assert.equal(effective('halotec').hostname, 'halotec.qilin-elver.ts.net');
+  const config = effective('halotec');
+  assert.equal(config.hostname, 'halotec.qilin-elver.ts.net');
+  assert.equal(config.user, 'local-user');
+  assert.equal(config.port, '2222');
+  assert.equal(config.pubkeyauthentication, 'true');
+  assert.equal(config.preferredauthentications, 'publickey');
+  assert.equal(config.identityfile, '/tmp/local-key');
+  assert.equal(config.identitiesonly, 'yes');
+});
+
+test('migrates old managed password defaults while preserving a key added inside the block', t => {
+  const existing = `# >>> my-opencode SSH aliases >>>
+Host halotec
+    HostName halotec.qilin-elver.ts.net
+    User halotec
+    Port 22
+    PubkeyAuthentication no
+    PreferredAuthentications password
+    IdentityFile /tmp/local-key
+    IdentitiesOnly yes
+# <<< my-opencode SSH aliases <<<
+`;
+  const { apply, effective } = fixture(t, existing);
+  const first = apply();
+  assert.equal(apply(), first);
+  const config = effective('halotec');
+  assert.equal(config.user, 'halotec');
+  assert.equal(config.pubkeyauthentication, 'true');
+  assert.notEqual(config.preferredauthentications, 'password');
+  assert.equal(config.identityfile, '/tmp/local-key');
+  assert.equal(config.identitiesonly, 'yes');
+});
+
+test('preserves explicitly configured local password authentication', t => {
+  const { apply, effective } = fixture(t, 'Host halotec\n    PubkeyAuthentication no\n    PreferredAuthentications password\n');
+  const first = apply();
+  assert.equal(apply(), first);
   assert.equal(effective('halotec').pubkeyauthentication, 'false');
   assert.equal(effective('halotec').preferredauthentications, 'password');
-  assert.equal(effective('halotec').identityfile, '/tmp/local-key');
 });
 
 test('removes the retired bull-wb endpoint on reapply', t => {

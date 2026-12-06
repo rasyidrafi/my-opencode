@@ -14,10 +14,12 @@
 {{- $owned := false -}}
 {{- $halotec := false -}}
 {{- $global := true -}}
+{{- $managed := false -}}
 {{- $lines := list -}}
 {{- $section := list "Host *" -}}
 {{- $content := false -}}
 {{- range $line := splitList "\n" $existing -}}
+  {{- if eq $line $begin -}}{{- $managed = true -}}{{- end -}}
   {{- if regexMatch "(?i)^\\s*(host|match)(\\s|=)" $line -}}
     {{- if $content -}}{{- $lines = concat $lines $section -}}{{- end -}}
     {{- $section = list $line -}}
@@ -26,13 +28,15 @@
     {{- $owned = regexMatch "(?i)^\\s*host[\\s=]+\"?(soy|soy-wb|bull|bull-wb|halotec)\"?\\s*(#.*)?$" $line -}}
     {{- $halotec = regexMatch "(?i)^\\s*host[\\s=]+\"?halotec\"?\\s*(#.*)?$" $line -}}
   {{- end -}}
-  {{- $endpoint := or (and $owned (regexMatch "(?i)^\\s*(hostname|user|port)(\\s|=)" $line)) (and $halotec (regexMatch "(?i)^\\s*(pubkeyauthentication|preferredauthentications)(\\s|=)" $line)) -}}
+  {{- $endpoint := or (and $owned (not $halotec) (regexMatch "(?i)^\\s*(hostname|user|port)(\\s|=)" $line)) (and $halotec (regexMatch "(?i)^\\s*hostname(\\s|=)" $line)) -}}
+  {{- $legacyAuth := and $managed $halotec (or (eq $line "    PubkeyAuthentication no") (eq $line "    PreferredAuthentications password")) -}}
   {{- $include := and $global (regexMatch "(?i)^\\s*include\\s+config\\.d/docker-\\*\\.conf\\s*$" $line) -}}
   {{- $comment := or (eq $line $begin) (eq $line $end) (eq $line "# Machine-local Docker SSH transports, managed by mise run docker:setup.") (eq $line "# Restore global scope for the preserved user configuration below.") -}}
-  {{- if not (or $endpoint $include $comment (regexMatch "(?i)^\\s*(host|match)(\\s|=)" $line)) -}}
+  {{- if not (or $endpoint $legacyAuth $include $comment (regexMatch "(?i)^\\s*(host|match)(\\s|=)" $line)) -}}
     {{- $section = append $section $line -}}
     {{- if ne (trim $line) "" -}}{{- $content = true -}}{{- end -}}
   {{- end -}}
+  {{- if eq $line $end -}}{{- $managed = false -}}{{- end -}}
 {{- end -}}
 {{- if $content -}}{{- $lines = concat $lines $section -}}{{- end -}}
 {{ $begin }}
@@ -56,10 +60,6 @@ Host bull
 
 Host halotec
     HostName halotec.qilin-elver.ts.net
-    User halotec
-    Port 22
-    PubkeyAuthentication no
-    PreferredAuthentications password
 
 # Restore global scope for the preserved user configuration below.
 Host *
