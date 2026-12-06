@@ -5,7 +5,7 @@ description: Fallback desktop automation with cua-driver on Windows, macOS, or L
 
 # Computer Use
 
-Use suitable computer-use tools provided by the harness first. Use `cua-driver` when those tools are unavailable or cannot perform the task, or when the user explicitly requests it. Once using `cua-driver`, keep the authorized GUI workflow there, including in browser windows. Do not switch to Playwriter or ask the user to enable its extension. If `cua-driver` cannot perform a step, report the actual blocker and ask before switching tools.
+Use suitable computer-use tools provided by the harness first. Use `cua-driver` when those tools are unavailable or cannot perform the task, or when the user explicitly requests it. Once using `cua-driver`, keep the authorized GUI workflow there, including in browser windows. Exception: when launching a browser to connect [browser-use](../browser-use/SKILL.md), return to `bsk` after launch and end the task's driver session. Do not switch to Playwriter or ask the user to enable its extension. If `cua-driver` cannot perform a step, report the actual blocker and ask before switching tools.
 
 ## Prerequisite
 

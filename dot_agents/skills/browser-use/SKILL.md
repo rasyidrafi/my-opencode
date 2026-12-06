@@ -7,6 +7,8 @@ description: Browser automation with the Mise-managed BrowserSkill CLI in the us
 
 Prefer suitable harness browser tools. Use the Mise-managed `bsk` when requested or when those tools cannot handle the task. For explicitly requested desktop control, follow [computer-use](../computer-use/SKILL.md). Check connectivity with `mise exec -- bsk doctor`.
 
+If no browser is connected, use [computer-use](../computer-use/SKILL.md) to launch the intended Chrome or Edge profile, then rerun `bsk doctor` and continue with `bsk` once connected. Preserve the existing login; do not install extensions, change settings, or bypass prompts. If it still cannot connect, follow the reported diagnostic.
+
 ## Choose the profile and tab
 
 - Prefer the profile of the user's most recently used browser window when identifiable. Use the page state, title, and URL to resolve ambiguity. For a named profile, use its connected BrowserSkill ID or unique label.
