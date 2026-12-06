@@ -45,7 +45,8 @@ test('Base Flash matches Base Alpha and is restricted to DSH', () => {
   assert.equal(name, 'Base Flash');
   assert.deepEqual(harnesses, ['dsh']);
   assert.deepEqual(capabilities, alphaCapabilities);
-  assert.deepEqual(Object.keys(modelsFor('dsh')), ['base-flash']);
+  assert.deepEqual(catalog['base-pro'], { ...catalog['base-flash'], name: 'Base Pro', context: 272000 });
+  assert.deepEqual(Object.keys(modelsFor('dsh')).sort(), ['base-flash', 'base-pro']);
   assert.deepEqual(Object.keys(modelsFor('opencode')).sort(), ['base-alpha', 'base-beta', 'base-charlie']);
 });
 

@@ -76,6 +76,25 @@
         "harnesses": [
           "dsh"
         ]
+      },
+      "base-pro": {
+        "name": "Base Pro",
+        "input": [
+          "text",
+          "image",
+          "pdf"
+        ],
+        "output": [
+          "text"
+        ],
+        "tools": true,
+        "temperature": true,
+        "reasoning": true,
+        "context": 272000,
+        "maxOutput": 128000,
+        "harnesses": [
+          "dsh"
+        ]
       }
     }
   }
