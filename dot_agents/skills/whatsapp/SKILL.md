@@ -32,7 +32,7 @@ wa() {
 }
 ```
 
-Use `gowa "$base/app/info"` for version, limits and features; `gowa "$base/devices"` for `results[].id`; and `wa "$base/app/status"` to confirm `results.is_logged_in` and `results.is_connected`. Use an explicit `GOWA_DEVICE_ID`; it is not the recipient or chat JID. `/devices/{device_id}` takes the slot in its path. If no slot is linked, pair only when requested: [QR pairing and status check](references/rest-api.md#device-pairing-and-administration).
+Use `gowa "$base/app/info"` for version, limits and features; `gowa "$base/devices"` for `results[].id`; and `wa "$base/app/status"` to confirm `results.is_logged_in` and `results.is_connected`. Set `GOWA_DEVICE_ID` to the user's chosen device, or, if unspecified, nonempty `DEFAULT_DEVICE_ID`. Otherwise list devices: select the sole device, ask the user to choose if there are multiple, and if none are linked, pair only when requested: [QR pairing and status check](references/rest-api.md#device-pairing-and-administration). A device ID is not a recipient or chat JID; `/devices/{device_id}` takes the slot in its path.
 
 ## Read a reply
 
@@ -49,7 +49,7 @@ Omit `is_from_me=false` to include sent messages. Fetching does not require `POS
 
 ## Send or quote
 
-Use the authorized device, recipient, content and time; clarify anything ambiguous. When the user asks to send a message to themselves, use the nonempty `USER_PHONE_NUMBER` environment variable as the recipient. If it is missing or empty, ask the user for their phone number. Use an explicitly supplied recipient for messages to someone else; do not substitute the user's number. `phone` is a string: country-code digits without `+`, or a full JID. For example, an Indonesian local number starting with `08` becomes `628...` (drop the leading `0`). Ask for the country code if it cannot be determined. To quote, set `REPLY_ID` to the stored `results.data[].id` from the **same** chat. Don't send unsolicited bulk messages.
+Use the authorized device, recipient, content and time; clarify anything ambiguous. If the user specifies no recipient or asks to message themselves, use the nonempty `USER_PHONE_NUMBER` environment variable; if missing or empty, ask for their phone number. Use the specified recipient for messages to someone else. `phone` is a string: country-code digits without `+`, or a full JID. For example, an Indonesian local number starting with `08` becomes `628...` (drop the leading `0`). Ask for the country code if it cannot be determined. To quote, set `REPLY_ID` to the stored `results.data[].id` from the **same** chat. Don't send unsolicited bulk messages.
 
 ```bash
 jq -cn --arg phone "${TO:?Choose a recipient}" --arg text "${TEXT:?Provide text}" \
