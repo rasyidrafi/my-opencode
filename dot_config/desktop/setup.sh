@@ -124,7 +124,11 @@ configure_archive_support() {
 
 install_desktop_packages() {
   missing=''
-  for package in xfce4 dbus-x11 xfce4-whiskermenu-plugin mint-y-icons bibata-cursor-theme xfce4-terminal xfce4-notifyd xfce4-screenshooter xfce4-screensaver desktop-base python3 x11-utils pipewire wireplumber libasound2-plugins pulseaudio-utils pavucontrol xfce4-power-manager xfce4-power-manager-plugins upower; do
+  power_packages=''
+  if [ "$phase" = desktop ]; then
+    power_packages=power-profiles-daemon
+  fi
+  for package in xfce4 dbus-x11 xfce4-whiskermenu-plugin mint-y-icons bibata-cursor-theme xfce4-terminal xfce4-notifyd xfce4-screenshooter xfce4-screensaver desktop-base python3 x11-utils pipewire wireplumber libasound2-plugins pulseaudio-utils pavucontrol xfce4-power-manager xfce4-power-manager-plugins upower $power_packages; do
     if [ "$(dpkg-query -W -f='${db:Status-Status}' "$package" 2>/dev/null || :)" != installed ]; then
       missing="$missing $package"
     fi
@@ -132,7 +136,7 @@ install_desktop_packages() {
   if [ -n "$missing" ]; then
     echo "Installing missing desktop packages:$missing"
     as_root apt-get update
-    as_root apt-get install -y --no-install-recommends --no-upgrade $missing
+    as_root apt-get install -y --no-install-recommends --no-upgrade --no-remove $missing
   fi
   # Respect an existing PulseAudio server instead of replacing it.
   if [ "$(dpkg-query -W -f='${db:Status-Status}' pipewire-pulse 2>/dev/null || :)" != installed ] &&

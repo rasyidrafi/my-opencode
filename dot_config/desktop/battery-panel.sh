@@ -1,6 +1,16 @@
 #!/bin/sh
 set -eu
 
+set_default_power_profile() {
+  property="/xfce4-power-manager/profile-on-$1"
+  if ! xfconf-query -c xfce4-power-manager -p "$property" >/dev/null 2>&1; then
+    xfconf-query -c xfce4-power-manager -p "$property" -n -t string -s "$2"
+    if [ "$active_source" = "$1" ]; then
+      powerprofilesctl set "$2" || echo 'Could not apply the initial Xfce power profile.' >&2
+    fi
+  fi
+}
+
 has_battery_plugin() {
   xfconf-query -c xfce4-panel -lv |
     grep -Eq '^/plugins/plugin-[0-9]+[[:space:]]+power-manager-plugin$'
@@ -69,6 +79,16 @@ for attempt in 1 2 3 4 5 6 7 8 9 10; do
         sleep 1
         continue
       fi
+    fi
+    if command -v powerprofilesctl >/dev/null 2>&1; then
+      # Xfce applies saved profiles on AC/battery transitions.
+      active_source=''
+      case $(busctl --system get-property org.freedesktop.UPower /org/freedesktop/UPower org.freedesktop.UPower OnBattery 2>/dev/null || :) in
+        'b true') active_source=battery ;;
+        'b false') active_source=ac ;;
+      esac
+      set_default_power_profile battery power-saver
+      set_default_power_profile ac balanced
     fi
     configure_status_area
     # Starts the daemon if the package's own autostart has not run yet.
