@@ -101,6 +101,7 @@ Task definitions, arguments, and platform matrices live in [`.chezmoidata/mise.j
 - **Desktop & Remote Access**:
   - `desktop:setup` binds `Super` (Whisker Menu) and `Ctrl+Shift+S` (clipboard area screenshot), installs the Infinix INBOOK X2 speaker fix when matching hardware/kernel is detected, and installs Debian 13 amd64 taskbar/screenshooter forks (`xfce4-docklike-plugin`, `xfce4-whiskermenu-plugin`, `xfce4-screenshooter`).
   - `desktop:setup` installs `power-profiles-daemon` for Xfce Power Manager and defaults to Power Saver on battery and Balanced on AC where no profile is set.
+  - On machines with a detected Bluetooth adapter, `desktop:setup` installs BlueZ, Linux Mint's Blueman tray applet and manager, and Bluetooth audio support for PipeWire or PulseAudio.
   - `selkies:setup` listens on IPv4 loopback `http://127.0.0.1:8443` with authentication disabled; tunnel via `ssh -N -L 8443:127.0.0.1:8443 user@host`. On Termux, use `proot-distro ps` / `kill` to manage the background session.
 
 ## Testing

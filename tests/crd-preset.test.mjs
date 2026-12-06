@@ -439,7 +439,11 @@ printf '%s' "$value" > "$HOME/shortcut"
   // Standalone desktop setup works on ARM without touching CRD.
   put('dpkg', 'echo arm64');
   put('loginctl', 'exit 1');
-  put('systemctl', '[ "$*" = "--user is-active --quiet sockets.target" ] && exit 1; echo "unexpected service access" >> "$HOME/service-calls"; exit 1');
+  put('systemctl', `case "$*" in
+    "is-active --quiet bluetooth.service") exit 0 ;;
+    "--user is-active --quiet sockets.target") exit 1 ;;
+  esac
+  echo "unexpected service access" >> "$HOME/service-calls"; exit 1`);
   fs.rmSync(path.join(root, '.chrome-remote-desktop-session'), { force: true });
   const desktop = spawnSync('sh', [new URL('../desktop/setup.sh', source).pathname], { env: { ...process.env, DISPLAY: '', DBUS_SESSION_BUS_ADDRESS: '', HOME: root, PATH: `${root}:${process.env.PATH}` }, encoding: 'utf8' });
   assert.equal(desktop.status, 0, desktop.stderr);

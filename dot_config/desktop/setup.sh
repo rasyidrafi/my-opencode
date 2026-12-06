@@ -277,6 +277,39 @@ configure_wifi_panel() {
   fi
 }
 
+configure_bluetooth_panel() {
+  set -- /sys/class/bluetooth/hci[0-9]*
+  [ -e "$1" ] || return 0
+
+  bluetooth_audio=libspa-0.2-bluetooth
+  if [ "$(dpkg-query -W -f='${db:Status-Status}' pipewire-pulse 2>/dev/null || :)" != installed ]; then
+    bluetooth_audio=pulseaudio-module-bluetooth
+  fi
+  bluetooth_missing=''
+  for package in bluez blueman "$bluetooth_audio"; do
+    if [ "$(dpkg-query -W -f='${db:Status-Status}' "$package" 2>/dev/null || :)" != installed ]; then
+      bluetooth_missing="$bluetooth_missing $package"
+    fi
+  done
+  if [ -n "$bluetooth_missing" ]; then
+    as_root apt-get update
+    as_root apt-get install -y --no-install-recommends --no-upgrade $bluetooth_missing
+  fi
+  if ! systemctl is-active --quiet bluetooth.service; then
+    as_root systemctl start bluetooth.service
+  fi
+
+  # Blueman ships its own XDG autostart. Respect a user's override of it.
+  if [ -n "${DISPLAY:-}" ] && [ -n "${DBUS_SESSION_BUS_ADDRESS:-}" ] &&
+    [ ! -f "${XDG_CONFIG_HOME:-$HOME/.config}/autostart/blueman.desktop" ] &&
+    pgrep -u "$(id -u)" -x xfce4-panel >/dev/null 2>&1 &&
+    ! busctl --user status org.blueman.Applet >/dev/null 2>&1; then
+    systemd-run --user --quiet --collect --unit=desktop-blueman-applet \
+      --setenv="DISPLAY=$DISPLAY" --setenv="DBUS_SESSION_BUS_ADDRESS=$DBUS_SESSION_BUS_ADDRESS" \
+      --setenv="XAUTHORITY=${XAUTHORITY:-$HOME/.Xauthority}" /usr/bin/blueman-applet
+  fi
+}
+
 configure_desktop_dns() {
   command -v nmcli >/dev/null 2>&1 || return 0
   device=$(ip -o -4 route get 1.1.1.1 2>/dev/null |
@@ -448,6 +481,7 @@ fi
 configure_battery_panel
 if [ "$phase" = desktop ]; then
   configure_local_login
+  configure_bluetooth_panel
   if ! sh "$(dirname "$0")/configure-network-applet.sh"; then
     echo 'Wi-Fi panel applet setup failed. Rerun mise run desktop:setup to retry; the system applet is available at /usr/bin/nm-applet.' >&2
   fi
