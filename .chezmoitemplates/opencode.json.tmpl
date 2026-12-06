@@ -1,6 +1,8 @@
 {{- $models := dict -}}
 {{- range $id, $model := .rawroute.models -}}
+  {{- if or (not (hasKey $model "harnesses")) (has "opencode" $model.harnesses) -}}
   {{- $_ := set $models $id (dict "name" $model.name "capabilities" (dict "tools" $model.tools "input" $model.input "output" $model.output "temperature" $model.temperature "reasoning" (dict "supported" $model.reasoning)) "limit" (dict "context" $model.context "output" $model.maxOutput)) -}}
+  {{- end -}}
 {{- end -}}
 {{- $route := includeTemplate "rawroute-endpoint" . | fromJson -}}
 {{- $agentPolicy := includeTemplate "dot_config/opencode/plugins/my-opencode/agent-policy.json" . | mustFromJson -}}

@@ -9,6 +9,7 @@ import { configure, modes, options } from './setup.mjs';
 
 const repository = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '../..');
 const catalog = JSON.parse(fs.readFileSync(path.join(repository, '.chezmoidata/rawroute.json'), 'utf8')).rawroute.models;
+const modelsFor = harness => Object.fromEntries(Object.entries(catalog).filter(([, model]) => !Object.hasOwn(model, 'harnesses') || model.harnesses.includes(harness)));
 const located = spawnSync('mise', ['which', 'chezmoi'], { encoding: 'utf8' });
 const chezmoi = process.env.CHEZMOI_TEST_BINARY || (located.status === 0 ? located.stdout.trim() : null);
 
@@ -36,6 +37,16 @@ function fakeRunner(home, apply) {
 test('mode and CLI options are explicit', () => {
   assert.deepEqual(options(['local', '--dry-run', '--source', '/repo']), { mode: 'local', dryRun: true, source: '/repo' });
   for (const args of [[], ['other'], ['local', '--rawroute'], ['local', '--force'], ['local', '--source']]) assert.throws(() => options(args));
+});
+
+test('Base Flash matches Base Alpha and is restricted to DSH', () => {
+  const { name, harnesses, ...capabilities } = catalog['base-flash'];
+  const { name: alphaName, harnesses: alphaHarnesses, ...alphaCapabilities } = catalog['base-alpha'];
+  assert.equal(name, 'Base Flash');
+  assert.deepEqual(harnesses, ['dsh']);
+  assert.deepEqual(capabilities, alphaCapabilities);
+  assert.deepEqual(Object.keys(modelsFor('dsh')), ['base-flash']);
+  assert.deepEqual(Object.keys(modelsFor('opencode')).sort(), ['base-alpha', 'base-beta', 'base-charlie']);
 });
 
 test('dry-run validates ownership but writes no configs, marker or lock', () => fixture(args => {
@@ -122,15 +133,15 @@ test('real chezmoi renders both modes, survives reapply and preserves local Code
     assert.equal(routes.custom.models[0].id, 'custom-model');
     assert.equal(routes.rawroute.baseURL, args.env[urlEnv]);
     assert.equal(routes.rawroute.apiKeyEnv, envKey);
-    assert.deepEqual(routes.rawroute.models.map(model => model.id).sort(), Object.keys(catalog).sort());
+    assert.deepEqual(routes.rawroute.models.map(model => model.id).sort(), Object.keys(modelsFor('dsh')).sort());
     for (const model of routes.rawroute.models) {
       assert.equal(model.contextWindow, catalog[model.id].context);
       assert.equal(model.maxTokens, catalog[model.id].maxOutput);
       assert.deepEqual(model.input, catalog[model.id].input.filter(item => ['text', 'image'].includes(item)));
     }
     assert.ok(!patch.includes(args.env[envKey]));
-    assert.deepEqual(Object.keys(json.providers.rawroute.models).sort(), Object.keys(catalog).sort());
-    for (const [id, source] of Object.entries(catalog)) {
+    assert.deepEqual(Object.keys(json.providers.rawroute.models).sort(), Object.keys(modelsFor('opencode')).sort());
+    for (const [id, source] of Object.entries(modelsFor('opencode'))) {
       const openCode = json.providers.rawroute.models[id];
       assert.equal(openCode.name, source.name);
       assert.deepEqual(openCode.limit, { context: source.context, output: source.maxOutput });
