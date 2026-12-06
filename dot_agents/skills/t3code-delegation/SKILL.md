@@ -25,7 +25,7 @@ Use the following preferences for the chosen provider:
 
 If the user specifies a provider but not a model, use the preferred model for that provider and assignment. If the user specifies a model, use that model instead of the preference above. Honor any explicitly requested settings.
 
-When the user leaves the choice open, prefer DeepSeek Base Flash for routine implementation and exploration, and Codex GPT-6.2 Sol with `reasoningEffort` set to `low` for review. For critical implementation slices, prefer Codex GPT-6.2 Sol with `reasoningEffort` set to `low`. Classify each slice before dispatch based on the consequences of a defect, such as an authorization regression, a hard-to-reverse data migration, or a breaking contract change affecting multiple callers.
+When the user leaves the choice open, prefer DeepSeek Base Flash for routine implementation and exploration, and Codex GPT-6.2 Sol with `reasoningEffort` set to `low` for critical implementation and all reviews. Classify each slice before dispatch based on the consequences of a defect, such as an authorization regression, a hard-to-reverse data migration, or a breaking contract change affecting multiple callers.
 
 ## Delegate settings
 
