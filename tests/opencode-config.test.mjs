@@ -11,6 +11,7 @@ const repository = fileURLToPath(new URL('../', import.meta.url));
 const located = spawnSync('mise', ['which', 'chezmoi'], { encoding: 'utf8' });
 const chezmoi = process.env.CHEZMOI_TEST_BINARY || (located.status === 0 ? located.stdout.trim() : 'chezmoi');
 const agents = ['build', 'plan', 'general', 'explore', 'reviewer'];
+const disabledSubagent = '-opencode.tool.subagent';
 const managedAntigravity = home => ({ package: path.join(home, 'projects', 'opencode-antigrvity') });
 
 function fixture(t) {
@@ -105,7 +106,7 @@ test('applying retires explicit local plugin paths without changing other plugin
     others[1],
   ] }));
   const first = apply();
-  assert.deepEqual(JSON.parse(read('opencode.json')).plugins, others);
+  assert.deepEqual(JSON.parse(read('opencode.json')).plugins, [...others, disabledSubagent]);
   assert.deepEqual(apply(), first);
 });
 
@@ -117,11 +118,13 @@ test('applying removes Antigravity packages and paths', t => {
     managedAntigravity(home),
     'another-plugin',
     { package: 'custom-plugin', options: { keep: true } },
+    disabledSubagent,
   ] }));
   const first = apply();
   assert.deepEqual(JSON.parse(read('opencode.json')).plugins, [
     'another-plugin',
     { package: 'custom-plugin', options: { keep: true } },
+    disabledSubagent,
   ]);
   assert.deepEqual(apply(), first);
 });
@@ -134,7 +137,7 @@ test('applying retires Muse packages and local checkout duplicates', t => {
   const others = ['another-plugin', { package: 'custom-plugin', options: { keep: true } }];
   put('opencode.json', JSON.stringify({ plugins: [checkout, '@rasyid_rafi/opencode-muse@0.1.2', { package: '@rasyid_rafi/opencode-muse@0.1.12' }, ...others] }));
   const first = apply();
-  assert.deepEqual(JSON.parse(read('opencode.json')).plugins, others);
+  assert.deepEqual(JSON.parse(read('opencode.json')).plugins, [...others, disabledSubagent]);
   assert.deepEqual(apply(), first);
 });
 
@@ -144,7 +147,7 @@ test('applying removes a missing retired checkout by directory name', t => {
   const others = ['another-plugin'];
   put('opencode.json', JSON.stringify({ plugins: [checkout, ...others] }));
   const first = apply();
-  assert.deepEqual(JSON.parse(read('opencode.json')).plugins, others);
+  assert.deepEqual(JSON.parse(read('opencode.json')).plugins, [...others, disabledSubagent]);
   assert.deepEqual(apply(), first);
 });
 
@@ -156,7 +159,7 @@ test('applying keeps a local checkout that is not a retired package', t => {
   const others = ['another-plugin'];
   put('opencode.json', JSON.stringify({ plugins: [checkout, ...others] }));
   const first = apply();
-  assert.deepEqual(JSON.parse(read('opencode.json')).plugins, [checkout, ...others]);
+  assert.deepEqual(JSON.parse(read('opencode.json')).plugins, [checkout, ...others, disabledSubagent]);
   assert.deepEqual(apply(), first);
 });
 
@@ -165,10 +168,12 @@ test('applying replaces object plugin entries for managed local paths', t => {
   put('opencode.json', JSON.stringify({ plugins: [
     managedAntigravity(home),
     'another-plugin',
+    disabledSubagent,
   ] }));
   const first = apply();
   assert.deepEqual(JSON.parse(read('opencode.json')).plugins, [
     'another-plugin',
+    disabledSubagent,
   ]);
   assert.deepEqual(apply(), first);
 });
@@ -202,7 +207,7 @@ test('fresh installs generate agent policy without OpenAI provider overrides', t
   const first = apply();
   assert.deepEqual(apply(), first);
   const config = JSON.parse(read('opencode.json'));
-  assert.deepEqual(config.plugins, []);
+  assert.deepEqual(config.plugins, [disabledSubagent]);
   for (const name of agents) {
     assert.deepEqual(agent(name), expectedAgentFrontmatter(name));
   }

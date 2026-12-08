@@ -8,6 +8,7 @@
 {{- $agentPolicy := includeTemplate "dot_config/opencode/plugins/my-opencode/agent-policy.json" . | mustFromJson -}}
 {
   "websearch": false,
+  "plugins": ["-opencode.tool.subagent"],
   "agents": {
     "title": {
       "model": "{{ $agentPolicy.titleModel }}"
