@@ -4,4 +4,12 @@
 [ ! -r "$HOME/.config/secrets/load.sh" ] || . "$HOME/.config/secrets/load.sh"
 PATH="$HOME/.local/bin:${XDG_DATA_HOME:-$HOME/.local/share}/mise/shims:$PATH"
 export PATH
-exec "${1:-$HOME/.local/bin/t3}" __service-launcher
+
+# Legacy service overrides supplied only the launcher path.
+launcher=$1
+shift
+if [ "$#" -eq 0 ]; then
+    exec "$launcher" __service-launcher
+fi
+. "${0%/*}/connect-env.sh" || exit 1
+exec "$launcher" "$@"

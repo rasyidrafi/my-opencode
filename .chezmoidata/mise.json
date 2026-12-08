@@ -368,9 +368,17 @@
       },
       {
         "name": "t3code:setup",
-        "description": "Install T3 Code and its service, or restart the existing service",
+        "description": "Install or migrate the T3 Code service to self-hosted T3 Connect",
         "script": "t3code/setup.mjs",
         "args": "",
+        "platforms": ["linux"],
+        "androidCleanEnv": false
+      },
+      {
+        "name": "t3code:connect",
+        "description": "Sign in and link this machine to self-hosted T3 Connect",
+        "script": "t3code/setup.mjs",
+        "args": " --connect",
         "platforms": ["linux"],
         "androidCleanEnv": false
       },

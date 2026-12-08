@@ -52,7 +52,7 @@ Task definitions, arguments, and platform matrices live in [`.chezmoidata/mise.j
 | `codex:setup` | linux, windows | Start or restart the Codex app-server daemon |
 | `openchamber:setup` / `openchamber:uninstall` | linux, windows | Manage OpenChamber startup (Linux: port `3563` with an Nginx proxy on `3000`; Windows: port `3000`) |
 | `zcode:setup` | linux | Install ZCode Desktop 4.1.2 on Debian-family amd64 or arm64; open it and sign in to use its account |
-| `t3code:setup` / `t3code:uninstall` | linux | Install T3 Code and its service, restart an existing service, or remove the service |
+| `t3code:setup` / `t3code:connect` / `t3code:uninstall` | linux | Configure the T3 Code service for self-hosted Connect, link the machine, or remove the service |
 | `muse:setup` | linux, windows | Install or update Meta's Muse Code CLI natively into `~/.local/bin` |
 | `dsh:setup` | linux, windows | Install the DeepSeek harness ACP bridge plugin into the `acp` profile and offer to add DeepSeek to a detected T3 Code installation on Linux. Use `mise run dsh:setup -- --yes` to accept automatically. |
 | `playwriter:setup` / `playwriter:uninstall` | linux, windows | Start or restart the Playwriter relay daemon, or stop it |
@@ -77,6 +77,8 @@ Task definitions, arguments, and platform matrices live in [`.chezmoidata/mise.j
 | `tailscale:setup` | linux, windows | Connect/switch existing Tailscale client to `qilin-elver.ts.net` |
 
 ## AI Tools, Providers & Skills
+
+- **T3 Code**: On each Linux machine, apply the dotfiles and run `mise run t3code:setup`. The first migration signs out the old T3 Connect account and keeps the existing T3 Code data and provider settings. Then run `mise run t3code:connect` and complete the device sign-in with the same account you use at [t3.r45.qzz.io](https://t3.r45.qzz.io). The service loads RawRoute credentials from that machine's managed secrets.
 
 - **OpenCode & OpenChamber**: Run `opencode` for CLI. On Linux, `mise run openchamber:setup` requires Nginx and exposes OpenChamber through a loopback proxy on port `3000` (upstream `3563`); passwordless access through Tailscale relies on tailnet access controls. Windows uses port `3000` directly.
   - Agent profiles (`build` default, `general`, `explore`, `reviewer`; `plan` disabled) are generated from [`dot_config/opencode/plugins/my-opencode/agent-policy.json`](dot_config/opencode/plugins/my-opencode/agent-policy.json).
