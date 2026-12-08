@@ -118,15 +118,6 @@
         }
       },
       {
-        "package": "npm:@opencode/cli",
-        "platforms": [
-          "linux",
-          "windows"
-        ],
-        "version": "2.4.5",
-        "options": "allow_builds = [\"@opencode/cli\"], allow_low_downloads = true"
-      },
-      {
         "package": "pnpm",
         "platforms": [
           "linux",
@@ -157,22 +148,6 @@
           "windows"
         ],
         "version": "1.0.163"
-      },
-      {
-        "package": "npm:@deepseek-ai/dsh",
-        "platforms": [
-          "linux",
-          "windows"
-        ],
-        "version": "0.2.2-rc.5"
-      },
-      {
-        "package": "npm:@openchamber/web",
-        "platforms": [
-          "linux",
-          "windows"
-        ],
-        "version": "2.9.0"
       },
       {
         "package": "npm:@openai/codex",
@@ -349,7 +324,7 @@
       },
       {
         "name": "dsh:setup",
-        "description": "Install the DeepSeek harness ACP bridge and offer T3 Code integration on Linux",
+        "description": "Install DeepSeek harness and its ACP bridge, and offer T3 Code integration on Linux",
         "script": "dsh/setup.mjs",
         "args": "",
         "platforms": [
@@ -528,9 +503,17 @@
         "androidCleanEnv": false
       },
       {
+        "name": "opencode:setup",
+        "description": "Install OpenCode globally with npm",
+        "script": "opencode/setup.mjs",
+        "args": " opencode",
+        "platforms": ["linux", "windows"],
+        "androidCleanEnv": false
+      },
+      {
         "name": "openchamber:setup",
-        "description": "Set up OpenChamber startup and its local proxy (Linux: ports 3563 and 3000)",
-        "script": "services/setup.mjs",
+        "description": "Install OpenCode and OpenChamber, and set up OpenChamber startup",
+        "script": "opencode/setup.mjs",
         "args": " openchamber",
         "platforms": [
           "linux",

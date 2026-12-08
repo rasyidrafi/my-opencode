@@ -15,17 +15,41 @@ function mockHomeWithShim() {
   return { home, shim };
 }
 
-test('installs the ACP bridge plugin into the acp profile', () => {
-  const { home, shim } = mockHomeWithShim();
+test('installs DSH and ACP bridge once, then skips both on repeat', () => {
+  const { home } = mockHomeWithShim();
   try {
     const calls = [];
-    setup({
+    const prefix = path.join(home, 'node');
+    const dir = path.join(prefix, 'lib', 'node_modules', '@deepseek-ai', 'dsh');
+    const entry = path.join(dir, 'lib', 'bin.js');
+    const profile = path.join(home, '.dsh', 'profiles', 'acp');
+    const execute = (command, args) => {
+      calls.push([command, ...args]);
+      if (args.includes('prefix')) return { status: 0, stdout: prefix + '\n' };
+      if (args.includes('install')) {
+        fs.mkdirSync(path.dirname(entry), { recursive: true });
+        fs.writeFileSync(entry, '');
+        fs.writeFileSync(path.join(dir, 'package.json'), JSON.stringify({ name: '@deepseek-ai/dsh', version: '0.2.2-rc.5', bin: { dsh: 'lib/bin.js' } }));
+      } else {
+        const plugin = path.join(profile, 'node_modules', '@openma', 'deepseek-harness-acp');
+        fs.mkdirSync(plugin, { recursive: true });
+        fs.writeFileSync(path.join(plugin, 'package.json'), '{}');
+        fs.writeFileSync(path.join(profile, 'package.json'), JSON.stringify({ dependencies: { '@openma/deepseek-harness-acp': '^1' }, dsh: { profile: { bundles: ['@openma/deepseek-harness-acp'] } } }));
+      }
+      return { status: 0 };
+    };
+    const options = {
       platform: 'linux',
       home,
       env: { HOME: home },
-      execute: (command, args) => { calls.push([command, ...args]); return { status: 0 }; },
-    });
-    assert.deepEqual(calls, [[shim, 'plugin', '--profile', 'acp', 'add', '@openma/deepseek-harness-acp@latest']]);
+      execute,
+    };
+    setup(options);
+    setup(options);
+    assert.equal(calls.filter(c => c.includes('install')).length, 1);
+    assert.equal(calls.filter(c => c.includes('plugin')).length, 1);
+    assert.ok(calls.some(c => c.includes('@deepseek-ai/dsh@0.2.2-rc.5')));
+    assert.ok(calls.some(c => c.includes(entry)));
   } finally { fs.rmSync(home, { recursive: true, force: true }); }
 });
 
@@ -73,12 +97,12 @@ test('ACP launcher clears MCP registrations and relays other protocol fields', {
   } finally { fs.rmSync(home, { recursive: true, force: true }); }
 });
 
-test('fails when the dsh shim is missing and refuses unsupported platforms', () => {
+test('fails when npm prefix cannot be determined and refuses unsupported platforms', () => {
   const home = fs.mkdtempSync(path.join(os.tmpdir(), 'dsh-setup-test-'));
   try {
     assert.throws(
-      () => setup({ platform: 'linux', home, env: { HOME: home } }),
-      /Mise shim missing/,
+      () => setup({ platform: 'linux', home, env: { HOME: home }, execute: () => ({ status: 1 }) }),
+      /Unable to determine npm global prefix/,
     );
     assert.throws(
       () => setup({ platform: 'android', home, env: { HOME: home, TERMUX_VERSION: '0.118.3' } }),
@@ -87,12 +111,12 @@ test('fails when the dsh shim is missing and refuses unsupported platforms', () 
   } finally { fs.rmSync(home, { recursive: true, force: true }); }
 });
 
-test('fails when the plugin command fails', () => {
+test('fails when npm installation fails', () => {
   const { home } = mockHomeWithShim();
   try {
     assert.throws(
-      () => setup({ platform: 'linux', home, env: { HOME: home }, execute: () => ({ status: 1 }) }),
-      /dsh:setup failed/,
+      () => setup({ platform: 'linux', home, env: { HOME: home }, execute: (command, args) => args.includes('prefix') ? { status: 0, stdout: home } : { status: 1 } }),
+      /Failed to install DeepSeek harness/,
     );
   } finally { fs.rmSync(home, { recursive: true, force: true }); }
 });

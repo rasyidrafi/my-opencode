@@ -102,6 +102,17 @@ test('Linux OpenChamber setup leaves the environment alone without a global Open
   assert.equal(calls.at(-1).options.env.OPENCODE_BINARY, '/custom/opencode');
 });
 
+test('Linux OpenChamber uses the explicit npm global OpenCode for the service', () => {
+  const calls = [];
+  setup('openchamber', { platform: 'linux', configureProxy: () => {}, env: { PATH: '/node/bin' }, opencodeBinary: '/node/bin/opencode', execute: (command, args, options) => {
+    calls.push({ command, args, options });
+    if (args[0] === 'startup' && args[1] === 'status') return { status: 0, stdout: '{"enabled":false}' };
+    return { status: 0 };
+  } });
+  assert.ok(calls.every(call => call.command !== 'mise'));
+  assert.equal(calls.at(-1).options.env.OPENCODE_BINARY, '/node/bin/opencode');
+});
+
 test('Linux existing OpenChamber setup schedules the update asynchronously with global OpenCode', t => {
   const fixture = fakeGlobalOpencode(t);
   const calls = [];

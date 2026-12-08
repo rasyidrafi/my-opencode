@@ -60,16 +60,17 @@ function globalOpencodeBinary(env, execute) {
   return null;
 }
 
-export function setup(app, { platform = process.platform, env = process.env, execute = spawnSync, deferred = false, configureProxy = setupProxy } = {}) {
+export function setup(app, { platform = process.platform, env = process.env, execute = spawnSync, deferred = false, configureProxy = setupProxy, opencodeBinary } = {}) {
   requireTaskPlatform(app + ':setup', ['linux', 'windows'], platform, env);
   const commands = app === 'codex' ? [['app-server', 'daemon', 'restart']]
     : app === 'openchamber' ? [['startup', 'disable'], ['stop', '--port', '3000'], ['startup', 'enable', '--port', platform === 'linux' ? '3563' : '3000']]
       : null;
   if (!commands) throw new Error('Usage: services/setup.mjs codex|openchamber');
   const serviceEnv = { ...env };
+  if (app === 'openchamber' && opencodeBinary) serviceEnv.OPENCODE_BINARY = opencodeBinary;
   if (app === 'openchamber' && platform === 'linux') {
-    const opencodeBinary = globalOpencodeBinary(serviceEnv, execute);
-    if (opencodeBinary) serviceEnv.OPENCODE_BINARY = opencodeBinary;
+    const binary = opencodeBinary || (deferred ? serviceEnv.OPENCODE_BINARY : globalOpencodeBinary(serviceEnv, execute));
+    if (binary) serviceEnv.OPENCODE_BINARY = binary;
   }
   if (app === 'openchamber' && platform === 'linux' && !deferred) {
     const status = execute('openchamber', ['startup', 'status', '--json'], { encoding: 'utf8', env: serviceEnv });
@@ -125,7 +126,7 @@ export function setup(app, { platform = process.platform, env = process.env, exe
       }
     `;
     const result = execute('powershell.exe', ['-NoProfile', '-ExecutionPolicy', 'Bypass', '-EncodedCommand', Buffer.from(script, 'utf16le').toString('base64')], {
-      stdio: 'inherit', windowsHide: true,
+      stdio: 'inherit', windowsHide: true, env: serviceEnv,
     });
     if (result.error || result.status !== 0) throw new Error(`${app}:setup failed. Check the command output above.`);
   } else {

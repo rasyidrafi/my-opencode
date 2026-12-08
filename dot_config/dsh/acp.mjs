@@ -5,6 +5,7 @@ import { spawn } from 'node:child_process';
 import { once } from 'node:events';
 import { createInterface } from 'node:readline';
 import { fileURLToPath } from 'node:url';
+import { globalDsh } from './global.mjs';
 
 function withoutMcpServers(message) {
   if (Array.isArray(message)) return message.map(withoutMcpServers);
@@ -25,8 +26,10 @@ if (fs.existsSync(path.join(os.homedir(), '.config/rawroute/local-enabled'))) {
   env.RAWROUTE_API_KEY = env.RAWROUTE_LOCAL_API_KEY;
 }
 const patch = fileURLToPath(new URL('./rawroute-acp.yml', import.meta.url));
-const child = spawn('dsh', ['--profile', 'acp', '--patch', patch], {
-  env, stdio: ['pipe', 'inherit', 'inherit'], shell: process.platform === 'win32', windowsHide: true,
+let installed;
+try { installed = globalDsh({ env }); } catch { /* Keep existing DSH installations usable. */ }
+const child = spawn(installed ? process.execPath : 'dsh', [...(installed ? [installed.entry] : []), '--profile', 'acp', '--patch', patch], {
+  env, stdio: ['pipe', 'inherit', 'inherit'], shell: !installed && process.platform === 'win32', windowsHide: true,
 });
 const input = createInterface({ input: process.stdin, crlfDelay: Infinity, terminal: false });
 const inputClosed = new AbortController();

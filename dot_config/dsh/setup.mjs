@@ -5,8 +5,10 @@ import { spawnSync } from 'node:child_process';
 import { createInterface } from 'node:readline/promises';
 import { fileURLToPath } from 'node:url';
 import { requireTaskPlatform } from '../my-opencode/platform.mjs';
+import { globalDsh } from './global.mjs';
 
 const PLUGIN = '@openma/deepseek-harness-acp@latest';
+const DSH_VERSION = '0.2.2-rc.5';
 const T3_PROVIDER_ID = 'acpRegistry_dsh';
 
 async function confirmIntegration() {
@@ -92,15 +94,25 @@ export async function integrateT3Code({
 
 export function setup({ platform = process.platform, home = os.homedir(), env = process.env, execute = spawnSync } = {}) {
   requireTaskPlatform('dsh:setup', ['linux', 'windows'], platform, env);
-  const data = env.MISE_DATA_DIR || (platform === 'win32'
-    ? path.join(env.LOCALAPPDATA || path.join(home, 'AppData', 'Local'), 'mise')
-    : path.join(env.XDG_DATA_HOME || path.join(home, '.local', 'share'), 'mise'));
-  const shimNames = platform === 'win32' ? ['dsh.exe', 'dsh.cmd', 'dsh'] : ['dsh'];
-  const shim = shimNames.map(name => path.join(data, 'shims', name))
-    .find(target => fs.existsSync(target) && fs.statSync(target).isFile());
-  if (!shim) throw new Error('DSH Mise shim missing. Run mise install and mise reshim first.');
-
-  const result = execute(shim, ['plugin', '--profile', 'acp', 'add', PLUGIN], { stdio: 'inherit', windowsHide: true });
+  let installed = globalDsh({ platform, env, execute });
+  if (installed?.version !== DSH_VERSION) {
+    const result = execute('mise', ['exec', '--', 'npm', 'install', '-g', `@deepseek-ai/dsh@${DSH_VERSION}`], {
+      env, stdio: 'inherit', shell: platform === 'win32', windowsHide: true,
+    });
+    if (result.error || result.status !== 0) throw new Error('Failed to install DeepSeek harness globally with npm.');
+    installed = globalDsh({ platform, env, execute });
+    if (installed?.version !== DSH_VERSION) throw new Error('DeepSeek harness installation could not be verified.');
+  }
+  const profile = path.join(home, '.dsh', 'profiles', 'acp');
+  let configured = false;
+  try {
+    const pkg = JSON.parse(fs.readFileSync(path.join(profile, 'package.json'), 'utf8'));
+    configured = !!pkg.dependencies?.['@openma/deepseek-harness-acp']
+      && pkg.dsh?.profile?.bundles?.includes('@openma/deepseek-harness-acp')
+      && fs.existsSync(path.join(profile, 'node_modules', '@openma', 'deepseek-harness-acp', 'package.json'));
+  } catch (error) { if (error.code !== 'ENOENT') throw error; }
+  if (configured) return console.log('DeepSeek harness and ACP bridge are already installed.');
+  const result = execute(process.execPath, [installed.entry, 'plugin', '--profile', 'acp', 'add', PLUGIN], { env, stdio: 'inherit', windowsHide: true });
   if (result.error || result.status !== 0) {
     throw new Error('dsh:setup failed. Check the command output above.');
   }
