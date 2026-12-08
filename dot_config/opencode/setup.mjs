@@ -6,8 +6,8 @@ import { requireTaskPlatform } from '../my-opencode/platform.mjs';
 import { setup as setupService } from '../services/setup.mjs';
 
 const packages = {
-  opencode: { name: '@opencode/cli', version: '2.4.5', bin: 'opencode' },
-  openchamber: { name: '@openchamber/web', version: '2.9.0', bin: 'openchamber' },
+  opencode: { name: '@opencode/cli', bin: 'opencode' },
+  openchamber: { name: '@openchamber/web', bin: 'openchamber' },
 };
 
 export function setup(app, { platform = process.platform, env = process.env, execute = spawnSync, service = setupService } = {}) {
@@ -25,15 +25,13 @@ export function setup(app, { platform = process.platform, env = process.env, exe
       try {
         const pkg = JSON.parse(fs.readFileSync(path.join(directory, 'package.json'), 'utf8'));
         const entry = typeof pkg.bin === 'string' ? pkg.bin : pkg.bin?.[spec.bin];
-        return pkg.name === spec.name && pkg.version === spec.version && entry
+        return pkg.name === spec.name && !!pkg.version && entry
           && fs.existsSync(path.join(directory, entry))
           && fs.existsSync(path.join(bin, platform === 'win32' ? `${spec.bin}.cmd` : spec.bin));
       } catch (error) { if (error.code === 'ENOENT') return false; throw error; }
     };
-    if (!read()) {
-      const result = execute('mise', ['exec', '--', 'npm', 'install', '-g', `${spec.name}@${spec.version}`], { ...options, stdio: 'inherit' });
-      if (result.error || result.status !== 0 || !read()) throw new Error(`Failed to install or verify ${spec.name}@${spec.version}.`);
-    } else console.log(`${spec.name}@${spec.version} is already installed.`);
+    const result = execute('mise', ['exec', '--', 'npm', 'install', '-g', `${spec.name}@latest`], { ...options, stdio: 'inherit' });
+    if (result.error || result.status !== 0 || !read()) throw new Error(`Failed to install or verify ${spec.name}@latest.`);
   };
   install(packages.opencode);
   if (app === 'openchamber') {

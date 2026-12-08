@@ -15,7 +15,7 @@ function mockHomeWithShim() {
   return { home, shim };
 }
 
-test('installs DSH and ACP bridge once, then skips both on repeat', () => {
+test('updates DSH on repeat and keeps the configured ACP bridge', () => {
   const { home } = mockHomeWithShim();
   try {
     const calls = [];
@@ -46,9 +46,9 @@ test('installs DSH and ACP bridge once, then skips both on repeat', () => {
     };
     setup(options);
     setup(options);
-    assert.equal(calls.filter(c => c.includes('install')).length, 1);
+    assert.equal(calls.filter(c => c.includes('install')).length, 2);
     assert.equal(calls.filter(c => c.includes('plugin')).length, 1);
-    assert.ok(calls.some(c => c.includes('@deepseek-ai/dsh@0.2.2-rc.5')));
+    assert.ok(calls.some(c => c.includes('@deepseek-ai/dsh@latest')));
     assert.ok(calls.some(c => c.includes(entry)));
   } finally { fs.rmSync(home, { recursive: true, force: true }); }
 });
@@ -101,7 +101,7 @@ test('fails when npm prefix cannot be determined and refuses unsupported platfor
   const home = fs.mkdtempSync(path.join(os.tmpdir(), 'dsh-setup-test-'));
   try {
     assert.throws(
-      () => setup({ platform: 'linux', home, env: { HOME: home }, execute: () => ({ status: 1 }) }),
+      () => setup({ platform: 'linux', home, env: { HOME: home }, execute: (_, args) => ({ status: args.includes('prefix') ? 1 : 0 }) }),
       /Unable to determine npm global prefix/,
     );
     assert.throws(

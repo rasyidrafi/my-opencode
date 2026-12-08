@@ -8,7 +8,6 @@ import { requireTaskPlatform } from '../my-opencode/platform.mjs';
 import { globalDsh } from './global.mjs';
 
 const PLUGIN = '@openma/deepseek-harness-acp@latest';
-const DSH_VERSION = '0.2.2-rc.5';
 const T3_PROVIDER_ID = 'acpRegistry_dsh';
 
 async function confirmIntegration() {
@@ -94,15 +93,14 @@ export async function integrateT3Code({
 
 export function setup({ platform = process.platform, home = os.homedir(), env = process.env, execute = spawnSync } = {}) {
   requireTaskPlatform('dsh:setup', ['linux', 'windows'], platform, env);
-  let installed = globalDsh({ platform, env, execute });
-  if (installed?.version !== DSH_VERSION) {
-    const result = execute('mise', ['exec', '--', 'npm', 'install', '-g', `@deepseek-ai/dsh@${DSH_VERSION}`], {
+  {
+    const result = execute('mise', ['exec', '--', 'npm', 'install', '-g', '@deepseek-ai/dsh@latest'], {
       env, stdio: 'inherit', shell: platform === 'win32', windowsHide: true,
     });
     if (result.error || result.status !== 0) throw new Error('Failed to install DeepSeek harness globally with npm.');
-    installed = globalDsh({ platform, env, execute });
-    if (installed?.version !== DSH_VERSION) throw new Error('DeepSeek harness installation could not be verified.');
   }
+  const installed = globalDsh({ platform, env, execute });
+  if (!installed?.version) throw new Error('DeepSeek harness installation could not be verified.');
   const profile = path.join(home, '.dsh', 'profiles', 'acp');
   let configured = false;
   try {

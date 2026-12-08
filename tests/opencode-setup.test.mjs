@@ -6,7 +6,7 @@ import { test } from 'node:test';
 import { setup } from '../dot_config/opencode/setup.mjs';
 
 for (const platform of ['linux', 'win32']) {
-  test(`${platform}: OpenCode is independent; OpenChamber installs both; repeating skips installs`, t => {
+  test(`${platform}: OpenCode is independent; OpenChamber installs both; repeating updates installs`, t => {
     const prefix = fs.mkdtempSync(path.join(os.tmpdir(), 'opencode-npm-'));
     t.after(() => fs.rmSync(prefix, { recursive: true, force: true }));
     const modules = path.join(prefix, ...(platform === 'win32' ? [] : ['lib']), 'node_modules');
@@ -16,7 +16,7 @@ for (const platform of ['linux', 'win32']) {
       calls.push([command, ...args]);
       if (args.includes('prefix')) return { status: 0, stdout: prefix };
       const spec = args.at(-1);
-      const match = /^(.*)@(\d+\.\d+\.\d+)$/.exec(spec);
+      const match = /^(.*)@(latest)$/.exec(spec);
       assert.ok(match);
       const name = match[1], version = match[2];
       const executable = name === '@opencode/cli' ? 'opencode' : 'openchamber';
@@ -35,7 +35,7 @@ for (const platform of ['linux', 'win32']) {
     assert.equal(services.length, 0);
     setup('openchamber', options);
     setup('openchamber', options);
-    assert.equal(calls.filter(c => c.includes('install')).length, 2);
+    assert.equal(calls.filter(c => c.includes('install')).length, 5);
     assert.equal(services.length, 2);
     assert.equal(services[0].options.opencodeBinary, path.join(bin, platform === 'win32' ? 'opencode.cmd' : 'opencode'));
     assert.ok(services[0].options.env.PATH.startsWith(bin + (platform === 'win32' ? ';' : ':')));

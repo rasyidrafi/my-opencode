@@ -31,9 +31,24 @@ if [ "$guest" = false ]; then
   sh "$dir/../desktop/setup.sh"
 fi
 
-if ! command -v selkies >/dev/null; then
-  version=2.2.1
-  pkg="selkies-$version-$distro-$arch.deb"
+  release=$(curl -fLsS --retry 3 https://api.github.com/repos/selkies-project/selkies/releases/latest)
+  info=$(printf '%s' "$release" | python3 -c '
+import json, re, sys
+r = json.load(sys.stdin)
+version, distro, arch = r["tag_name"], sys.argv[1], sys.argv[2]
+if not re.fullmatch(r"[0-9]+(?:\.[0-9]+)+", version): raise SystemExit("Invalid Selkies release version")
+names = [f"selkies-{version}-{distro}-{arch}.deb", f"selkies-{version}-{arch}.deb"]
+for name in names:
+    for asset in r["assets"]:
+        digest = asset.get("digest") or ""
+        if asset["name"] == name and re.fullmatch(r"sha256:[0-9a-f]{64}", digest):
+            print(version, name, digest[7:]); sys.exit(0)
+raise SystemExit("No verified Selkies package for this platform")
+' "$distro" "$arch")
+  set -- $info
+  version=$1 pkg=$2 checksum=$3
+  installed=$(dpkg-query -W -f='${db:Status-Status}:${Version}' selkies 2>/dev/null || :)
+if [ "$installed" != "installed:$version" ]; then
   if [ "$guest" = true ]; then
     tmp=/var/cache/selkies-desktop
     mkdir -p "$tmp"
@@ -42,8 +57,7 @@ if ! command -v selkies >/dev/null; then
     trap 'rm -f "$tmp/$pkg"; rmdir "$tmp"' EXIT
   fi
   verify_package() {
-    awk -v pkg="$pkg" '$2 == pkg { print }' "$dir/SHA256SUMS" |
-      (cd "$tmp" && sha256sum --check --strict -)
+    printf '%s  %s\n' "$checksum" "$pkg" | (cd "$tmp" && sha256sum --check --strict -)
   }
   if ! verify_package >/dev/null 2>&1; then
     rm -f "$tmp/$pkg"
