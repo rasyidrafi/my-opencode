@@ -21,11 +21,11 @@ cat > "$2" <<'INSTALLER'
 #!/bin/bash
 printf 'installer %s\\n' "$*" >> "$HOME/calls"
 mkdir -p "$HOME/.local/bin"
-printf '#!/bin/sh\\nexit 0\\n' > "$HOME/.local/bin/cua-driver"
+printf '#!/bin/sh\\nprintf "driver %%s\\\\n" "$*" >> "$HOME/calls"\\n' > "$HOME/.local/bin/cua-driver"
 chmod +x "$HOME/.local/bin/cua-driver"
 INSTALLER`);
   const run = () => spawnSync('sh', [new URL('../dot_config/cua/startup.sh', import.meta.url).pathname], {
-    env: { ...process.env, HOME: home, XDG_CONFIG_HOME: path.join(home, 'config'), DISPLAY: ':99', WAYLAND_DISPLAY: '', TERMUX_VERSION: '', PREFIX: '', PATH: `${bin}:/usr/bin:/bin` }, encoding: 'utf8',
+    env: { ...process.env, HOME: home, XDG_CONFIG_HOME: path.join(home, 'config'), DISPLAY: ':99', XAUTHORITY: '/tmp/test-auth', XDG_CURRENT_DESKTOP: 'XFCE', WAYLAND_DISPLAY: '', TERMUX_VERSION: '', PREFIX: '', PATH: `${bin}:/usr/bin:/bin` }, encoding: 'utf8',
   });
   let result = run();
   assert.equal(result.status, 0, result.stderr);
@@ -35,8 +35,10 @@ INSTALLER`);
   assert.equal((calls.match(/^curl /gm) || []).length, 1);
   assert.match(calls, /https:\/\/cua\.ai\/driver\/install\.sh/);
   assert.match(calls, /installer --no-modify-path --no-connect --no-test/);
+  assert.equal((calls.match(/^driver update --apply$/gm) || []).length, 2);
   assert.equal((calls.match(/^sudo apt-get install /gm) || []).length, 1);
   assert.equal((calls.match(/^systemctl --user restart cua-driver\.service$/gm) || []).length, 2);
+  assert.equal((calls.match(/^systemctl --user import-environment DISPLAY XAUTHORITY XDG_CURRENT_DESKTOP$/gm) || []).length, 2);
   assert.match(fs.readFileSync(path.join(home, 'config/systemd/user/cua-driver.service'), 'utf8'), /ExecStart=.*\.local\/bin\/cua-driver serve/);
   assert.match(fs.readFileSync(path.join(home, 'config/autostart/cua-driver-session.desktop'), 'utf8'), /import-environment DISPLAY XAUTHORITY/);
 });

@@ -42,6 +42,7 @@ case "$driver" in
   /*) ;;
   *) echo "cua-driver must resolve to an absolute path." >&2; exit 1 ;;
 esac
+"$driver" update --apply
 unit_dir=${XDG_CONFIG_HOME:-"$HOME/.config"}/systemd/user
 unit=$unit_dir/cua-driver.service
 mkdir -p "$unit_dir"
@@ -91,7 +92,12 @@ if [ ! -e "$autostart" ]; then
   install -m 644 "$tmp" "$autostart"
 fi
 if [ -n "${DISPLAY:-}${WAYLAND_DISPLAY:-}" ]; then
-  systemctl --user import-environment DISPLAY XAUTHORITY WAYLAND_DISPLAY XDG_CURRENT_DESKTOP
+  set --
+  for name in DISPLAY XAUTHORITY WAYLAND_DISPLAY XDG_CURRENT_DESKTOP; do
+    eval "value=\${$name:-}"
+    [ -z "$value" ] || set -- "$@" "$name"
+  done
+  systemctl --user import-environment "$@"
 fi
 systemctl --user restart cua-driver.service
 echo "Cua Driver service enabled and restarted. Check: cua-driver status"

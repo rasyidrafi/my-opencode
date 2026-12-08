@@ -56,7 +56,7 @@ Task definitions, arguments, and platform matrices live in [`.chezmoidata/mise.j
 | `muse:setup` | linux, windows | Install or update Meta's Muse Code CLI natively into `~/.local/bin` |
 | `dsh:setup` | linux, windows | Install the DeepSeek harness ACP bridge plugin into the `acp` profile and offer to add DeepSeek to a detected T3 Code installation on Linux. Use `mise run dsh:setup -- --yes` to accept automatically. |
 | `playwriter:setup` / `playwriter:uninstall` | linux, windows | Start or restart the Playwriter relay daemon, or stop it |
-| `cua:setup` | linux | Install Cua Driver and enable its graphical systemd user service |
+| `cua:setup` | linux | Install or update Cua Driver and enable its graphical systemd user service |
 | `chrome:setup` | linux, windows | Verify an existing Chromium browser or install Chrome Stable (Debian/Ubuntu amd64) |
 | `code-server:setup` | linux | Install standalone `code-server` and restart its localhost service |
 
