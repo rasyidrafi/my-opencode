@@ -520,6 +520,14 @@
         "androidCleanEnv": false
       },
       {
+        "name": "openbot:setup",
+        "description": "Set up the OpenBot shared environment and schedule a delayed service restart",
+        "script": "services/openbot-setup.mjs",
+        "args": "",
+        "platforms": ["linux"],
+        "androidCleanEnv": false
+      },
+      {
         "name": "openchamber:setup",
         "description": "Set up OpenChamber startup and its local proxy (Linux: ports 3563 and 3000)",
         "script": "services/setup.mjs",
