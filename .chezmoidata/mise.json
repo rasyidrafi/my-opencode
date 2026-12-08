@@ -118,7 +118,7 @@
         }
       },
       {
-        "package": "opencode",
+        "package": "npm:@opencode/cli",
         "platforms": [
           "linux",
           "windows"
