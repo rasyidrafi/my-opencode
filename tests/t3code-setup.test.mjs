@@ -77,13 +77,31 @@ test('migrates an existing service once and retires the deployment test service'
       [launcher, 'service', 'restart'],
       showLegacy,
     ]);
-    calls.length = 0;
-    connect(options);
-    assert.deepEqual(calls, [
-      ['/bin/sh', path.join(home, '.config/t3code/service.sh'), launcher, 'connect', 'link', '--headless'],
-      [launcher, 'service', 'restart'],
-    ]);
   } finally { fs.rmSync(home, { recursive: true, force: true }); }
+});
+
+test('reconnects when the relay revokes a cached link and leaves a healthy link alone', async (t) => {
+  const home = fs.mkdtempSync(path.join(os.tmpdir(), 't3-setup-test-'));
+  t.after(() => fs.rmSync(home, { recursive: true, force: true }));
+  const env = { HOME: home };
+  setup({ platform: 'linux', env, execute: mockInstallerExecute(home, []) });
+  const linked = { desired: true, linked: true, authenticated: true, revoked: false };
+  const reachable = { ...linked, reachability: { status: 'reachable' } };
+  const calls = [];
+  const states = [linked, { ...linked, revoked: true }, reachable, reachable];
+  const execute = (command, args) => {
+    const operation = command === '/bin/sh' ? args.slice(3).join(' ') : args.join(' ');
+    calls.push(operation);
+    return { status: 0, stdout: operation === 'status --json' ? JSON.stringify(states.shift()) : '' };
+  };
+  await connect({ platform: 'linux', env, execute });
+  assert.deepEqual(calls, [
+    'status --json', 'service restart', 'status --json', 'logout',
+    'link --headless', 'service restart', 'status --json',
+  ]);
+  calls.length = 0;
+  await connect({ platform: 'linux', env, execute });
+  assert.deepEqual(calls, ['status --json']);
 });
 
 test('installs a missing service when the CLI is already present', () => {

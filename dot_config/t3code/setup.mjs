@@ -2,6 +2,7 @@ import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
 import { spawnSync } from 'node:child_process';
+import { setTimeout as delay } from 'node:timers/promises';
 import { fileURLToPath } from 'node:url';
 import { requireTaskPlatform } from '../my-opencode/platform.mjs';
 
@@ -115,18 +116,62 @@ export function setup({ platform = process.platform, env = process.env, execute 
   console.log('T3 Code is configured for https://t3.r45.qzz.io. To link this machine, run mise run t3code:connect.');
 }
 
-export function connect({ platform = process.platform, env = process.env, execute = spawnSync } = {}) {
+export async function connect({ platform = process.platform, env = process.env, execute = spawnSync } = {}) {
   requireTaskPlatform('t3code:connect', ['linux'], platform, env);
   const home = env.HOME || os.homedir();
   const configHome = env.XDG_CONFIG_HOME || path.join(home, '.config');
   if (!hasMigrated(configHome)) throw new Error('Run mise run t3code:setup first.');
   const wrapper = path.join(configHome, 't3code', 'service.sh');
   const launcher = launcherPath(home, env);
-  run('/bin/sh', [wrapper, launcher, 'connect', 'link', '--headless'], { execute, env });
-  run(launcher, ['service', 'restart'], { execute, env });
+  const cli = (args, options = {}) =>
+    run('/bin/sh', [wrapper, launcher, 'connect', ...args], { execute, env, ...options });
+  const status = () => {
+    const { stdout } = cli(['status', '--json'], {
+      stdio: ['ignore', 'pipe', 'inherit'], encoding: 'utf8', timeout: 35_000,
+    });
+    let state;
+    try { state = JSON.parse(stdout); } catch { throw new Error('Could not read T3 Connect status.'); }
+    if (typeof state?.linked !== 'boolean' || typeof state.revoked !== 'boolean' ||
+        typeof state.desired !== 'boolean') {
+      throw new Error('Could not determine whether T3 Connect is linked.');
+    }
+    return state;
+  };
+  const reachable = state => state.linked && !state.revoked && state.reachability?.status === 'reachable';
+  const waitForLink = async () => {
+    const deadline = Date.now() + 60_000;
+    let state;
+    do {
+      state = status();
+      if (state.revoked || reachable(state)) return state;
+      if (Date.now() < deadline) await delay(3000);
+    } while (Date.now() < deadline);
+    return state;
+  };
+
+  let state = status();
+  if (!reachable(state)) {
+    if (!state.revoked) {
+      if (!state.desired || !state.linked) cli(['link', '--headless']);
+      run(launcher, ['service', 'restart'], { execute, env });
+      state = await waitForLink();
+    }
+    if (state.revoked) {
+      console.log('This machine was removed from T3 Connect. Sign in again to register it.');
+      cli(['logout']);
+      cli(['link', '--headless']);
+      run(launcher, ['service', 'restart'], { execute, env });
+      state = await waitForLink();
+    }
+  }
+  if (!reachable(state)) {
+    const reason = state.revoked ? 'The relay revoked the link.' : state.reachability?.reason;
+    throw new Error(`T3 Connect could not verify that this machine is reachable. ${reason || 'Check the T3 Code service and retry.'}`);
+  }
+  console.log('This machine is reachable through https://t3.r45.qzz.io.');
 }
 
 if (process.argv[1] && path.resolve(process.argv[1]) === fileURLToPath(import.meta.url)) {
-  try { (process.argv[2] === '--connect' ? connect : setup)(); }
+  try { await (process.argv[2] === '--connect' ? connect : setup)(); }
   catch (error) { console.error(error.message); process.exitCode = 1; }
 }
