@@ -1,7 +1,7 @@
 import { spawnSync } from 'node:child_process';
 import { fileURLToPath } from 'node:url';
 
-export const scheduleArgs = ['-n', '/usr/bin/systemd-run', '--collect', '--unit=openbot-setup-restart', '--on-active=5s', '/usr/local/libexec/my-opencode-openbot-setup'];
+export const scheduleArgs = ['-n', '/usr/bin/systemd-run', '--collect', '--unit=openbot-setup-restart', '--on-active=5s', '--timer-property=AccuracySec=1us', '/usr/local/libexec/my-opencode-openbot-setup'];
 
 export function setup({ execute = spawnSync, platform = process.platform } = {}) {
   if (platform !== 'linux') throw new Error('openbot:setup requires Linux and systemd.');
