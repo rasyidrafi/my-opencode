@@ -4,9 +4,15 @@
   {{- $config = fromJson .chezmoi.stdin -}}
 {{- end -}}
 {{- $managed := includeTemplate "opencode.json.tmpl" . | fromJson -}}
-{{- /* Keep local model/agent selections and unrelated settings. The repo owns
-      provider routing and model limits, and adds its disabled provider. */ -}}
-{{- $disabled := concat (get $config "disabled_providers" | default list) $managed.disabled_providers | uniq -}}
+{{- /* Keep local selections and unrelated settings, while retiring the
+      previously managed OpenCode provider disablement. */ -}}
+{{- if hasKey $config "disabled_providers" -}}
+  {{- $disabled := list -}}
+  {{- range $provider := get $config "disabled_providers" -}}
+    {{- if ne $provider "opencode" -}}{{- $disabled = append $disabled $provider -}}{{- end -}}
+  {{- end -}}
+  {{- $config = setValueAtPath "disabled_providers" $disabled $config -}}
+{{- end -}}
 {{- /* The local plugin is auto-discovered. Retire its redundant explicit paths
       and old managed plugin entries, preserving unrelated entries. */ -}}
 {{- $localPlugins := get $config "plugins" | default list -}}
@@ -155,5 +161,4 @@
     {{- $_ := set $model.capabilities "reasoning" (dict "supported" (index $.rawroute.models $id).reasoning) -}}
   {{- end -}}
 {{- end -}}
-{{- $config = setValueAtPath "disabled_providers" $disabled $config -}}
 {{- $config | toPrettyJson }}

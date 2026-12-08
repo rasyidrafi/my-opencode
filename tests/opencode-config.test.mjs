@@ -423,7 +423,7 @@ test('OpenCode retires OpenAI overrides in both shapes while preserving unrelate
   const { apply, put, read } = fixture(t);
   const selections = { custom: { model: 'custom/custom#high' }, personal: { model: 'custom/personal' } };
   put('opencode.json', JSON.stringify({
-    model: 'custom/main', agents: selections, disabled_providers: ['other'],
+    model: 'custom/main', agents: selections, disabled_providers: ['other', 'opencode'],
     providers: { openai: { settings: { baseURL: 'https://old.example', apiKey: 'old-key-reference' }, models: { personal: {} } }, custom: { name: 'Keep' } },
     provider: { custom: { models: { personal: {} } }, openai: {
       options: { baseURL: 'https://old.example', timeout: 1234 },
@@ -434,7 +434,7 @@ test('OpenCode retires OpenAI overrides in both shapes while preserving unrelate
   const config = JSON.parse(read('opencode.json'));
   assert.equal(config.model, 'custom/main');
   assert.deepEqual(config.agents, { ...selections, title: { model: 'rawroute/base-alpha' } });
-  assert.deepEqual(config.disabled_providers, ['other', 'opencode']);
+  assert.deepEqual(config.disabled_providers, ['other']);
   assert.deepEqual(config.provider.custom, { models: { personal: {} } });
   assert.ok(!Object.hasOwn(config.provider, 'openai'));
   assert.ok(!Object.hasOwn(config.providers, 'openai'));
