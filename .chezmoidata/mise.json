@@ -367,6 +367,14 @@
         "androidCleanEnv": false
       },
       {
+        "name": "orca:setup",
+        "description": "Install and pair a localhost Orca server, or restart the existing service",
+        "script": "orca/setup.mjs",
+        "args": "",
+        "platforms": ["linux"],
+        "androidCleanEnv": false
+      },
+      {
         "name": "t3code:setup",
         "description": "Install T3 Code and its service, or restart the existing service",
         "script": "t3code/setup.mjs",
