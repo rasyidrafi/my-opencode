@@ -57,6 +57,7 @@ Task definitions, arguments, and platform matrices live in [`.chezmoidata/mise.j
 | `zcode:setup` | linux | Install the latest ZCode Desktop and its ACP server on Debian-family amd64 or arm64; open ZCode and sign in to use its account |
 | `t3code:setup` / `t3code:connect` / `t3code:uninstall` | linux | Configure the T3 Code service for self-hosted Connect, link the machine, or remove the service |
 | `muse:setup` | linux, windows | Install or update Meta's Muse Code CLI natively into `~/.local/bin` |
+| `agy:setup` | linux, windows, android | Install or update Google's Antigravity CLI natively into `~/.local/bin` |
 | `dsh:setup` | linux, windows | Install DeepSeek harness globally with npm and its ACP bridge into the `acp` profile; offer to add DeepSeek to a detected T3 Code installation on Linux (`--yes` accepts). Rerun after changing Node versions. |
 | `playwriter:setup` / `playwriter:uninstall` | linux, windows | Start or restart the Playwriter relay daemon, or stop it |
 | `cua:setup` | linux | Install or update Cua Driver and enable its graphical systemd user service |

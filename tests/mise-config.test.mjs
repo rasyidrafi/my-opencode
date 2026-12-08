@@ -80,7 +80,8 @@ for (const platform of ['linux', 'windows', 'android']) {
     const config = render(platform);
     const names = [...config.matchAll(/\[tasks\."([^"]+)"\]/g)].map(match => match[1]);
     assert.deepEqual(names, catalog.tasks.filter(task => task.platforms.includes(platform)).map(task => task.name));
-    assert.equal(names.length, { linux: 37, windows: 20, android: 10 }[platform]);
+    assert.equal(names.length, { linux: 38, windows: 21, android: 11 }[platform]);
+    assert.ok(names.includes('agy:setup'));
     assert.equal(names.includes('gcloud:setup'), platform !== 'android');
     assert.equal(names.includes('azcli:setup'), platform !== 'android');
     assert.ok(names.includes('provider:default'));
