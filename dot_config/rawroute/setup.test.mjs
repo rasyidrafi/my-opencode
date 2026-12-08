@@ -56,6 +56,29 @@ test('dry-run validates ownership but writes no configs, marker or lock', () => 
   assert.deepEqual(fs.readdirSync(args.home), []);
 }));
 
+test('a missing configured source is recovered from the current checkout', { skip: !chezmoi && 'chezmoi is required' }, () => fixture(({ put, source, ...args }) => {
+  put('.config/chezmoi/chezmoi.toml', `sourceDir = ${JSON.stringify(path.join(args.home, 'missing-checkout'))}\n`);
+  for (const name of ['my-opencode-infinix', 'another-checkout']) {
+    const checkout = path.join(args.home, name);
+    for (const file of ['dot_codex/modify_config.toml', 'dot_config/opencode/modify_opencode.json', 'dot_dsh/profiles/acp/modify_cordis.patch.yml']) {
+      const destination = path.join(checkout, file);
+      fs.mkdirSync(path.dirname(destination), { recursive: true });
+      fs.copyFileSync(path.join(source, file), destination);
+    }
+    for (const mode of ['local', 'default']) {
+      const result = configure({ ...args, cwd: path.join(checkout, 'dot_config'), mode, dryRun: true });
+      assert.equal(result.dryRun, true);
+    }
+    const config = path.join(args.home, 'mise-test.toml');
+    const command = `${JSON.stringify(process.execPath)} ${JSON.stringify(path.join(repository, 'dot_config/rawroute/setup.mjs'))} local --dry-run`;
+    fs.writeFileSync(config, `[tasks.probe]\nrun = ${JSON.stringify(command)}\n`);
+    const task = spawnSync('mise', ['run', 'probe'], { cwd: path.join(checkout, 'dot_config'), env: { ...args.env, PATH: `${path.dirname(chezmoi)}${path.delimiter}${args.env.PATH}`, MISE_GLOBAL_CONFIG_FILE: config }, encoding: 'utf8', timeout: 60_000 });
+    assert.equal(task.status, 0, task.stderr);
+    assert.match(task.stdout, /Dry run; no changes/);
+  }
+  assert.throws(() => configure({ ...args, cwd: args.home, mode: 'default', dryRun: true }), /Run this task from the repository or update Chezmoi’s sourceDir/);
+}));
+
 test('partial apply failure restores configs and marker byte-for-byte', () => fixture(({ put, ...args }) => {
   put('.codex/config.toml', 'unrelated = "preserve"\n');
   put('.config/opencode/opencode.json', '{"original":true}\n');

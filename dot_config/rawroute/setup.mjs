@@ -29,7 +29,7 @@ function invoke(command, args, options) {
   return spawnSync(command, args, { encoding: 'utf8', timeout: 60_000, ...options });
 }
 
-export function configure({ mode, home = os.homedir(), env = process.env, source, dryRun = false, chezmoi = 'chezmoi', execute = invoke, platform = process.platform }) {
+export function configure({ mode, home = os.homedir(), env = process.env, source, cwd = env.MISE_ORIGINAL_CWD || process.cwd(), dryRun = false, chezmoi = 'chezmoi', execute = invoke, platform = process.platform }) {
   if (!['linux', 'darwin', 'win32', 'android'].includes(platform)) throw new Error('Rawroute switching supports Linux, macOS, Windows and Android.');
   if (!Object.hasOwn(modes, mode)) throw new Error('Expected local or default mode.');
   const { urlEnv, envKey } = modes[mode];
@@ -46,7 +46,20 @@ export function configure({ mode, home = os.homedir(), env = process.env, source
     if (r.error || r.status !== 0) throw new Error('Chezmoi command failed; output withheld because configuration may contain credentials.');
     return (r.stdout || '').trim();
   };
-  source ||= cm(['source-path']);
+  if (!source) {
+    source = cm(['source-path']);
+    if (!fs.existsSync(source)) {
+      let candidate = path.resolve(cwd);
+      while (!sources.every(name => fs.existsSync(path.join(candidate, name)))) {
+        const parent = path.dirname(candidate);
+        if (parent === candidate) {
+          throw new Error('Chezmoi source directory does not exist. Run this task from the repository or update Chezmoi’s sourceDir.');
+        }
+        candidate = parent;
+      }
+      source = candidate;
+    }
+  }
   if (typeof source !== 'string' || !path.isAbsolute(source)) throw new Error('The chezmoi source must be an absolute path.');
   source = path.resolve(source);
   const paths = targets.map(name => path.join(home, name));
