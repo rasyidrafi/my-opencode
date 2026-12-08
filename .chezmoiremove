@@ -21,4 +21,6 @@
 .agents/skills/browser-use/references/user-browser.md
 .config/openclaw/setup.mjs
 .config/openclaw/service.sh
+.config/waydroid/setup.mjs
+.config/waydroid/weston-launcher.sh
 .config/systemd/user/openclaw-gateway.service.d/my-opencode-environment.conf
