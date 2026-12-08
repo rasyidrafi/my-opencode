@@ -5,6 +5,7 @@
 .config/chrome-remote-desktop/install-docklike-fork.sh
 .config/chrome-remote-desktop/mint-preset/panel/docklike-6.rc
 .config/opencode/plugins/my-opencode/agents.js
+.config/opencode/plugins/my-opencode/read-media.js
 .config/opencode/agents/multi_reviewer.md
 .agents/skills/openchamber-delegation/model-routing.md
 .agents/skills/openchamber-delegation/SKILL.md

@@ -231,12 +231,12 @@ test('agent files replace local permission overrides with the managed policy', t
   const first = apply();
   assert.deepEqual(agent('build').permissions, [
     { action: '*', resource: '*', effect: 'deny' },
-    ...['shell', 'edit', 'patch', 'skill', 'external_directory', 'openchamber', 'openchamber_render', 'openchamber_secret', 'read_media']
+    ...['shell', 'edit', 'patch', 'skill', 'external_directory', 'openchamber', 'openchamber_render', 'openchamber_secret', 'read']
       .map(action => ({ action, resource: '*', effect: 'allow' })),
   ]);
   for (const name of ['general', 'explore', 'reviewer']) {
     assert.equal(agent(name).mode, 'primary');
-    const actions = name === 'general' ? ['shell', 'patch', 'edit', 'skill', 'read_media', 'external_directory'] : ['read_media', 'shell', 'skill', 'external_directory'];
+    const actions = name === 'general' ? ['shell', 'patch', 'edit', 'skill', 'read', 'external_directory'] : ['read', 'shell', 'skill', 'external_directory'];
     assert.deepEqual(agent(name).permissions, [
       { action: '*', resource: '*', effect: 'deny' },
       ...actions.map(action => ({ action, resource: '*', effect: 'allow' })),
@@ -247,7 +247,7 @@ test('agent files replace local permission overrides with the managed policy', t
 
 test('apply removes retired multi-reviewer files', t => {
   const { applyAll, home } = fixture(t);
-  const paths = ['agents/multi_reviewer.md', 'plugins/my-opencode/fusion.js', 'plugins/my-opencode/fusion.json', 'plugins/my-opencode/simulated.js'];
+  const paths = ['agents/multi_reviewer.md', 'plugins/my-opencode/fusion.js', 'plugins/my-opencode/fusion.json', 'plugins/my-opencode/simulated.js', 'plugins/my-opencode/read-media.js'];
   for (const name of paths) {
     const file = path.join(home, '.config/opencode', name);
     fs.mkdirSync(path.dirname(file), { recursive: true });

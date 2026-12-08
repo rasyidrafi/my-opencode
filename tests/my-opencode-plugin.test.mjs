@@ -2,7 +2,7 @@ import assert from 'node:assert/strict';
 import { test } from 'node:test';
 import plugin from '../dot_config/opencode/plugins/my-opencode/index.js';
 
-test('my-opencode adds read_media and removes worktree removal', async () => {
+test('my-opencode removes worktree removal without adding tools', async () => {
   const removed = [];
   const added = [];
   await plugin.setup({
@@ -18,5 +18,5 @@ test('my-opencode adds read_media and removes worktree removal', async () => {
   });
   assert.equal(plugin.id, 'local.my-opencode');
   assert.deepEqual(removed, ['opencode_worktree_remove']);
-  assert.deepEqual(added.map(tool => [tool.name, tool.options.permission]), [['read_media', 'read_media']]);
+  assert.deepEqual(added, []);
 });

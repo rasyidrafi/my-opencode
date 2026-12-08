@@ -80,7 +80,7 @@ Task definitions, arguments, and platform matrices live in [`.chezmoidata/mise.j
 
 - **OpenCode & OpenChamber**: Run `opencode` for CLI. On Linux, `mise run openchamber:setup` requires Nginx and exposes OpenChamber through a loopback proxy on port `3000` (upstream `3563`); passwordless access through Tailscale relies on tailnet access controls. Windows uses port `3000` directly.
   - Agent profiles (`build` default, `general`, `explore`, `reviewer`; `plan` disabled) are generated from [`dot_config/opencode/plugins/my-opencode/agent-policy.json`](dot_config/opencode/plugins/my-opencode/agent-policy.json).
-  - The local plugin `local.my-opencode` ([`dot_config/opencode/plugins/my-opencode/`](dot_config/opencode/plugins/my-opencode)) registers `read_media` and removes `opencode_worktree_remove`. Restart the OpenCode server after editing imported plugin modules.
+  - The local plugin `local.my-opencode` ([`dot_config/opencode/plugins/my-opencode/`](dot_config/opencode/plugins/my-opencode)) removes `opencode_worktree_remove`. Restart the OpenCode server after editing imported plugin modules.
 - **RawRoute & Codex**: Model metadata lives in [`.chezmoidata/rawroute.json`](.chezmoidata/rawroute.json). Models are shared by DSH and OpenCode unless their `harnesses` list limits them; `base-flash` and `base-pro` are available only in DSH; `base-alpha`, `base-beta`, and `base-charlie` are available only in OpenCode. Codex defaults (`gpt-6-luna`, `xhigh`) are managed by [`dot_codex/modify_config.toml`](dot_codex/modify_config.toml).
   - `provider:default` uses `RAWROUTE_BASE_URL` / `RAWROUTE_API_KEY`; `provider:local` uses `RAWROUTE_LOCAL_BASE_URL` / `RAWROUTE_LOCAL_API_KEY`.
   - Both tasks use the source checkout from the machine's Chezmoi configuration.

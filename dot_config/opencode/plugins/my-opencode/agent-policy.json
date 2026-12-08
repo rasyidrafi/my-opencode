@@ -52,7 +52,7 @@
           "effect": "allow"
         },
         {
-          "action": "read_media",
+          "action": "read",
           "resource": "*",
           "effect": "allow"
         }
@@ -68,7 +68,7 @@
         { "action": "patch", "resource": "*", "effect": "allow" },
         { "action": "edit", "resource": "*", "effect": "allow" },
         { "action": "skill", "resource": "*", "effect": "allow" },
-        { "action": "read_media", "resource": "*", "effect": "allow" },
+        { "action": "read", "resource": "*", "effect": "allow" },
         { "action": "external_directory", "resource": "*", "effect": "allow" }
       ]
     },
@@ -78,7 +78,7 @@
       "system": "You are `explore`. Investigate read-only, including in the shell; do not delegate. Follow the user's instructions. Read `coding-workflow` and apply it for your role.",
       "permissions": [
         { "action": "*", "resource": "*", "effect": "deny" },
-        { "action": "read_media", "resource": "*", "effect": "allow" },
+        { "action": "read", "resource": "*", "effect": "allow" },
         { "action": "shell", "resource": "*", "effect": "allow" },
         { "action": "skill", "resource": "*", "effect": "allow" },
         { "action": "external_directory", "resource": "*", "effect": "allow" }
@@ -90,7 +90,7 @@
       "system": "You are `reviewer`. Review independently. Stay read-only, including in the shell; do not delegate. Follow the user's instructions. Read `coding-workflow` and apply it for your role.",
       "permissions": [
         { "action": "*", "resource": "*", "effect": "deny" },
-        { "action": "read_media", "resource": "*", "effect": "allow" },
+        { "action": "read", "resource": "*", "effect": "allow" },
         { "action": "shell", "resource": "*", "effect": "allow" },
         { "action": "skill", "resource": "*", "effect": "allow" },
         { "action": "external_directory", "resource": "*", "effect": "allow" }
