@@ -74,6 +74,7 @@ Task definitions, arguments, and platform matrices live in [`.chezmoidata/mise.j
 | `docker:forward:setup` | linux | Poll remote Docker every 120s and forward published TCP ports to guest localhost |
 | `azure-mnt-cache:setup` | linux | Move host `/var/lib/docker` & `/var/lib/containerd` to `/mnt/docker-storage` and enable `/mnt/cache` |
 | `cloudflared:setup` / `cloudflared:restart` | linux | Point systemd `cloudflared.service` drop-in at global Mise pin and restart |
+| `waydroid:setup` | linux | Install Waydroid and initialize LineageOS VANILLA if needed. Enable its systemd container service at boot and restart it on each run. Run from the target user’s graphical session to configure Weston on X11. |
 | `tailscale:setup` | linux, windows | Connect/switch existing Tailscale client to `qilin-elver.ts.net` |
 
 ## AI Tools, Providers & Skills

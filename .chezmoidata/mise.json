@@ -232,6 +232,14 @@
         "androidCleanEnv": false
       },
       {
+        "name": "waydroid:setup",
+        "description": "Install Waydroid and Android, restart the container service, and configure Weston on X11",
+        "script": "waydroid/setup.mjs",
+        "args": "",
+        "platforms": ["linux"],
+        "androidCleanEnv": false
+      },
+      {
         "name": "tools:cleanup",
         "description": "Preview or safely remove stale installs and unused older mise tool versions (Linux and Windows)",
         "script": "tools-cleanup/setup.mjs",
