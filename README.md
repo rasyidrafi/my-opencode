@@ -52,7 +52,6 @@ Task definitions, arguments, and platform matrices live in [`.chezmoidata/mise.j
 | `codex:setup` | linux, windows | Start or restart the Codex app-server daemon |
 | `openchamber:setup` / `openchamber:uninstall` | linux, windows | Manage OpenChamber startup (Linux: port `3563` with an Nginx proxy on `3000`; Windows: port `3000`) |
 | `zcode:setup` | linux | Install ZCode Desktop 4.1.2 on Debian-family amd64 or arm64; open it and sign in to use its account |
-| `orca:setup` | linux | Install Orca with its web client, restart its localhost user service, and save the initial pairing link |
 | `t3code:setup` / `t3code:uninstall` | linux | Install T3 Code and its service, restart an existing service, or remove the service |
 | `muse:setup` | linux, windows | Install or update Meta's Muse Code CLI natively into `~/.local/bin` |
 | `dsh:setup` | linux, windows | Install the DeepSeek harness ACP bridge plugin into the `acp` profile and offer to add DeepSeek to a detected T3 Code installation on Linux. Use `mise run dsh:setup -- --yes` to accept automatically. |
@@ -60,8 +59,6 @@ Task definitions, arguments, and platform matrices live in [`.chezmoidata/mise.j
 | `cua:setup` | linux | Install or update Cua Driver and enable its graphical systemd user service |
 | `chrome:setup` | linux, windows | Verify an existing Chromium browser or install Chrome Stable (Debian/Ubuntu amd64) |
 | `code-server:setup` | linux | Install standalone `code-server` and restart its localhost service |
-
-After `chezmoi apply`, run `mise run orca:setup`. On Linux x64 or arm64, a fresh install extracts the official `.deb` with `dpkg-deb` into `~/.local/opt` without sudo. The service listens on `127.0.0.1:6768`. Setup saves the first localhost pairing offer in `${XDG_STATE_HOME:-$HOME/.local/state}/orca/localhost-pairing.json` with mode `0600`. For a tunnel, generate a browser link with `~/.local/bin/orca-ide pair --address wss://YOUR-TUNNEL-HOST`.
 
 ### Desktop, Media & Networking
 

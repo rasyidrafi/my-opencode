@@ -25,3 +25,5 @@
 .config/waydroid/setup.mjs
 .config/waydroid/weston-launcher.sh
 .config/systemd/user/openclaw-gateway.service.d/my-opencode-environment.conf
+.config/orca/setup.mjs
+.config/orca/service.sh
