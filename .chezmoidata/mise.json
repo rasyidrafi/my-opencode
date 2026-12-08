@@ -2,14 +2,6 @@
   "mise": {
     "tools": [
       {
-        "package": "azure",
-        "platforms": [
-          "linux",
-          "windows"
-        ],
-        "version": "2.94.0"
-      },
-      {
         "package": "npm:@bitwarden/cli",
         "platforms": [
           "linux",
@@ -52,14 +44,6 @@
         "version": "9.1.0"
       },
       {
-        "package": "gcloud",
-        "platforms": [
-          "linux",
-          "windows"
-        ],
-        "version": "594.0.1"
-      },
-      {
         "package": "gh",
         "platforms": [
           "linux",
@@ -77,14 +61,6 @@
           }
         },
         "version": "2.106.1"
-      },
-      {
-        "package": "kubectl",
-        "platforms": [
-          "linux",
-          "windows"
-        ],
-        "version": "1.37.3"
       },
       {
         "package": "mysql-client",
@@ -175,11 +151,6 @@
         "version": "0.7.3"
       },
       {
-        "package": "npm:zcode-acp-server",
-        "platforms": ["linux", "windows"],
-        "version": "0.105.0"
-      },
-      {
         "package": "github:Tencent/BrowserSkill",
         "platforms": ["linux", "windows"],
         "version": "cli-v0.6.0"
@@ -203,6 +174,25 @@
         "args": "",
         "platforms": [
           "linux"
+        ],
+        "androidCleanEnv": false
+      },
+      {
+        "name": "gcloud:setup",
+        "description": "Install Google Cloud CLI and kubectl with the native package manager",
+        "script": "gcloud/setup.mjs",
+        "args": "",
+        "platforms": ["linux", "windows"],
+        "androidCleanEnv": false
+      },
+      {
+        "name": "azcli:setup",
+        "description": "Install Azure CLI with the native system package manager",
+        "script": "azcli/setup.mjs",
+        "args": "",
+        "platforms": [
+          "linux",
+          "windows"
         ],
         "androidCleanEnv": false
       },
@@ -335,7 +325,7 @@
       },
       {
         "name": "zcode:setup",
-        "description": "Install ZCode Desktop on Debian-family Linux",
+        "description": "Install ZCode Desktop and ACP server on Debian-family Linux",
         "script": "zcode/setup.mjs",
         "args": "",
         "platforms": ["linux"],

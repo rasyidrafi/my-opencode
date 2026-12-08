@@ -9,6 +9,7 @@ import { pipeline } from 'node:stream/promises';
 import { fileURLToPath } from 'node:url';
 
 const VERSION = '4.1.2';
+const ACP_VERSION = '0.105.0';
 const RELEASES = {
   x64: ['x64', 'N7vbD4HidomwcZ7BEFFbJ72JlPfl8Hp9K2R6pyibr3wDzomTv8rhjQe7b+97eU67S8Rvhd2dlAiG9GogAeMGFw=='],
   arm64: ['arm64', 'dj/eMB/fis4+CKxMyYO5x+D27bwDpiJnso244UB/clZxl9xy8kN+oMCNElS4/5FEu3F2e6UwJbA+BTEP8+XVlQ=='],
@@ -23,6 +24,9 @@ export async function setup({ platform = process.platform, env = process.env, ar
     if (result.error || result.status !== 0) throw new Error(`${command} failed: ${result.error?.message || `exit ${result.status}`}`);
   };
   run('apt-get', ['--version'], { stdio: 'ignore' });
+  const current = spawn('dpkg-query', ['-W', '-f=${Status}\n${Version}', 'zcode'], { encoding: 'utf8', env });
+  const desktopInstalled = current.status === 0 && /^install ok installed\r?\n4\.1\.2(?:[-+~].*)?\s*$/.test(current.stdout || '');
+  if (!desktopInstalled) {
   const root = getuid() === 0;
   if (!root) run('sudo', ['-v']);
   const directory = fs.mkdtempSync(path.join(tmpdir, 'zcode-setup-'));
@@ -46,6 +50,25 @@ export async function setup({ platform = process.platform, env = process.env, ar
   } finally {
     fs.rmSync(directory, { recursive: true, force: true });
   }
+  } else log(`ZCode Desktop ${VERSION} is already installed.`);
+
+  const prefix = spawn('mise', ['exec', '--', 'npm', 'prefix', '-g'], { encoding: 'utf8', env });
+  if (prefix.error || prefix.status !== 0 || !prefix.stdout?.trim()) throw new Error('Unable to determine npm global prefix through Mise.');
+  const base = prefix.stdout.trim();
+  const directory = path.join(base, 'lib', 'node_modules', 'zcode-acp-server');
+  const installed = () => {
+    try {
+      const pkg = JSON.parse(fs.readFileSync(path.join(directory, 'package.json'), 'utf8'));
+      const entry = typeof pkg.bin === 'string' ? pkg.bin : pkg.bin?.['zcode-acp-server'];
+      return pkg.name === 'zcode-acp-server' && pkg.version === ACP_VERSION && !!entry
+        && fs.existsSync(path.join(directory, entry)) && fs.existsSync(path.join(base, 'bin', 'zcode-acp-server'));
+    } catch (error) { if (error.code === 'ENOENT') return false; throw error; }
+  };
+  if (!installed()) {
+    run('mise', ['exec', '--', 'npm', 'install', '-g', `zcode-acp-server@${ACP_VERSION}`], { env });
+    if (!installed()) throw new Error('ZCode ACP server installation could not be verified.');
+    log(`ZCode ACP server ${ACP_VERSION} installed.`);
+  } else log(`ZCode ACP server ${ACP_VERSION} is already installed.`);
 }
 
 if (process.argv[1] && fileURLToPath(import.meta.url) === path.resolve(process.argv[1])) {

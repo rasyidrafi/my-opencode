@@ -1,6 +1,4 @@
 {{- $android := or (eq .chezmoi.os "android") (ne (env "TERMUX_VERSION") "") (hasPrefix "/data/data/com.termux/" (env "PREFIX")) -}}
-{{- $optional := "" -}}
-{{- if $android -}}{{- $optional = "# " -}}{{- end -}}
 {{- $platform := .chezmoi.os -}}
 {{- if $android -}}{{- $platform = "android" -}}{{- end -}}
 [settings]
@@ -9,10 +7,6 @@ minimum_release_age = "0s"
 shell_out = true
 {{ if $android }}# Use native npm: mise's built-in npm client cannot verify TLS on Android.
 {{ end }}
-[plugins]
-# Override the embedded gcloud plugin missing lib/python.lua in mise 2026.10.21.
-{{ $optional }}"vfox:gcloud" = "https://github.com/jdx/vfox-gcloud#8bc2e33aa741c0935f219e0d5791f0dc92569ed9"
-
 [tools]
 {{ range .mise.tools -}}
 {{ if and $android (hasKey . "android") -}}

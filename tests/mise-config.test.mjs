@@ -32,7 +32,7 @@ for (const [platform, env] of [['android', {}], ['linux', { TERMUX_VERSION: '0.1
     assert.ok(config.includes('"http:node" = '));
     assert.ok(config.includes('nodejs_26.13.1_aarch64.deb'));
     assert.ok(config.includes('codex_0.167.2_aarch64.deb'));
-    assert.ok(config.includes('# "vfox:gcloud" = '));
+    assert.ok(!config.includes('vfox:gcloud'));
     assert.ok(config.includes('{{ env.USERPROFILE }}'));
     assert.ok(config.includes('{{ env.HOME }}'));
   });
@@ -50,13 +50,15 @@ test('Linux and Windows use the shared desktop tool defaults', { skip: !availabl
   assert.ok(!tools(linux).some(line => line.includes('pi-coding-agent')));
   assert.ok(!tools(render('android')).some(line => line.includes('npm:@earendil-works/pi-coding-agent')));
   assert.ok(tools(linux).includes('"node" = "26.14.0"'));
-  assert.equal(tools(linux).length, 19);
+  assert.equal(tools(linux).length, 15);
+  assert.ok(!tools(linux).some(line => /^"(gcloud|kubectl)"/.test(line)));
+  assert.ok(!tools(linux).some(line => line.startsWith('"azure"')));
   assert.ok(!tools(linux).some(line => line.includes('npm:@deepseek-ai/dsh')));
   assert.ok(tools(linux).includes('"github:Tencent/BrowserSkill" = "cli-v0.6.0"'));
   assert.ok(!tools(linux).some(line => line.startsWith('"agy"')));
   assert.ok(!tools(linux).some(line => line.includes('npm:@opencode/cli') || line.includes('npm:@openchamber/web')));
-  assert.ok(tools(linux).includes('"npm:zcode-acp-server" = "0.105.0"'));
-  assert.ok(windows.includes('"npm:zcode-acp-server" = "0.105.0"'));
+  assert.ok(!tools(linux).some(line => line.includes('npm:zcode-acp-server')));
+  assert.ok(!windows.some(line => line.includes('npm:zcode-acp-server')));
   assert.ok(!tools(render('android')).some(line => line.includes('npm:zcode-acp-server')));
   assert.ok(!tools(render('android')).some(line => /^"(npm:@opencode\/cli|npm:@openchamber\/web)"/.test(line)));
   assert.ok(linux.includes('[settings.npm]\nshell_out = true'));
@@ -78,7 +80,9 @@ for (const platform of ['linux', 'windows', 'android']) {
     const config = render(platform);
     const names = [...config.matchAll(/\[tasks\."([^"]+)"\]/g)].map(match => match[1]);
     assert.deepEqual(names, catalog.tasks.filter(task => task.platforms.includes(platform)).map(task => task.name));
-    assert.equal(names.length, { linux: 35, windows: 18, android: 10 }[platform]);
+    assert.equal(names.length, { linux: 37, windows: 20, android: 10 }[platform]);
+    assert.equal(names.includes('gcloud:setup'), platform !== 'android');
+    assert.equal(names.includes('azcli:setup'), platform !== 'android');
     assert.ok(names.includes('provider:default'));
     assert.ok(names.includes('provider:local'));
     assert.ok(!names.includes('rawroute:default'));

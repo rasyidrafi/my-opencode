@@ -42,6 +42,8 @@ Task definitions, arguments, and platform matrices live in [`.chezmoidata/mise.j
 | `github:setup` | linux, windows, android | Configure Git HTTPS credential helpers via Mise `gh` shim |
 | `shell:setup` | linux, windows, android | Install Bash/Fish or PowerShell/Git Bash hooks (`--cmd`, `--check`, `--dry-run`) |
 | `tools:cleanup` | linux, windows | Preview/remove unused older Mise installs (`--apply` to uninstall) |
+| `azcli:setup` | linux, windows | Opt in to Azure CLI via Microsoft's Debian/Ubuntu installer or Windows Package Manager |
+| `gcloud:setup` | linux, windows | Opt in to Google Cloud CLI and kubectl via APT or Windows Package Manager |
 | `skills:list` / `skills:install` | linux, windows, android | List or symlink opt-in skills globally or into a project |
 
 ### AI Tools & Providers
@@ -52,7 +54,7 @@ Task definitions, arguments, and platform matrices live in [`.chezmoidata/mise.j
 | `codex:setup` | linux, windows | Start or restart the Codex app-server daemon |
 | `opencode:setup` | linux, windows | Install OpenCode globally with npm |
 | `openchamber:setup` / `openchamber:uninstall` | linux, windows | Install OpenCode and OpenChamber and manage startup (Linux: port `3563` with an Nginx proxy on `3000`; Windows: port `3000`) |
-| `zcode:setup` | linux | Install ZCode Desktop 4.1.2 on Debian-family amd64 or arm64; open it and sign in to use its account |
+| `zcode:setup` | linux | Install ZCode Desktop 4.1.2 and its ACP server on Debian-family amd64 or arm64; open ZCode and sign in to use its account |
 | `t3code:setup` / `t3code:connect` / `t3code:uninstall` | linux | Configure the T3 Code service for self-hosted Connect, link the machine, or remove the service |
 | `muse:setup` | linux, windows | Install or update Meta's Muse Code CLI natively into `~/.local/bin` |
 | `dsh:setup` | linux, windows | Install DeepSeek harness globally with npm and its ACP bridge into the `acp` profile; offer to add DeepSeek to a detected T3 Code installation on Linux (`--yes` accepts). Rerun after changing Node versions. |
@@ -97,6 +99,8 @@ Task definitions, arguments, and platform matrices live in [`.chezmoidata/mise.j
 
 ## Operational Notes
 
+- **Azure CLI**: `mise run azcli:setup` installs the native package when missing. Linux requires Debian or Ubuntu and sudo; Windows requires Windows Package Manager (`winget`). Existing native installations are left unchanged. The former Mise installation can be removed with `mise run tools:cleanup -- --apply`.
+- **Google Cloud CLI and kubectl**: `mise run gcloud:setup` installs missing native packages. Linux requires Debian or Ubuntu and sudo; Windows requires `winget`. Package managers control updates and versions. Remove former Mise installations with `mise run tools:cleanup -- --apply` after applying the configuration.
 - **Secrets**: [`dot_config/secrets/manifest.json`](dot_config/secrets/manifest.json) maps Bitwarden to env vars, restricted files (`~/.config/secrets/generated/`), or `gh-auth`. Set the `USER_PHONE_NUMBER` Bitwarden item's password to your WhatsApp number in international format (country-code digits without `+`) for messages to yourself. On Linux, GitHub CLI stores its token in plaintext in its user-only configuration file to avoid keyring dependency. Rerun `mise run secrets:setup` after Bitwarden updates; never run `gh auth setup-git` afterwards (it hardcodes a versioned `gh` path).
 - **SSH & Docker**: [`dot_ssh/modify_config`](dot_ssh/modify_config) manages endpoints for `soy`, `soy-wb`, `bull`, and `halotec` while preserving local `IdentityAgent`/`IdentityFile` and including `~/.ssh/config.d/docker-*.conf`.
   - Host setup: `mise run docker:setup -- --role host` (authorize guest keys with `--authorize-key /path/to/key.pub`).
