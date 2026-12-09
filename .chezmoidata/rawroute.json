@@ -95,60 +95,7 @@
         "harnesses": [
           "dsh"
         ]
-      },
-      "gpt-core": {
-        "name": "GPT Core",
-        "input": [
-          "text",
-          "image",
-          "pdf"
-        ],
-        "output": [
-          "text"
-        ],
-        "context": 272000,
-        "maxOutput": 128000,
-        "harnesses": [
-          "hermes"
-        ]
-      },
-      "gpt-base": {
-        "name": "GPT Base",
-        "input": [
-          "text",
-          "image",
-          "pdf"
-        ],
-        "output": [
-          "text"
-        ],
-        "context": 512000,
-        "maxOutput": 128000,
-        "harnesses": [
-          "hermes"
-        ],
-        "reasoning": true,
-        "reasoningEfforts": []
-      },
-      "gpt-peak": {
-        "name": "GPT Peak",
-        "input": [
-          "text",
-          "image",
-          "pdf"
-        ],
-        "output": [
-          "text"
-        ],
-        "context": 272000,
-        "maxOutput": 128000,
-        "harnesses": [
-          "hermes"
-        ]
       }
-    },
-    "hermes": {
-      "defaultModel": "gpt-core"
     }
   }
 }

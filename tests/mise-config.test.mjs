@@ -80,7 +80,7 @@ for (const platform of ['linux', 'windows', 'android']) {
     const config = render(platform);
     const names = [...config.matchAll(/\[tasks\."([^"]+)"\]/g)].map(match => match[1]);
     assert.deepEqual(names, catalog.tasks.filter(task => task.platforms.includes(platform)).map(task => task.name));
-    assert.equal(names.length, { linux: 39, windows: 21, android: 11 }[platform]);
+    assert.equal(names.length, { linux: 38, windows: 21, android: 11 }[platform]);
     assert.ok(names.includes('agy:setup'));
     assert.equal(names.includes('gcloud:setup'), platform !== 'android');
     assert.equal(names.includes('azcli:setup'), platform !== 'android');
@@ -96,7 +96,6 @@ for (const platform of ['linux', 'windows', 'android']) {
     assert.equal(names.includes('mpv:setup'), platform === 'linux');
     assert.ok(!names.includes('waydroid:setup'));
     assert.equal(names.includes('muse:setup'), platform !== 'android');
-    assert.equal(names.includes('hermes:setup'), platform === 'linux');
     assert.equal(names.includes('t3code:setup'), platform === 'linux');
     assert.equal(names.includes('t3code:connect'), platform === 'linux');
     assert.equal(names.includes('zcode:setup'), platform === 'linux');

@@ -27,3 +27,6 @@
 .config/systemd/user/openclaw-gateway.service.d/my-opencode-environment.conf
 .config/orca/setup.mjs
 .config/orca/service.sh
+.config/hermes
+.hermes/config.yaml
+.config/systemd/user/hermes-gateway.service.d/secrets-loader.conf

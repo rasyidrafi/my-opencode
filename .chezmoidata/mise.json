@@ -340,14 +340,6 @@
         "androidCleanEnv": false
       },
       {
-        "name": "hermes:setup",
-        "description": "Configure and restart the installed Hermes gateway with managed RawRoute environment variables",
-        "script": "hermes/setup.mjs",
-        "args": "",
-        "platforms": ["linux"],
-        "androidCleanEnv": false
-      },
-      {
         "name": "t3code:setup",
         "description": "Install or migrate the T3 Code service to self-hosted T3 Connect",
         "script": "t3code/setup.mjs",

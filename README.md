@@ -50,7 +50,6 @@ Task definitions, arguments, and platform matrices live in [`.chezmoidata/mise.j
 
 | Task | Platforms | Purpose |
 | --- | --- | --- |
-| `hermes:setup` | linux | Configure and restart the installed Hermes user gateway with managed secrets |
 | `provider:default` / `provider:local` | linux, windows, android | Switch Codex, OpenCode, and the DSH ACP profile between RawRoute endpoints |
 | `codex:setup` | linux, windows | Start or restart the Codex app-server daemon |
 | `opencode:setup` | linux, windows | Install OpenCode globally with npm |
@@ -93,8 +92,6 @@ Task definitions, arguments, and platform matrices live in [`.chezmoidata/mise.j
   - DSH is opt-in: `mise run dsh:setup` installs the latest harness into the active Node installation's npm global prefix. Rerun setup to update or after a Node upgrade; cleanup of the old Node version also removes packages installed under its prefix.
   - `provider:default` uses `RAWROUTE_BASE_URL` / `RAWROUTE_API_KEY`; `provider:local` uses `RAWROUTE_LOCAL_BASE_URL` / `RAWROUTE_LOCAL_API_KEY`.
   - Both tasks use the source checkout from the machine's Chezmoi configuration.
-  - Chezmoi merges the Hermes RawRoute provider into `~/.hermes/config.yaml`. The Hermes-only catalog contains GPT Core, GPT Base, and GPT Peak, with GPT Core as the default and discovery disabled. GPT Base has a 512,000-token context window. The config uses Hermes' environment references for the URL and API key name. Reapply after a RawRoute endpoint switch to update the referenced variable names.
-  - Install Hermes Agent, run `chezmoi apply`, then run `mise run hermes:setup` on Linux. The task installs the official user gateway unit if it is missing and restarts it through a wrapper that loads the managed shell and secrets environment on every launch. Run the task again after changing endpoints or refreshing secrets. Hermes can also read the active RawRoute pair from `~/.hermes/.env`. Chezmoi adds `~/.agents/skills` to Hermes' external skill directories, so it can discover shared skills such as `you-search`. The managed Hermes config sets `approvals.mode: "off"` for this profile, so terminal commands run without approval prompts.
   - DSH's `acp` profile receives its allowed models from the catalog. Launch it with `node ~/.config/dsh/acp.mjs` to open sessions on RawRoute. The launcher strips all ACP MCP server registrations and disables DSH's MCP resource tools. The initial model is `base-flash` unless `DSH_MODEL` is set. Restart an existing DSH process after switching endpoints. DSH stored credentials take precedence over environment variables. The pi-ai adapter supports text and image input.
 - **Muse Code**: Chezmoi sets `agents.execution_capacity` to `1` in `~/.config/muse/settings.json`, seeding the required `schema_version` when missing and preserving other settings.
 - **Skills & Userscripts**:
