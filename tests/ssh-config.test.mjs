@@ -56,12 +56,45 @@ test('enables the fallback when the Linux Bitwarden desktop executable is presen
   const { apply, effective } = fixture(t, undefined, { PATH: `${bin}${path.delimiter}${process.env.PATH}` });
   const first = apply();
   assert.ok(first.includes('# >>> my-opencode SSH agent fallback >>>'));
-  for (const alias of ['soy', 'soy-wb', 'bull', 'halotec']) {
+  for (const alias of ['soy', 'soy-wb', 'bull', 'halotec', 'ono']) {
     assert.equal(effective(alias).identityagent, path.join(os.homedir(), '.bitwarden-ssh-agent.sock'));
   }
   assert.notEqual(effective('personal').identityagent, path.join(os.homedir(), '.bitwarden-ssh-agent.sock'));
   assert.equal(effective('personal').pubkeyauthentication, 'true');
   assert.equal(apply(), first);
+});
+
+test('migrates ono to Tailscale and retains local identity options', t => {
+  const existing = `# >>> my-opencode SSH aliases >>>
+Host ono
+    HostName ono.qilin-elver.ts.net
+    User ono
+    Port 50722
+    IdentityFile ~/.ssh/ono.pub
+    IdentitiesOnly yes
+Host ono-public
+    HostName 143.20.199.50
+    User ono
+    Port 50722
+    IdentityFile ~/.ssh/ono.pub
+    IdentitiesOnly yes
+# <<< my-opencode SSH aliases <<<
+Host ono
+    IdentityFile /tmp/local-key
+    IdentityAgent /tmp/local-agent.sock
+`;
+  const { apply, effective } = fixture(t, existing);
+  const first = apply();
+  assert.equal(apply(), first);
+  const ono = effective('ono');
+  assert.equal(ono.hostname, 'ono.qilin-elver.ts.net');
+  assert.equal(ono.user, 'ono');
+  assert.equal(ono.port, '22');
+  assert.equal(ono.identitiesonly, 'yes');
+  assert.equal(ono.identityagent, '/tmp/local-agent.sock');
+  assert.match(first, /IdentityFile \/tmp\/local-key/);
+  assert.equal((first.match(/IdentityFile ~\/\.ssh\/ono\.pub/g) || []).length, 1);
+  assert.ok(!first.includes('Host ono-public'));
 });
 
 test('creates endpoints on a fresh home and is stable on reapply', t => {

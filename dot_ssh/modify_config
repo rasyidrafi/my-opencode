@@ -4,7 +4,7 @@
 {{- $begin := "# >>> my-opencode SSH aliases >>>" -}}
 {{- $end := "# <<< my-opencode SSH aliases <<<" -}}
 {{- $existing := replace "\r\n" "\n" .chezmoi.stdin -}}
-{{- $existing = regexReplaceAll "(?m)^# >>> my-opencode SSH agent fallback >>>\\nHost \\*\\n    IdentityAgent ~/.bitwarden-ssh-agent.sock\\n# <<< my-opencode SSH agent fallback <<<(\\n|$)" $existing "" -}}
+{{- $existing = regexReplaceAll "(?m)^# >>> my-opencode SSH agent fallback >>>\\nHost [^\\n]+\\n    IdentityAgent ~/.bitwarden-ssh-agent.sock\\n# <<< my-opencode SSH agent fallback <<<(\\n|$)" $existing "" -}}
 {{- $blocks := regexFindAll "(?m)^# >>> my-opencode SSH aliases >>>$" $existing -1 -}}
 {{- $ends := regexFindAll "(?m)^# <<< my-opencode SSH aliases <<<$" $existing -1 -}}
 {{- if or (gt (len $blocks) 1) (ne (len $blocks) (len $ends)) -}}
@@ -13,6 +13,8 @@
 
 {{- $owned := false -}}
 {{- $halotec := false -}}
+{{- $ono := false -}}
+{{- $retiredOnoPublic := false -}}
 {{- $global := true -}}
 {{- $managed := false -}}
 {{- $lines := list -}}
@@ -25,14 +27,18 @@
     {{- $section = list $line -}}
     {{- $content = false -}}
     {{- $global = false -}}
-    {{- $owned = regexMatch "(?i)^\\s*host[\\s=]+\"?(soy|soy-wb|bull|bull-wb|halotec)\"?\\s*(#.*)?$" $line -}}
+    {{- $owned = regexMatch "(?i)^\\s*host[\\s=]+\"?(soy|soy-wb|bull|bull-wb|halotec|ono)\"?\\s*(#.*)?$" $line -}}
     {{- $halotec = regexMatch "(?i)^\\s*host[\\s=]+\"?halotec\"?\\s*(#.*)?$" $line -}}
+    {{- $ono = regexMatch "(?i)^\\s*host[\\s=]+\"?ono\"?\\s*(#.*)?$" $line -}}
+    {{- $retiredOnoPublic = and $managed (eq $line "Host ono-public") -}}
   {{- end -}}
   {{- $endpoint := and $owned (regexMatch "(?i)^\\s*(hostname|user|port)(\\s|=)" $line) -}}
+  {{- $onoIdentity := and $managed $ono (or (eq $line "    IdentityFile ~/.ssh/ono.pub") (eq $line "    IdentitiesOnly yes")) -}}
+  {{- $retiredOnoSetting := and $retiredOnoPublic (has $line (list "    HostName 143.20.199.50" "    User ono" "    Port 50722" "    IdentityFile ~/.ssh/ono.pub" "    IdentitiesOnly yes")) -}}
   {{- $legacyAuth := and $managed $halotec (or (eq $line "    PubkeyAuthentication no") (eq $line "    PreferredAuthentications password")) -}}
   {{- $include := and $global (regexMatch "(?i)^\\s*include\\s+config\\.d/docker-\\*\\.conf\\s*$" $line) -}}
   {{- $comment := or (eq $line $begin) (eq $line $end) (eq $line "# Machine-local Docker SSH transports, managed by mise run docker:setup.") (eq $line "# Restore global scope for the preserved user configuration below.") -}}
-  {{- if not (or $endpoint $legacyAuth $include $comment (regexMatch "(?i)^\\s*(host|match)(\\s|=)" $line)) -}}
+  {{- if not (or $endpoint $onoIdentity $retiredOnoSetting $legacyAuth $include $comment (regexMatch "(?i)^\\s*(host|match)(\\s|=)" $line)) -}}
     {{- $section = append $section $line -}}
     {{- if ne (trim $line) "" -}}{{- $content = true -}}{{- end -}}
   {{- end -}}
@@ -63,6 +69,13 @@ Host halotec
     User halotec
     Port 22
 
+Host ono
+    HostName ono.qilin-elver.ts.net
+    User ono
+    Port 22
+    IdentityFile ~/.ssh/ono.pub
+    IdentitiesOnly yes
+
 # Restore global scope for the preserved user configuration below.
 Host *
 {{ $end }}
@@ -70,7 +83,7 @@ Host *
 
 {{- if and (eq .chezmoi.os "linux") (or (lookPath "bitwarden") (lookPath "bitwarden-desktop")) }}
 # >>> my-opencode SSH agent fallback >>>
-Host soy soy-wb bull halotec
+Host soy soy-wb bull halotec ono
     IdentityAgent ~/.bitwarden-ssh-agent.sock
 # <<< my-opencode SSH agent fallback <<<
 {{- end }}
