@@ -59,6 +59,8 @@ test('enables the fallback when the Linux Bitwarden desktop executable is presen
   for (const alias of ['soy', 'soy-wb', 'bull', 'halotec']) {
     assert.equal(effective(alias).identityagent, path.join(os.homedir(), '.bitwarden-ssh-agent.sock'));
   }
+  assert.notEqual(effective('personal').identityagent, path.join(os.homedir(), '.bitwarden-ssh-agent.sock'));
+  assert.equal(effective('personal').pubkeyauthentication, 'true');
   assert.equal(apply(), first);
 });
 
