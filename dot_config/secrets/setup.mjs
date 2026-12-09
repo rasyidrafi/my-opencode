@@ -29,11 +29,19 @@ function bw(args, interactive = false) {
   return result.stdout ?? '';
 }
 
-function authenticateGitHub(token) {
-  const env = { ...process.env };
+export function gitHubCliEnvironment(source = process.env, platform = process.platform) {
+  const env = { ...source };
   // Environment tokens override stored credentials and prevent gh auth login.
   delete env.GH_TOKEN;
   delete env.GITHUB_TOKEN;
+  // gh may consult Secret Service even with --insecure-storage. Avoid a hung
+  // desktop keyring for this plaintext-storage workflow on Linux.
+  if (platform === 'linux') env.DBUS_SESSION_BUS_ADDRESS = 'unix:path=/dev/null';
+  return env;
+}
+
+function authenticateGitHub(token) {
+  const env = gitHubCliEnvironment();
   for (const args of [
     ['auth', 'login', '--hostname', 'github.com', '--with-token', ...(process.platform === 'linux' ? ['--insecure-storage'] : [])],
     ['auth', 'status', '--hostname', 'github.com'],

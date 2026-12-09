@@ -94,6 +94,8 @@ test('chezmoi installs the WhatsApp skill and its reference globally', t => {
   assert.equal(reference, 'references/rest-api.md');
   assert.equal(fs.readFileSync(path.join(target, reference), 'utf8'),
     fs.readFileSync(path.join(source, reference), 'utf8'));
+  assert.equal(fs.readFileSync(path.join(target, 'scripts/read-messages.ts'), 'utf8'),
+    fs.readFileSync(path.join(source, 'scripts/read-messages.ts'), 'utf8'));
 });
 
 test('applying retires explicit local plugin paths without changing other plugins', t => {

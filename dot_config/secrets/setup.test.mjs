@@ -2,7 +2,16 @@ import assert from 'node:assert/strict';
 import { spawnSync } from 'node:child_process';
 import { readFileSync } from 'node:fs';
 import { test } from 'node:test';
-import { retiredEnvironmentNames, renderEnvironment, renderEnvironmentFish } from './setup.mjs';
+import { gitHubCliEnvironment, retiredEnvironmentNames, renderEnvironment, renderEnvironmentFish } from './setup.mjs';
+
+test('GitHub CLI avoids the Linux keyring without changing the parent environment', () => {
+  const source = { GH_TOKEN: 'old', GITHUB_TOKEN: 'old', DBUS_SESSION_BUS_ADDRESS: 'original', OTHER: 'keep' };
+  assert.deepEqual(gitHubCliEnvironment(source, 'linux'), {
+    DBUS_SESSION_BUS_ADDRESS: 'unix:path=/dev/null', OTHER: 'keep',
+  });
+  assert.equal(gitHubCliEnvironment(source, 'win32').DBUS_SESSION_BUS_ADDRESS, 'original');
+  assert.equal(source.GH_TOKEN, 'old');
+});
 
 test('registers Filen S3 values from matching Bitwarden items', () => {
   const manifest = JSON.parse(readFileSync(new URL('./manifest.json', import.meta.url), 'utf8'));

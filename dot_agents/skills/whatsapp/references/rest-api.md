@@ -28,7 +28,7 @@ For QR pairing, have the user open **WhatsApp → Linked devices → Link a devi
 **Static URLs behind a proxy:** GOWA may return a different scheme or origin for `qr_link` or `file_url`. Never fetch an unexpected origin. For files returned by the trusted API, verify the path is under this instance's configured `<base-path>/statics/`, rejecting traversal, and fetch that path on the configured GOWA origin instead. `/statics` is served before Basic Auth in v9.11.0; don't forward API credentials or expose the URLs.
 
 ```bash
-device=$(path_part "${GOWA_DEVICE_ID:?Choose a device from GET /devices}")
+device=$(path_part "${sender_device:?Choose a device from GET /devices}")
 # QR flow:
 gowa "$base/devices/$device/login"
 ```
