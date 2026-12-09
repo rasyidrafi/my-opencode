@@ -50,6 +50,7 @@ Task definitions, arguments, and platform matrices live in [`.chezmoidata/mise.j
 
 | Task | Platforms | Purpose |
 | --- | --- | --- |
+| `hermes:setup` | linux | Configure and restart the installed Hermes user gateway with managed secrets |
 | `provider:default` / `provider:local` | linux, windows, android | Switch Codex, OpenCode, and the DSH ACP profile between RawRoute endpoints |
 | `codex:setup` | linux, windows | Start or restart the Codex app-server daemon |
 | `opencode:setup` | linux, windows | Install OpenCode globally with npm |
@@ -88,10 +89,12 @@ Task definitions, arguments, and platform matrices live in [`.chezmoidata/mise.j
   - Agent profiles (`build` default, `general`, `explore`, `reviewer`; `plan` disabled) are generated from [`dot_config/opencode/plugins/my-opencode/agent-policy.json`](dot_config/opencode/plugins/my-opencode/agent-policy.json).
   - The built-in subagent plugin is disabled globally, including when OpenCode runs through T3 Code; MCP delegation remains available.
   - The local plugin `local.my-opencode` ([`dot_config/opencode/plugins/my-opencode/`](dot_config/opencode/plugins/my-opencode)) removes `opencode_worktree_remove`. Restart the OpenCode server after editing imported plugin modules.
-- **RawRoute & Codex**: Model metadata lives in [`.chezmoidata/rawroute.json`](.chezmoidata/rawroute.json). Models are shared by DSH and OpenCode unless their `harnesses` list limits them; `base-flash` and `base-pro` are available only in DSH; `base-alpha`, `base-beta`, and `base-charlie` are available only in OpenCode. Codex defaults (`gpt-6-luna`, `xhigh`) are managed by [`dot_codex/modify_config.toml`](dot_codex/modify_config.toml).
+- **RawRoute**: Model metadata lives in [`.chezmoidata/rawroute.json`](.chezmoidata/rawroute.json). Models are shared by DSH and OpenCode unless their `harnesses` list limits them; `base-flash` and `base-pro` are available only in DSH; `base-alpha`, `base-beta`, and `base-charlie` are available only in OpenCode. Codex defaults (`gpt-6-luna`, `xhigh`) are managed by [`dot_codex/modify_config.toml`](dot_codex/modify_config.toml).
   - DSH is opt-in: `mise run dsh:setup` installs the latest harness into the active Node installation's npm global prefix. Rerun setup to update or after a Node upgrade; cleanup of the old Node version also removes packages installed under its prefix.
   - `provider:default` uses `RAWROUTE_BASE_URL` / `RAWROUTE_API_KEY`; `provider:local` uses `RAWROUTE_LOCAL_BASE_URL` / `RAWROUTE_LOCAL_API_KEY`.
   - Both tasks use the source checkout from the machine's Chezmoi configuration.
+  - Chezmoi merges the Hermes RawRoute provider into `~/.hermes/config.yaml`. The Hermes-only catalog contains GPT Core, GPT Base, and GPT Peak, with GPT Core as the default and discovery disabled. GPT Base has a 512,000-token context window. The config uses Hermes' environment references for the URL and API key name. Reapply after a RawRoute endpoint switch to update the referenced variable names.
+  - Install Hermes Agent, run `chezmoi apply`, then run `mise run hermes:setup` on Linux. The task installs the official user gateway unit if it is missing and restarts it through a wrapper that loads the managed shell and secrets environment on every launch. Run the task again after changing endpoints or refreshing secrets. Hermes can also read the active RawRoute pair from `~/.hermes/.env`.
   - DSH's `acp` profile receives its allowed models from the catalog. Launch it with `node ~/.config/dsh/acp.mjs` to open sessions on RawRoute. The launcher strips all ACP MCP server registrations and disables DSH's MCP resource tools. The initial model is `base-flash` unless `DSH_MODEL` is set. Restart an existing DSH process after switching endpoints. DSH stored credentials take precedence over environment variables. The pi-ai adapter supports text and image input.
 - **Muse Code**: Chezmoi sets `agents.execution_capacity` to `1` in `~/.config/muse/settings.json`, seeding the required `schema_version` when missing and preserving other settings.
 - **Skills & Userscripts**:

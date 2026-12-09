@@ -1,0 +1,37 @@
+{{- /* chezmoi:modify-template */ -}}
+{{- $config := dict -}}
+{{- if trim .chezmoi.stdin -}}
+  {{- $config = fromYaml .chezmoi.stdin -}}
+{{- end -}}
+{{- $route := includeTemplate "rawroute-endpoint" . | fromJson -}}
+{{- $url := printf "${env:%s}" $route.urlEnv -}}
+{{- $default := .rawroute.hermes.defaultModel -}}
+{{- $models := dict -}}
+{{- range $id, $model := .rawroute.models -}}
+  {{- if has "hermes" ($model.harnesses | default list) -}}
+    {{- $entry := dict "name" $model.name "context_length" $model.context "max_output_tokens" $model.maxOutput "input_modalities" $model.input "supports_vision" (has "image" $model.input) -}}
+    {{- if hasKey $model "reasoning" -}}{{- $_ := set $entry "supports_reasoning" $model.reasoning -}}{{- end -}}
+    {{- if hasKey $model "reasoningEfforts" -}}{{- $_ := set $entry "reasoning_efforts" $model.reasoningEfforts -}}{{- end -}}
+    {{- $_ := set $models $id $entry -}}
+  {{- end -}}
+{{- end -}}
+{{- if not (hasKey $models $default) -}}{{- fail "Hermes default model must be in the Hermes RawRoute catalog" -}}{{- end -}}
+{{- $provider := dig "providers" "rawroute" (dict) $config | default dict -}}
+{{- range $key := list "api" "url" "api_key" "api_key_env" "key_cmd" "transport" -}}
+  {{- $_ := unset $provider $key -}}
+{{- end -}}
+{{- range $key, $value := dict "name" "RawRoute" "enabled" true "default_model" $default "model" $default "base_url" $url "key_env" $route.envKey "api_mode" "codex_responses" "discover_models" false "models" $models -}}
+  {{- $_ := set $provider $key $value -}}
+{{- end -}}
+{{- $config = $config | setValueAtPath "providers.rawroute" $provider -}}
+{{- /* Hermes also accepts legacy scalar model selections. */ -}}
+{{- $selection := get $config "model" -}}
+{{- if not (kindIs "map" $selection) -}}{{- $selection = dict -}}{{- end -}}
+{{- range $key := list "api" "api_key" "api_key_env" "name" "model" -}}
+  {{- $_ := unset $selection $key -}}
+{{- end -}}
+{{- range $key, $value := dict "default" $default "provider" "custom:rawroute" "base_url" $url "key_env" $route.envKey "api_mode" "codex_responses" -}}
+  {{- $_ := set $selection $key $value -}}
+{{- end -}}
+{{- $_ := set $config "model" $selection -}}
+{{- $config | toYaml -}}
