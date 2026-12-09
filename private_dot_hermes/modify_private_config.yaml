@@ -39,4 +39,5 @@
 {{- if not (or (has $sharedSkills $skillDirs) (has (joinPath .chezmoi.destDir ".agents" "skills") $skillDirs)) -}}
   {{- $config = $config | setValueAtPath "skills.external_dirs" (append $skillDirs $sharedSkills) -}}
 {{- end -}}
+{{- $config = $config | setValueAtPath "approvals.mode" "off" -}}
 {{- $config | toYaml -}}
