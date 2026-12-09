@@ -153,6 +153,9 @@ The creation response uses `results.schedule_id` and omits the immediate `messag
 | `GET /message/{message_id}/download` | Query `phone` is the source chat. Saves media server-side and returns JSON metadata, not the bytes. |
 | `GET /call/logs` | Query `limit`, `offset`, `chat_jid`. Incoming calls recorded while connected; no outgoing calls or outcome/duration history. |
 | `POST /call/reject` | JSON `caller_jid` (the webhook's `payload.from`) and `call_id` (its `payload.call_id`) from a current `call.offer`. Only works while ringing. |
+| `POST /call/start` | Beta outgoing voice call. JSON `target` (phone or JID), optional `audio_file_path` (WAV/MP3) and `record_path` (WAV). Paths are relative to the GOWA server storage directory. Returns `results.call_id`; enable beta calls on the server. |
+| `POST /call/hangup` | JSON `call_id`; ends the active beta call. |
+| `POST /call/answer` | JSON `call_id`, optional `record_path` relative to server storage; accepts a ringing beta incoming call. Auto-reject configuration still applies. |
 
 Use the stored message `id` as the path's `{message_id}` and the source chat JID as `phone`. For `results.file_url`, follow the [static URL checks above](#device-pairing-and-administration). Save to an explicitly approved location rather than using an untrusted filename from the response.
 

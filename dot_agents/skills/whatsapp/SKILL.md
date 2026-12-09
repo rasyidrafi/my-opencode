@@ -1,6 +1,6 @@
 ---
 name: whatsapp
-description: Use when the user asks to send, reply to, schedule, or read a WhatsApp message; find a chat or contact; send or download media; link a phone by QR; or manage WhatsApp devices, groups, channels, webhooks, or Chatwoot through GOWA.
+description: Use when the user asks to make a WhatsApp voice call; send, reply to, schedule, or read a WhatsApp message; find a chat or contact; send or download media; link a phone by QR; or manage WhatsApp devices, groups, channels, webhooks, or Chatwoot through GOWA.
 ---
 
 # WhatsApp
@@ -47,6 +47,10 @@ wa() {
 ```
 
 Use `gowa "$base/app/info"` for version, limits and features, and `gowa "$base/devices"` for `results[].id`. Set the shell variable `sender_device` to the user's chosen device or, if unspecified, `DEFAULT_SENDER_DEVICE_ID`. If neither is available, select the sole device from the API, ask the user to choose among multiple devices, or pair only when requested. Check `wa "$base/app/status"` for login and connection. Device IDs are GOWA slots, not recipient or chat JIDs. See [pairing](references/rest-api.md#device-pairing-and-administration).
+
+## Voice calls
+
+For an authorized call use the chosen sender and explicit recipient, or `DEFAULT_RECEIVER_PHONE` when unspecified. The beta endpoints and optional server-side audio files are in [calls](references/rest-api.md#chats-message-actions-media-and-calls). Check the response and retain `call_id` to hang up; acceptance means the call was placed, not answered. Do not retry an ambiguous start without checking its outcome. Record audio only when requested or authorized.
 
 ## Read GOWA history
 
