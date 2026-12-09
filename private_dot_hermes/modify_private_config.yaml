@@ -34,4 +34,9 @@
   {{- $_ := set $selection $key $value -}}
 {{- end -}}
 {{- $_ := set $config "model" $selection -}}
+{{- $skillDirs := dig "skills" "external_dirs" (list) $config | default list -}}
+{{- $sharedSkills := "~/.agents/skills" -}}
+{{- if not (or (has $sharedSkills $skillDirs) (has (joinPath .chezmoi.destDir ".agents" "skills") $skillDirs)) -}}
+  {{- $config = $config | setValueAtPath "skills.external_dirs" (append $skillDirs $sharedSkills) -}}
+{{- end -}}
 {{- $config | toYaml -}}
