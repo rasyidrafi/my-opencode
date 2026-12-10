@@ -6,7 +6,7 @@ shell_out = true
 
 [tools]
 {{ range .mise.tools -}}
-{{ if not $supported }}# {{ end }}{{ .package | quote }} = {{ if hasKey . "options" }}{ version = {{ .version | quote }}, {{ .options }} }{{ else }}{{ .version | quote }}{{ end }}
+{{ if or (not $supported) (and (hasKey . "architectures") (not (has $.chezmoi.arch .architectures))) }}# {{ end }}{{ .package | quote }} = {{ if hasKey . "options" }}{ version = {{ .version | quote }}, {{ .options }} }{{ else }}{{ .version | quote }}{{ end }}
 {{ end }}
 {{ if $supported -}}
 {{ range .mise.tasks -}}
