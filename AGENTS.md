@@ -30,6 +30,7 @@ This is a **Chezmoi + Mise** source repository. Never edit deployed files in `$H
 
 - **Chezmoi `modify_*` templates**: Must remain idempotent, preserve unmanaged user settings (e.g., local SSH `IdentityAgent`/`IdentityFile`, Codex `model`/trust entries, unrelated OpenCode plugins/settings), and keep LF line endings as configured in [`.gitattributes`](.gitattributes).
 - **Platform support**: Mise tasks and tools target Linux. Keep task guards and Mise rendering aligned, and reject Android/Termux even when it reports Linux.
+- Mise tools may declare `architectures` using Chezmoi architecture names; render unsupported architectures as disabled entries.
 - **Ignore & cleanup rules**:
   - Any repository-only file (`AGENTS.md`, `README.md`, tests, `userscripts/**`, generated/lock markers) must be excluded in [`.chezmoiignore`](.chezmoiignore) so `chezmoi apply` does not copy it into `$HOME`.
   - When retiring previously deployed files from `$HOME`, add their target paths to [`.chezmoiremove`](.chezmoiremove).

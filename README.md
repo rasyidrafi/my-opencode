@@ -16,6 +16,7 @@ mise run github:setup
 ```
 
 - Preview or validate setup tasks safely with `--check` or `--dry-run` where supported.
+- Mise installs the Bitwarden Agent Access CLI (`aac`) on Linux x86-64; the pinned release has no Linux ARM binary.
 
 ## Mise Tasks
 
