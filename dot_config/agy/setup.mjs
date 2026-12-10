@@ -29,6 +29,15 @@ export async function setup({ platform = process.platform, arch = process.arch, 
   const home = env.HOME || env.USERPROFILE || os.homedir();
   const bin = path.join(home, '.local', 'bin');
   fs.mkdirSync(bin, { recursive: true });
+  const installedBinary = path.join(bin, 'agy');
+  if (fs.existsSync(installedBinary)) {
+    const probe = execute(installedBinary, ['--version'], { env, encoding: 'utf8', timeout: 30000 });
+    const versions = `${probe.stdout || ''} ${probe.stderr || ''}`.match(/[0-9]+(?:\.[0-9]+)*/g) || [];
+    if (!probe.error && probe.status === 0 && versions.includes(String(manifest.version))) {
+      log(`Antigravity CLI ${manifest.version} is already installed in ${bin}; skipping download.`);
+      return;
+    }
+  }
   const temp = fs.mkdtempSync(path.join(bin, '.agy-setup-'));
   try {
     const download = await fetchImpl(url.href, { signal: AbortSignal.timeout(300000) });

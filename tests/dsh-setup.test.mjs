@@ -51,7 +51,7 @@ function mockUninstallExecute(calls, { prefix, dir, failUninstall = false, failP
   };
 }
 
-test('updates DSH on repeat and keeps the configured ACP bridge', () => {
+test('installs DSH once, skips reinstall when current, and keeps the configured ACP bridge', () => {
   const { home } = mockHomeWithShim();
   try {
     const calls = [];
@@ -62,10 +62,13 @@ test('updates DSH on repeat and keeps the configured ACP bridge', () => {
     const execute = (command, args) => {
       calls.push([command, ...args]);
       if (args.includes('prefix')) return { status: 0, stdout: prefix + '\n' };
+      if (args.includes('view')) return { status: 0, stdout: '0.2.2-rc.5\n' };
       if (args.includes('install')) {
         fs.mkdirSync(path.dirname(entry), { recursive: true });
         fs.writeFileSync(entry, '');
         fs.writeFileSync(path.join(dir, 'package.json'), JSON.stringify({ name: '@deepseek-ai/dsh', version: '0.2.2-rc.5', bin: { dsh: 'lib/bin.js' } }));
+        fs.mkdirSync(path.join(prefix, 'bin'), { recursive: true });
+        fs.writeFileSync(path.join(prefix, 'bin', 'dsh'), '');
       } else {
         const plugin = path.join(profile, 'node_modules', '@openma', 'deepseek-harness-acp');
         fs.mkdirSync(plugin, { recursive: true });
@@ -79,12 +82,14 @@ test('updates DSH on repeat and keeps the configured ACP bridge', () => {
       home,
       env: { HOME: home },
       execute,
+      log: () => {},
+      warn: () => {},
     };
     setup(options);
     setup(options);
-    assert.equal(calls.filter(c => c.includes('install')).length, 2);
+    assert.equal(calls.filter(c => c.includes('install')).length, 1);
     assert.equal(calls.filter(c => c.includes('plugin')).length, 1);
-    assert.ok(calls.some(c => c.includes('@deepseek-ai/dsh@latest')));
+    assert.ok(calls.some(c => c.includes('@deepseek-ai/dsh@0.2.2-rc.5')));
     assert.ok(calls.some(c => c.includes(entry)));
   } finally { fs.rmSync(home, { recursive: true, force: true }); }
 });
@@ -159,8 +164,8 @@ test('fails when npm installation fails', () => {
   const { home } = mockHomeWithShim();
   try {
     assert.throws(
-      () => setup({ platform: 'linux', home, env: { HOME: home }, execute: (command, args) => args.includes('prefix') ? { status: 0, stdout: home } : { status: 1 } }),
-      /Failed to install DeepSeek harness/,
+      () => setup({ platform: 'linux', home, env: { HOME: home }, log: () => {}, warn: () => {}, execute: (command, args) => args.includes('prefix') ? { status: 0, stdout: home } : { status: 1 } }),
+      /Failed to install or verify @deepseek-ai\/dsh@latest\./,
     );
   } finally { fs.rmSync(home, { recursive: true, force: true }); }
 });

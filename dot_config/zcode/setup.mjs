@@ -1,4 +1,5 @@
 import { requireTaskPlatform } from '../my-opencode/platform.mjs';
+import { ensureNpmPackage } from '../my-opencode/npm-package.mjs';
 import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
@@ -10,7 +11,7 @@ import { fileURLToPath } from 'node:url';
 
 const RELEASES = { x64: 'x64', arm64: 'arm64' };
 
-export async function setup({ platform = process.platform, env = process.env, arch = process.arch, spawn = spawnSync, fetchImpl = fetch, tmpdir = os.tmpdir(), getuid = () => process.getuid?.() ?? 1, log = console.log } = {}) {
+export async function setup({ platform = process.platform, env = process.env, arch = process.arch, spawn = spawnSync, fetchImpl = fetch, tmpdir = os.tmpdir(), getuid = () => process.getuid?.() ?? 1, log = console.log, warn = console.warn } = {}) {
   requireTaskPlatform('zcode:setup', ['linux'], platform, env);
   const release = RELEASES[arch];
   if (!release) throw new Error(`zcode:setup supports Linux x64 and arm64, not ${arch}.`);
@@ -59,21 +60,8 @@ export async function setup({ platform = process.platform, env = process.env, ar
   }
   } else log(`ZCode Desktop ${version} is already installed.`);
 
-  const prefix = spawn('mise', ['exec', '--', 'npm', 'prefix', '-g'], { encoding: 'utf8', env });
-  if (prefix.error || prefix.status !== 0 || !prefix.stdout?.trim()) throw new Error('Unable to determine npm global prefix through Mise.');
-  const base = prefix.stdout.trim();
-  const directory = path.join(base, 'lib', 'node_modules', 'zcode-acp-server');
-  const installed = () => {
-    try {
-      const pkg = JSON.parse(fs.readFileSync(path.join(directory, 'package.json'), 'utf8'));
-      const entry = typeof pkg.bin === 'string' ? pkg.bin : pkg.bin?.['zcode-acp-server'];
-      return pkg.name === 'zcode-acp-server' && !!pkg.version && !!entry
-        && fs.existsSync(path.join(directory, entry)) && fs.existsSync(path.join(base, 'bin', 'zcode-acp-server'));
-    } catch (error) { if (error.code === 'ENOENT') return false; throw error; }
-  };
-  run('mise', ['exec', '--', 'npm', 'install', '-g', 'zcode-acp-server@latest'], { env });
-  if (!installed()) throw new Error('ZCode ACP server installation could not be verified.');
-  log('ZCode ACP server installed.');
+  const acp = ensureNpmPackage({ name: 'zcode-acp-server', bin: 'zcode-acp-server', env, execute: spawn, log, warn });
+  log(`ZCode ACP server ${acp.version} is installed.`);
 }
 
 if (process.argv[1] && fileURLToPath(import.meta.url) === path.resolve(process.argv[1])) {

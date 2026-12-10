@@ -38,10 +38,10 @@ Task definitions, arguments, and platform matrices live in [`.chezmoidata/mise.j
 | Task | Platforms | Purpose |
 | --- | --- | --- |
 | `provider:default` / `provider:local` | linux | Switch Codex, OpenCode, and the DSH ACP profile between RawRoute endpoints |
-| `codex:setup` | linux | Install Codex with npm if needed and start or restart the app-server daemon |
+| `codex:setup` | linux | Install Codex with npm if missing or outdated and start or restart the app-server daemon |
 | `opencode:setup` | linux | Install OpenCode globally with npm |
 | `openchamber:setup` / `openchamber:uninstall` | linux | Install OpenCode and OpenChamber and manage startup (port `3563` with an Nginx proxy on `3000`) |
-| `zcode:setup` | linux | Install the latest ZCode Desktop and its ACP server on Debian-family amd64 or arm64; open ZCode and sign in to use its account |
+| `zcode:setup` | linux | Install the latest ZCode Desktop and ACP server versions on Debian-family amd64 or arm64, only when outdated; open ZCode and sign in to use its account |
 | `t3code:setup` / `t3code:connect` / `t3code:uninstall` | linux | Configure the T3 Code service for self-hosted Connect, link the machine, or remove the service |
 | `muse:setup` | linux | Install or update Meta's Muse Code CLI natively into `~/.local/bin` |
 | `agy:setup` | linux | Install or update Google's Antigravity CLI natively into `~/.local/bin` |
@@ -67,16 +67,16 @@ Task definitions, arguments, and platform matrices live in [`.chezmoidata/mise.j
 
 ## AI Tools, Providers & Skills
 
-- **Codex**: `mise run codex:setup` installs Codex into the active Node installation’s npm global prefix if missing and restarts its app-server daemon. Run it again after changing Node versions.
+- **Codex**: `mise run codex:setup` installs Codex into the active Node installation’s npm global prefix if missing or outdated and restarts its app-server daemon; when already current, it skips reinstalling. Run it again after changing Node versions, or to pick up a newer Codex version.
 
 - **T3 Code**: On each Linux machine, apply the dotfiles and run `mise run t3code:setup`. The first migration signs out the old T3 Connect account and keeps the existing T3 Code data and provider settings. Then run `mise run t3code:connect` and complete the device sign-in with the same account you use at [t3.r45.qzz.io](https://t3.r45.qzz.io). The service loads RawRoute credentials from that machine's managed secrets.
 
-- **OpenCode & OpenChamber**: Run `mise run opencode:setup` for the CLI only, or `mise run openchamber:setup` for both. Both install the latest npm packages into the active Node installation's global prefix; rerun setup to update or after a Node upgrade. On Linux, OpenChamber requires Nginx and exposes a loopback proxy on port `3000` (upstream `3563`); passwordless access through Tailscale relies on tailnet access controls.
+- **OpenCode & OpenChamber**: Run `mise run opencode:setup` for the CLI only, or `mise run openchamber:setup` for both. Both install the latest npm packages into the active Node installation's global prefix only when missing or outdated; rerun setup after a Node upgrade or to check for a newer version. On Linux, OpenChamber requires Nginx and exposes a loopback proxy on port `3000` (upstream `3563`); passwordless access through Tailscale relies on tailnet access controls.
   - Agent profiles (`build` default, `general`, `explore`, `reviewer`; `plan` disabled) are generated from [`dot_config/opencode/plugins/my-opencode/agent-policy.json`](dot_config/opencode/plugins/my-opencode/agent-policy.json).
   - The built-in subagent plugin is disabled globally, including when OpenCode runs through T3 Code; MCP delegation remains available.
   - The local plugin `local.my-opencode` ([`dot_config/opencode/plugins/my-opencode/`](dot_config/opencode/plugins/my-opencode)) removes `opencode_worktree_remove`. Restart the OpenCode server after editing imported plugin modules.
 - **RawRoute**: Model metadata lives in [`.chezmoidata/rawroute.json`](.chezmoidata/rawroute.json). Models are shared by DSH and OpenCode unless their `harnesses` list limits them; `base-flash` and `base-pro` are shared by both harnesses; `base-alpha`, `base-beta`, and `base-charlie` are available only in OpenCode. Codex defaults (`gpt-6-luna`, `xhigh`) are managed by [`dot_codex/modify_config.toml`](dot_codex/modify_config.toml).
-  - DSH is opt-in: `mise run dsh:setup` installs the latest harness into the active Node installation's npm global prefix. Rerun setup to update or after a Node upgrade; cleanup of the old Node version also removes packages installed under its prefix.
+  - DSH is opt-in: `mise run dsh:setup` installs the latest harness into the active Node installation's npm global prefix only when missing or outdated. Rerun setup after a Node upgrade or to check for a newer version; cleanup of the old Node version also removes packages installed under its prefix.
   - `provider:default` uses `RAWROUTE_BASE_URL` / `RAWROUTE_API_KEY`; `provider:local` uses `RAWROUTE_LOCAL_BASE_URL` / `RAWROUTE_LOCAL_API_KEY`.
   - Both tasks use the source checkout from the machine's Chezmoi configuration.
   - DSH's `acp` profile receives its allowed models from the catalog. Launch it with `node ~/.config/dsh/acp.mjs` to open sessions on RawRoute. The launcher forwards ACP MCP server registrations (such as T3 Code's) to the bridge unchanged, and DSH's MCP resource tools stay enabled. The initial model is `base-flash` unless `DSH_MODEL` is set. Restart an existing DSH process after switching endpoints. DSH stored credentials take precedence over environment variables. The pi-ai adapter supports text and image input.

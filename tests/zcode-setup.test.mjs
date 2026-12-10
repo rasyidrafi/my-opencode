@@ -37,6 +37,7 @@ test('installs ACP into npm global prefix once and skips installed desktop', asy
     calls.push([command, ...args]);
     if (command === 'dpkg-query') return { status: 0, stdout: 'install ok installed\n4.2.0-11125' };
     if (command === 'mise' && args.includes('prefix')) return { status: 0, stdout: `${prefix}\n` };
+    if (command === 'mise' && args.includes('view')) return { status: 0, stdout: '0.105.0\n' };
     if (command === 'mise' && args.includes('install')) {
       const dir = path.join(prefix, 'lib/node_modules/zcode-acp-server');
       fs.mkdirSync(path.join(dir, 'dist'), { recursive: true });
@@ -47,9 +48,10 @@ test('installs ACP into npm global prefix once and skips installed desktop', asy
     }
     return { status: 0 };
   };
-  const options = { platform: 'linux', env: {}, arch: 'x64', spawn, log: () => {}, fetchImpl: releaseFetch('x64') };
+  const options = { platform: 'linux', env: {}, arch: 'x64', spawn, log: () => {}, warn: () => {}, fetchImpl: releaseFetch('x64') };
   await setup(options);
   await setup(options);
-  assert.equal(calls.filter(call => call.includes('install')).length, 2);
+  assert.equal(calls.filter(call => call.includes('install')).length, 1);
+  assert.ok(calls.some(call => call.includes('zcode-acp-server@0.105.0')));
   assert.ok(!calls.some(call => call[0] === 'sudo'));
 });

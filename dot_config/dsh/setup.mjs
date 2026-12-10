@@ -5,7 +5,7 @@ import { spawnSync } from 'node:child_process';
 import { createInterface } from 'node:readline/promises';
 import { fileURLToPath } from 'node:url';
 import { requireTaskPlatform } from '../my-opencode/platform.mjs';
-import { globalDsh } from './global.mjs';
+import { ensureNpmPackage } from '../my-opencode/npm-package.mjs';
 
 const PLUGIN = '@openma/deepseek-harness-acp@latest';
 const T3_PROVIDER_ID = 'acpRegistry_dsh';
@@ -122,15 +122,9 @@ export function removeT3CodeIntegration({
   return true;
 }
 
-export function setup({ platform = process.platform, home = os.homedir(), env = process.env, execute = spawnSync } = {}) {
+export function setup({ platform = process.platform, home = os.homedir(), env = process.env, execute = spawnSync, log = console.log, warn = console.warn } = {}) {
   requireTaskPlatform('dsh:setup', ['linux'], platform, env);
-  {
-    const result = execute('mise', ['exec', '--', 'npm', 'install', '-g', '@deepseek-ai/dsh@latest'], {
-      env, stdio: 'inherit',
-    });
-    if (result.error || result.status !== 0) throw new Error('Failed to install DeepSeek harness globally with npm.');
-  }
-  const installed = globalDsh({ platform, env, execute });
+  const installed = ensureNpmPackage({ name: '@deepseek-ai/dsh', bin: 'dsh', env, execute, log, warn });
   if (!installed?.version) throw new Error('DeepSeek harness installation could not be verified.');
   const profile = path.join(home, '.dsh', 'profiles', 'acp');
   let configured = false;

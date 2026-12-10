@@ -14,7 +14,7 @@ function fixture(t) {
     fs.mkdirSync(directory, { recursive: true });
     fs.mkdirSync(path.dirname(binary), { recursive: true });
     fs.writeFileSync(path.join(directory, 'package.json'), JSON.stringify({ name: '@openai/codex', version: '1.0.0', bin: { codex: 'bin/codex.js' } }));
-    fs.mkdirSync(path.join(directory, 'bin'));
+    fs.mkdirSync(path.join(directory, 'bin'), { recursive: true });
     fs.writeFileSync(path.join(directory, 'bin/codex.js'), '');
     fs.writeFileSync(binary, '');
   } };
@@ -23,17 +23,32 @@ for (const present of [false, true]) test(`Codex ${present ? 'reuses' : 'install
   const f = fixture(t);
   if (present) f.install();
   const calls = [];
-  setup({ platform: 'linux', env: {}, execute: (command, args) => {
+  setup({ platform: 'linux', env: {}, log: () => {}, warn: () => {}, execute: (command, args) => {
     calls.push([command, args]);
     if (args.includes('prefix')) return { status: 0, stdout: f.prefix };
+    if (args.includes('view')) return { status: 0, stdout: '1.0.0\n' };
     f.install(); return { status: 0 };
   }, service: (app, options) => { assert.equal(app, 'codex'); assert.equal(options.codexBinary, f.binary); calls.push(['service']); } });
-  assert.equal(calls.length, present ? 2 : 3);
-  if (!present) assert.deepEqual(calls[1][1], ['exec', '--', 'npm', 'install', '-g', '@openai/codex@latest']);
+  assert.equal(calls.length, present ? 3 : 4);
+  if (!present) assert.deepEqual(calls[2][1], ['exec', '--', 'npm', 'install', '-g', '@openai/codex@1.0.0']);
 });
+test('Codex updates the pinned latest version when the installed version differs', t => {
+  const f = fixture(t);
+  f.install();
+  fs.writeFileSync(path.join(f.prefix, 'lib/node_modules/@openai/codex/package.json'), JSON.stringify({ name: '@openai/codex', version: '0.9.0', bin: { codex: 'bin/codex.js' } }));
+  const calls = [];
+  setup({ platform: 'linux', env: {}, log: () => {}, warn: () => {}, execute: (command, args) => {
+    calls.push([command, args]);
+    if (args.includes('prefix')) return { status: 0, stdout: f.prefix };
+    if (args.includes('view')) return { status: 0, stdout: '1.0.0\n' };
+    f.install(); return { status: 0 };
+  }, service: () => calls.push(['service']) });
+  assert.ok(calls.some(([command, args]) => command === 'mise' && args.includes('@openai/codex@1.0.0')));
+});
+
 test('installation failure prevents daemon restart', t => {
   const f = fixture(t);
-  assert.throws(() => setup({ platform: 'linux', env: {}, execute: (cmd, args) => args.includes('prefix') ? { status: 0, stdout: f.prefix } : { status: 1 }, service: () => assert.fail('service called') }), /Failed to install/);
+  assert.throws(() => setup({ platform: 'linux', env: {}, log: () => {}, warn: () => {}, execute: (cmd, args) => args.includes('prefix') ? { status: 0, stdout: f.prefix } : { status: 1 }, service: () => assert.fail('service called') }), /Failed to install/);
 });
 
 test('unsupported systems fail before invoking npm or restarting the service', () => {

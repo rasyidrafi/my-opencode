@@ -1,8 +1,8 @@
-import fs from 'node:fs';
 import path from 'node:path';
 import { spawnSync } from 'node:child_process';
 import { fileURLToPath } from 'node:url';
 import { requireTaskPlatform } from '../my-opencode/platform.mjs';
+import { ensureNpmPackage } from '../my-opencode/npm-package.mjs';
 import { setup as setupService } from '../services/setup.mjs';
 
 const packages = {
@@ -10,38 +10,18 @@ const packages = {
   openchamber: { name: '@openchamber/web', bin: 'openchamber' },
 };
 
-export function setup(app, { platform = process.platform, env = process.env, execute = spawnSync, service = setupService } = {}) {
+export function setup(app, { platform = process.platform, env = process.env, execute = spawnSync, service = setupService, log = console.log, warn = console.warn } = {}) {
   requireTaskPlatform(`${app}:setup`, ['linux'], platform, env);
   if (!['opencode', 'openchamber'].includes(app)) throw new Error('Usage: opencode/setup.mjs opencode|openchamber');
-  const options = { env };
-  const prefixResult = execute('mise', ['exec', '--', 'npm', 'prefix', '-g'], { ...options, encoding: 'utf8' });
-  if (prefixResult.error || prefixResult.status !== 0 || !prefixResult.stdout?.trim()) throw new Error('Unable to determine npm global prefix through Mise.');
-  const prefix = prefixResult.stdout.trim();
-  const modules = path.join(prefix, 'lib', 'node_modules');
-  const bin = path.join(prefix, 'bin');
-  const install = spec => {
-    const directory = path.join(modules, ...spec.name.split('/'));
-    const read = () => {
-      try {
-        const pkg = JSON.parse(fs.readFileSync(path.join(directory, 'package.json'), 'utf8'));
-        const entry = typeof pkg.bin === 'string' ? pkg.bin : pkg.bin?.[spec.bin];
-        return pkg.name === spec.name && !!pkg.version && entry
-          && fs.existsSync(path.join(directory, entry))
-          && fs.existsSync(path.join(bin, spec.bin));
-      } catch (error) { if (error.code === 'ENOENT') return false; throw error; }
-    };
-    const result = execute('mise', ['exec', '--', 'npm', 'install', '-g', `${spec.name}@latest`], { ...options, stdio: 'inherit' });
-    if (result.error || result.status !== 0 || !read()) throw new Error(`Failed to install or verify ${spec.name}@latest.`);
-  };
-  install(packages.opencode);
+  const ensure = spec => ensureNpmPackage({ name: spec.name, bin: spec.bin, env, execute, log, warn });
+  const opencode = ensure(packages.opencode);
   if (app === 'openchamber') {
-    install(packages.openchamber);
+    ensure(packages.openchamber);
     const serviceEnv = { ...env };
     const existingPath = Object.entries(env).find(([key]) => key.toLowerCase() === 'path')?.[1] || '';
     for (const key of Object.keys(serviceEnv)) if (key.toLowerCase() === 'path') delete serviceEnv[key];
-    serviceEnv.PATH = `${bin}:${existingPath}`;
-    const opencodeBinary = path.join(bin, 'opencode');
-    service('openchamber', { platform, env: serviceEnv, execute, opencodeBinary });
+    serviceEnv.PATH = `${path.dirname(opencode.binary)}:${existingPath}`;
+    service('openchamber', { platform, env: serviceEnv, execute, opencodeBinary: opencode.binary });
   }
 }
 
