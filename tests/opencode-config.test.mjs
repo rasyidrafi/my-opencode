@@ -332,11 +332,13 @@ test('RawRoute includes managed models with configured names and limits, without
   const { apply, read } = fixture(t);
   apply();
   const models = JSON.parse(read('opencode.json')).providers.rawroute.models;
-  assert.deepEqual(Object.keys(models).sort(), ['base-alpha', 'base-beta', 'base-charlie']);
+  assert.deepEqual(Object.keys(models).sort(), ['base-alpha', 'base-beta', 'base-charlie', 'base-flash', 'base-pro']);
   for (const [id, name, context, output, input] of [
     ['base-alpha', 'Base Alpha', 512000, 128000, ['text', 'image', 'pdf']],
     ['base-beta', 'Base Beta', 272000, 128000, ['text', 'image', 'pdf']],
     ['base-charlie', 'Base Charlie', 272000, 128000, ['text', 'image', 'pdf']],
+    ['base-flash', 'Base Flash', 512000, 128000, ['text', 'image', 'pdf']],
+    ['base-pro', 'Base Pro', 272000, 128000, ['text', 'image', 'pdf']],
   ]) {
     assert.equal(models[id].name, name);
     assert.deepEqual(models[id].limit, { context, output });
@@ -388,7 +390,10 @@ test('applying removes retired RawRoute and OAI alias models without removing ot
   assert.ok(!Object.hasOwn(models, 'gpt-base'));
   assert.ok(!Object.hasOwn(models, 'gpt-core'));
   assert.ok(!Object.hasOwn(models, 'gpt-peak'));
-  assert.ok(!Object.hasOwn(models, 'base-flash'));
+  // Base Flash is managed for OpenCode now, so the stale local entry is
+  // replaced with the managed name and limits instead of being removed.
+  assert.equal(models['base-flash'].name, 'Base Flash');
+  assert.deepEqual(models['base-flash'].limit, { context: 512000, output: 128000 });
   assert.ok(!Object.hasOwn(models, 'base-cat'));
   assert.ok(!Object.hasOwn(models, 'base-half'));
   assert.ok(!Object.hasOwn(models, 'base-lite'));

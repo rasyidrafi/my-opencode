@@ -332,6 +332,17 @@
         "androidCleanEnv": false
       },
       {
+        "name": "dsh:uninstall",
+        "description": "Remove the DeepSeek harness npm package, all ~/.dsh state, and its T3 Code registration",
+        "script": "dsh/uninstall.mjs",
+        "args": "",
+        "platforms": [
+          "linux",
+          "windows"
+        ],
+        "androidCleanEnv": false
+      },
+      {
         "name": "zcode:setup",
         "description": "Install ZCode Desktop and ACP server on Debian-family Linux",
         "script": "zcode/setup.mjs",

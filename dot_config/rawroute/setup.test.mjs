@@ -39,15 +39,15 @@ test('mode and CLI options are explicit', () => {
   for (const args of [[], ['other'], ['local', '--rawroute'], ['local', '--force'], ['local', '--source']]) assert.throws(() => options(args));
 });
 
-test('Base Flash matches Base Alpha and is restricted to DSH', () => {
+test('Base Flash matches Base Alpha and is shared by DSH and OpenCode', () => {
   const { name, harnesses, ...capabilities } = catalog['base-flash'];
   const { name: alphaName, harnesses: alphaHarnesses, ...alphaCapabilities } = catalog['base-alpha'];
   assert.equal(name, 'Base Flash');
-  assert.deepEqual(harnesses, ['dsh']);
+  assert.deepEqual(harnesses, ['dsh', 'opencode']);
   assert.deepEqual(capabilities, alphaCapabilities);
   assert.deepEqual(catalog['base-pro'], { ...catalog['base-flash'], name: 'Base Pro', context: 272000 });
   assert.deepEqual(Object.keys(modelsFor('dsh')).sort(), ['base-flash', 'base-pro']);
-  assert.deepEqual(Object.keys(modelsFor('opencode')).sort(), ['base-alpha', 'base-beta', 'base-charlie']);
+  assert.deepEqual(Object.keys(modelsFor('opencode')).sort(), ['base-alpha', 'base-beta', 'base-charlie', 'base-flash', 'base-pro']);
 });
 
 test('dry-run validates ownership but writes no configs, marker or lock', () => fixture(args => {

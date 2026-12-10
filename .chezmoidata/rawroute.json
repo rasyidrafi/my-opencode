@@ -74,7 +74,8 @@
         "context": 512000,
         "maxOutput": 128000,
         "harnesses": [
-          "dsh"
+          "dsh",
+          "opencode"
         ]
       },
       "base-pro": {
@@ -93,7 +94,8 @@
         "context": 272000,
         "maxOutput": 128000,
         "harnesses": [
-          "dsh"
+          "dsh",
+          "opencode"
         ]
       }
     }

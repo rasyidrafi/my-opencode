@@ -7,14 +7,6 @@ import { createInterface } from 'node:readline';
 import { fileURLToPath } from 'node:url';
 import { globalDsh } from './global.mjs';
 
-function withoutMcpServers(message) {
-  if (Array.isArray(message)) return message.map(withoutMcpServers);
-  if (typeof message?.method === 'string' && Array.isArray(message.params?.mcpServers)) {
-    message.params.mcpServers = [];
-  }
-  return message;
-}
-
 // The ACP bridge checks RAWROUTE_API_KEY based on the route ID, even when
 // the route itself uses RAWROUTE_LOCAL_API_KEY. Alias only for this process.
 const env = { ...process.env };
@@ -46,7 +38,7 @@ async function forwardRequests() {
         console.error('Ignoring malformed ACP input.');
         continue;
       }
-      if (!child.stdin.write(JSON.stringify(withoutMcpServers(message)) + '\n')) {
+      if (!child.stdin.write(JSON.stringify(message) + '\n')) {
         await once(child.stdin, 'drain', { signal: inputClosed.signal });
       }
     }

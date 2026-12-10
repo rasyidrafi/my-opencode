@@ -6,6 +6,7 @@ import { test } from 'node:test';
 import { spawnSync } from 'node:child_process';
 import { fileURLToPath } from 'node:url';
 import { integrateT3Code, setup } from '../dot_config/dsh/setup.mjs';
+import { uninstall } from '../dot_config/dsh/uninstall.mjs';
 
 function mockHomeWithShim() {
   const home = fs.mkdtempSync(path.join(os.tmpdir(), 'dsh-setup-test-'));
@@ -13,6 +14,41 @@ function mockHomeWithShim() {
   fs.mkdirSync(path.dirname(shim), { recursive: true });
   fs.writeFileSync(shim, '');
   return { home, shim };
+}
+
+function mockInstalledDsh(platform = 'linux') {
+  const home = fs.mkdtempSync(path.join(os.tmpdir(), 'dsh-uninstall-test-'));
+  const prefix = path.join(home, 'node');
+  const dir = path.join(prefix, ...(platform === 'win32' ? [] : ['lib']), 'node_modules', '@deepseek-ai', 'dsh');
+  const entry = path.join(dir, 'lib', 'bin.js');
+  fs.mkdirSync(path.dirname(entry), { recursive: true });
+  fs.writeFileSync(entry, '');
+  fs.writeFileSync(path.join(dir, 'package.json'), JSON.stringify({ name: '@deepseek-ai/dsh', version: '0.2.2-rc.5', bin: { dsh: 'lib/bin.js' } }));
+  const profile = path.join(home, '.dsh', 'profiles', 'acp');
+  fs.mkdirSync(profile, { recursive: true });
+  fs.writeFileSync(path.join(profile, 'package.json'), '{}');
+  const session = path.join(home, '.dsh', 'sessions', 'work', 'session-1');
+  fs.mkdirSync(session, { recursive: true });
+  fs.writeFileSync(path.join(session, 'events.jsonl'), 'history');
+  const launcher = path.join(home, '.config', 'dsh', 'acp.mjs');
+  fs.mkdirSync(path.dirname(launcher), { recursive: true });
+  fs.writeFileSync(launcher, 'launcher');
+  return { home, prefix, dir, launcher };
+}
+
+function mockUninstallExecute(calls, { prefix, dir, failUninstall = false, failPrefix = false } = {}) {
+  return (command, args) => {
+    calls.push([command, ...args]);
+    if (args.includes('prefix')) return failPrefix ? { status: 1 } : { status: 0, stdout: prefix + '\n' };
+    if (args.includes('uninstall')) {
+      if (failUninstall) return { status: 1 };
+      fs.rmSync(dir, { recursive: true, force: true });
+      return { status: 0 };
+    }
+    if (args[0] === 'reshim') return { status: 0 };
+    if (args.includes('status')) return { status: null };
+    return { status: 0 };
+  };
 }
 
 test('updates DSH on repeat and keeps the configured ACP bridge', () => {
@@ -71,8 +107,8 @@ test('ACP launcher maps local credentials for the bridge without changing the pa
   } finally { fs.rmSync(home, { recursive: true, force: true }); }
 });
 
-test('ACP launcher clears MCP registrations and relays other protocol fields', { skip: process.platform === 'win32' }, () => {
-  const home = fs.mkdtempSync(path.join(os.tmpdir(), 'dsh-no-mcp-test-'));
+test('ACP launcher passes MCP registrations through unchanged', { skip: process.platform === 'win32' }, () => {
+  const home = fs.mkdtempSync(path.join(os.tmpdir(), 'dsh-mcp-test-'));
   try {
     const shim = path.join(home, 'dsh');
     fs.writeFileSync(shim, '#!/bin/sh\nexec cat\n', { mode: 0o755 });
@@ -90,11 +126,17 @@ test('ACP launcher clears MCP registrations and relays other protocol fields', {
     });
     assert.equal(result.status, 0, result.stderr);
     assert.deepEqual(result.stdout.trim().split('\n').map(line => JSON.parse(line)), [
-      ...requests.map(request => ({ ...request, params: { ...request.params, mcpServers: [] } })),
+      ...requests,
       prompt,
       response,
     ]);
   } finally { fs.rmSync(home, { recursive: true, force: true }); }
+});
+
+test('ACP patch keeps DSH MCP resource tools enabled', () => {
+  const patch = fs.readFileSync(new URL('../dot_config/dsh/rawroute-acp.yml', import.meta.url), 'utf8');
+  assert.match(patch, /id: acp-plugin/);
+  assert.equal(patch.includes('mcp-resources'), false);
 });
 
 test('fails when npm prefix cannot be determined and refuses unsupported platforms', () => {
@@ -156,4 +198,101 @@ test('offers T3 Code integration only when detected and preserves existing setti
   fs.writeFileSync(settingsPath, JSON.stringify(registered));
   await integrateT3Code({ ...options, execute: missing, yes: true, confirm: unexpectedPrompt });
   assert.deepEqual(JSON.parse(fs.readFileSync(settingsPath, 'utf8')), registered);
+});
+
+test('uninstall removes the npm package, all DSH state, and the T3 Code registration', () => {
+  const { home, prefix, dir, launcher } = mockInstalledDsh();
+  try {
+    const t3Home = path.join(home, 'custom-t3');
+    const settingsPath = path.join(t3Home, 'userdata', 'settings.json');
+    fs.mkdirSync(path.dirname(settingsPath), { recursive: true });
+    const provider = {
+      driver: 'acpRegistry', enabled: true, displayName: 'DeepSeek',
+      config: { source: 'local', commandPath: 'node', commandArgs: [launcher] },
+    };
+    fs.writeFileSync(settingsPath, JSON.stringify({
+      idleCompaction: false,
+      providerInstances: {
+        acpRegistry_dsh: provider,
+        custom: { ...provider, enabled: false },
+        codex: { driver: 'codex' },
+      },
+    }));
+    const calls = [];
+    const options = {
+      platform: 'linux', home,
+      env: { HOME: home, T3CODE_HOME: t3Home },
+      execute: mockUninstallExecute(calls, { prefix, dir }),
+    };
+    uninstall(options);
+    assert.ok(calls.some(c => JSON.stringify(c) === JSON.stringify(['mise', 'exec', '--', 'npm', 'uninstall', '-g', '@deepseek-ai/dsh'])));
+    assert.ok(calls.some(c => c[0] === 'mise' && c[1] === 'reshim'));
+    assert.equal(fs.existsSync(dir), false);
+    assert.equal(fs.existsSync(path.join(home, '.dsh')), false);
+    // Chezmoi-managed launcher/config stays so dsh:setup can reinstall later.
+    assert.equal(fs.existsSync(launcher), true);
+    assert.deepEqual(JSON.parse(fs.readFileSync(settingsPath, 'utf8')), {
+      idleCompaction: false,
+      providerInstances: { codex: { driver: 'codex' } },
+    });
+    const uninstalls = calls.filter(c => c.includes('uninstall')).length;
+    uninstall(options);
+    assert.equal(calls.filter(c => c.includes('uninstall')).length, uninstalls);
+  } finally { fs.rmSync(home, { recursive: true, force: true }); }
+});
+
+test('uninstall keeps state when npm removal fails and refuses unsupported platforms', () => {
+  const { home, prefix, dir } = mockInstalledDsh();
+  try {
+    const calls = [];
+    assert.throws(
+      () => uninstall({
+        platform: 'linux', home, env: { HOME: home },
+        execute: mockUninstallExecute(calls, { prefix, dir, failUninstall: true }),
+      }),
+      /Failed to remove DeepSeek harness globally with npm/,
+    );
+    assert.equal(fs.existsSync(dir), true);
+    assert.equal(fs.existsSync(path.join(home, '.dsh')), true);
+    assert.throws(
+      () => uninstall({ platform: 'android', home, env: { HOME: home, TERMUX_VERSION: '0.118.3' } }),
+      /not supported on Android\/Termux/,
+    );
+  } finally { fs.rmSync(home, { recursive: true, force: true }); }
+});
+
+test('uninstall fails before deleting state when the npm prefix cannot be determined', () => {
+  const { home, prefix, dir } = mockInstalledDsh();
+  try {
+    const calls = [];
+    assert.throws(
+      () => uninstall({
+        platform: 'linux', home, env: { HOME: home },
+        execute: mockUninstallExecute(calls, { prefix, dir, failPrefix: true }),
+      }),
+      /Unable to determine npm global prefix/,
+    );
+    assert.equal(fs.existsSync(dir), true);
+    assert.equal(fs.existsSync(path.join(home, '.dsh')), true);
+  } finally { fs.rmSync(home, { recursive: true, force: true }); }
+});
+
+test('uninstall on Windows removes package and state without touching T3 Code settings', () => {
+  const { home, prefix, dir, launcher } = mockInstalledDsh('win32');
+  try {
+    const t3Home = path.join(home, 'custom-t3');
+    const settingsPath = path.join(t3Home, 'userdata', 'settings.json');
+    fs.mkdirSync(path.dirname(settingsPath), { recursive: true });
+    const original = JSON.stringify({ providerInstances: { acpRegistry_dsh: { driver: 'acpRegistry', config: { commandArgs: [launcher] } } } });
+    fs.writeFileSync(settingsPath, original);
+    const calls = [];
+    uninstall({
+      platform: 'win32', home,
+      env: { HOME: home, T3CODE_HOME: t3Home },
+      execute: mockUninstallExecute(calls, { prefix, dir }),
+    });
+    assert.equal(fs.existsSync(dir), false);
+    assert.equal(fs.existsSync(path.join(home, '.dsh')), false);
+    assert.equal(fs.readFileSync(settingsPath, 'utf8'), original);
+  } finally { fs.rmSync(home, { recursive: true, force: true }); }
 });

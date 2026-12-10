@@ -45,12 +45,7 @@ function hasDshProvider(settings, launcher) {
     && provider.config.commandArgs.includes(launcher));
 }
 
-export async function integrateT3Code({
-  platform = process.platform, home = os.homedir(), env = process.env,
-  execute = spawnSync, yes = false, confirm = confirmIntegration,
-} = {}) {
-  if (platform !== 'linux') return;
-
+function t3SettingsLocation({ home = os.homedir(), env = process.env, execute = spawnSync } = {}) {
   let base = path.resolve(env.T3CODE_HOME?.trim() || path.join(home, '.t3'));
   const installedCli = path.join(env.T3CODE_INSTALL_BIN_DIR || path.join(home, '.local', 'bin'), 't3');
   const status = execute(fs.existsSync(installedCli) ? installedCli : 't3', ['status', '--json'], {
@@ -61,7 +56,31 @@ export async function integrateT3Code({
     try { service = JSON.parse(status.stdout).service; } catch { /* Fall back to existing settings. */ }
   }
   if (service?.otherBaseDir) base = service.otherBaseDir;
-  const settingsPath = path.join(base, 'userdata', 'settings.json');
+  return { service, settingsPath: path.join(base, 'userdata', 'settings.json') };
+}
+
+function writeSettingsAtomic(settingsPath, settings) {
+  // Resolve an existing settings symlink so an atomic replacement preserves it.
+  const target = fs.existsSync(settingsPath) ? fs.realpathSync(settingsPath) : settingsPath;
+  const directory = path.dirname(target);
+  fs.mkdirSync(directory, { recursive: true, mode: 0o700 });
+  const temporary = fs.mkdtempSync(path.join(directory, '.dsh-setup-'));
+  try {
+    const file = path.join(temporary, 'settings.json');
+    fs.writeFileSync(file, JSON.stringify(settings, null, 2) + '\n', { mode: 0o600 });
+    fs.renameSync(file, target);
+  } finally {
+    fs.rmSync(temporary, { recursive: true, force: true });
+  }
+}
+
+export async function integrateT3Code({
+  platform = process.platform, home = os.homedir(), env = process.env,
+  execute = spawnSync, yes = false, confirm = confirmIntegration,
+} = {}) {
+  if (platform !== 'linux') return;
+
+  const { service, settingsPath } = t3SettingsLocation({ home, env, execute });
   if (!service && !fs.existsSync(settingsPath)) return;
 
   const launcher = path.resolve(env.XDG_CONFIG_HOME || path.join(home, '.config'), 'dsh', 'acp.mjs');
@@ -69,26 +88,38 @@ export async function integrateT3Code({
   if (!yes && !await confirm()) return;
   fs.accessSync(launcher, fs.constants.R_OK);
 
-  // Resolve an existing settings symlink so an atomic replacement preserves it.
-  const target = fs.existsSync(settingsPath) ? fs.realpathSync(settingsPath) : settingsPath;
-  const directory = path.dirname(target);
-  fs.mkdirSync(directory, { recursive: true, mode: 0o700 });
-  const temporary = fs.mkdtempSync(path.join(directory, '.dsh-setup-'));
-  try {
-    const settings = readSettings(target);
-    if (hasDshProvider(settings, launcher)) return;
-    settings.providerInstances ??= {};
-    settings.providerInstances[T3_PROVIDER_ID] = {
-      driver: 'acpRegistry', enabled: true, displayName: 'DeepSeek',
-      config: { source: 'local', commandPath: 'node', commandArgs: [launcher] },
-    };
-    const file = path.join(temporary, 'settings.json');
-    fs.writeFileSync(file, JSON.stringify(settings, null, 2) + '\n', { mode: 0o600 });
-    fs.renameSync(file, target);
-  } finally {
-    fs.rmSync(temporary, { recursive: true, force: true });
-  }
+  const settings = readSettings(settingsPath);
+  if (hasDshProvider(settings, launcher)) return;
+  settings.providerInstances ??= {};
+  settings.providerInstances[T3_PROVIDER_ID] = {
+    driver: 'acpRegistry', enabled: true, displayName: 'DeepSeek',
+    config: { source: 'local', commandPath: 'node', commandArgs: [launcher] },
+  };
+  writeSettingsAtomic(settingsPath, settings);
   console.log('DeepSeek (DSH) added to T3 Code for all projects.');
+}
+
+export function removeT3CodeIntegration({
+  platform = process.platform, home = os.homedir(), env = process.env, execute = spawnSync,
+} = {}) {
+  if (platform !== 'linux') return false;
+
+  const { settingsPath } = t3SettingsLocation({ home, env, execute });
+  if (!fs.existsSync(settingsPath)) return false;
+  const launcher = path.resolve(env.XDG_CONFIG_HOME || path.join(home, '.config'), 'dsh', 'acp.mjs');
+  const settings = readSettings(settingsPath);
+  const providers = settings.providerInstances ?? {};
+  let removed = false;
+  for (const [id, provider] of Object.entries(providers)) {
+    if (id === T3_PROVIDER_ID || (provider?.driver === 'acpRegistry' && provider.config?.source === 'local'
+      && Array.isArray(provider.config.commandArgs) && provider.config.commandArgs.includes(launcher))) {
+      delete providers[id];
+      removed = true;
+    }
+  }
+  if (!removed) return false;
+  writeSettingsAtomic(settingsPath, settings);
+  return true;
 }
 
 export function setup({ platform = process.platform, home = os.homedir(), env = process.env, execute = spawnSync } = {}) {
