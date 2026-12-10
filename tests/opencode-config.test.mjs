@@ -59,26 +59,46 @@ function expectedAgentFrontmatter(name) {
   return frontmatter;
 }
 
-test('chezmoi migrates the OpenChamber delegation skill from the global location to OpenCode', t => {
+test('chezmoi retires the OpenCode coding-workflow and delegation skills', t => {
   const { applyAll, home } = fixture(t);
-  const source = path.join(repository, 'dot_config/opencode/skills/openchamber-delegation');
-  const target = path.join(home, '.config/opencode/skills/openchamber-delegation');
   const legacy = path.join(home, '.agents/skills/openchamber-delegation');
   fs.mkdirSync(legacy, { recursive: true });
   fs.writeFileSync(path.join(legacy, 'SKILL.md'), 'retired');
   fs.writeFileSync(path.join(legacy, 'model-routing.md'), 'retired');
+  for (const name of ['coding-workflow', 'openchamber-delegation']) {
+    const retired = path.join(home, '.config/opencode/skills', name);
+    fs.mkdirSync(retired, { recursive: true });
+    fs.writeFileSync(path.join(retired, 'SKILL.md'), 'retired');
+  }
   applyAll();
   assert.equal(fs.existsSync(path.join(legacy, 'SKILL.md')), false);
   assert.equal(fs.existsSync(path.join(legacy, 'model-routing.md')), false);
-  assert.deepEqual(fs.readdirSync(target), ['SKILL.md']);
-  const coding = fs.readFileSync(path.join(home, '.config/opencode/skills/coding-workflow/SKILL.md'), 'utf8');
-  assert.match(coding, /`openchamber-delegation`/);
+  for (const name of ['coding-workflow', 'openchamber-delegation']) {
+    assert.equal(fs.existsSync(path.join(repository, 'dot_config/opencode/skills', name)), false);
+    assert.equal(fs.existsSync(path.join(home, '.config/opencode/skills', name)), false);
+  }
   assert.equal(fs.existsSync(path.join(home, '.config/opencode/skills/delegation-rule')), false);
-  const skill = fs.readFileSync(path.join(target, 'SKILL.md'), 'utf8');
-  assert.equal(skill, fs.readFileSync(path.join(source, 'SKILL.md'), 'utf8'));
-  assert.match(skill, /ownWork: true/);
-  assert.match(skill, /returnResult: true/);
-  assert.match(skill, /not a permission sandbox/);
+});
+
+test('chezmoi retires the orphaned plugin helper, stray xfce4 tree, and simulator-hub skill', t => {
+  const { applyAll, home } = fixture(t);
+  const retired = [
+    path.join(home, '.config/opencode/plugins/my-opencode/sanitize.js'),
+    path.join(home, 'xfce4/xfconf/xfce-perchannel-xml/xfce4-panel.xml'),
+    path.join(home, 'xfce4/xfconf/xfce-perchannel-xml/xsettings.xml'),
+    path.join(home, '.agents/skills/simulator-hub/SKILL.md'),
+  ];
+  for (const file of retired) {
+    fs.mkdirSync(path.dirname(file), { recursive: true });
+    fs.writeFileSync(file, 'retired');
+  }
+  applyAll();
+  for (const file of retired) assert.equal(fs.existsSync(file), false);
+  assert.equal(fs.existsSync(path.join(home, 'xfce4')), false);
+  assert.equal(fs.existsSync(path.join(home, '.agents/skills/simulator-hub')), false);
+  assert.equal(fs.existsSync(path.join(repository, 'dot_config/opencode/plugins/my-opencode/sanitize.js')), false);
+  assert.equal(fs.existsSync(path.join(repository, 'xfce4')), false);
+  assert.equal(fs.existsSync(path.join(repository, 'dot_agents/skills/remove_simulator-hub')), false);
 });
 
 test('chezmoi installs the WhatsApp skill and its reference globally', t => {

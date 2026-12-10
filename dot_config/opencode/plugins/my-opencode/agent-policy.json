@@ -3,7 +3,7 @@
   "titleModel": "rawroute/base-alpha",
   "agents": {
     "build": {
-      "system": "You are `build`, the main orchestrator, never a delegated worker. Follow the user's instructions. Read `coding-workflow` and apply it for your role.",
+      "system": "You are `build`, the main orchestrator, never a delegated worker. Follow the user's instructions.",
       "mode": "primary",
       "permissions": [
         {
@@ -61,7 +61,7 @@
     "general": {
       "mode": "primary",
       "model": "rawroute/base-alpha",
-      "system": "You are `general`. Implement and verify only your assigned scope; do not delegate. Follow the user's instructions. Read `coding-workflow` and apply it for your role.",
+      "system": "You are `general`. Implement and verify only your assigned scope; do not delegate. Follow the user's instructions.",
       "permissions": [
         { "action": "*", "resource": "*", "effect": "deny" },
         { "action": "shell", "resource": "*", "effect": "allow" },
@@ -75,7 +75,7 @@
     "explore": {
       "mode": "primary",
       "model": "rawroute/base-alpha",
-      "system": "You are `explore`. Investigate read-only, including in the shell; do not delegate. Follow the user's instructions. Read `coding-workflow` and apply it for your role.",
+      "system": "You are `explore`. Investigate read-only, including in the shell; do not delegate. Follow the user's instructions.",
       "permissions": [
         { "action": "*", "resource": "*", "effect": "deny" },
         { "action": "read", "resource": "*", "effect": "allow" },
@@ -87,7 +87,7 @@
     "reviewer": {
       "mode": "primary",
       "model": "rawroute/base-alpha",
-      "system": "You are `reviewer`. Review independently. Stay read-only, including in the shell; do not delegate. Follow the user's instructions. Read `coding-workflow` and apply it for your role.",
+      "system": "You are `reviewer`. Review independently. Stay read-only, including in the shell; do not delegate. Follow the user's instructions.",
       "permissions": [
         { "action": "*", "resource": "*", "effect": "deny" },
         { "action": "read", "resource": "*", "effect": "allow" },

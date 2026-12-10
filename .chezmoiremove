@@ -1,6 +1,8 @@
 # Targets retired from the source. chezmoi removes them on apply.
 .config/opencode/skills/session-read/SKILL.md
 .config/opencode/skills/delegation-rule
+.config/opencode/skills/coding-workflow
+.config/opencode/skills/openchamber-delegation
 .config/opencode/plugins/openai-allowlist/index.js
 .config/chrome-remote-desktop/install-docklike-fork.sh
 .config/chrome-remote-desktop/mint-preset/panel/docklike-6.rc
@@ -12,6 +14,7 @@
 .config/opencode/plugins/my-opencode/fusion.js
 .config/opencode/plugins/my-opencode/fusion.json
 .config/opencode/plugins/my-opencode/simulated.js
+.config/opencode/plugins/my-opencode/sanitize.js
 .pi/agent/extensions/rawroute.js
 .pi/agent/models.json
 .pi/agent/models-store.json
@@ -20,6 +23,7 @@
 .config/desktop/TASKBAR.md
 .agents/skills/browser-use/references/isolated.md
 .agents/skills/browser-use/references/user-browser.md
+.agents/skills/simulator-hub
 .config/openclaw/setup.mjs
 .config/openclaw/service.sh
 .config/waydroid/setup.mjs
@@ -30,3 +34,4 @@
 .config/hermes
 .hermes/config.yaml
 .config/systemd/user/hermes-gateway.service.d/secrets-loader.conf
+xfce4
