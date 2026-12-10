@@ -2,7 +2,7 @@ import assert from 'node:assert/strict';
 import { test } from 'node:test';
 import { setup } from '../dot_config/gcloud/setup.mjs';
 
-for (const platform of ['linux', 'win32']) {
+for (const platform of ['linux']) {
   test(`${platform} installs missing tools and skips both on repeat`, () => {
     const installed = new Set();
     const calls = [];
@@ -28,9 +28,4 @@ test('refuses unsupported platforms and Linux distributions', () => {
   const execute = () => { throw new Error('unexpected command'); };
   assert.throws(() => setup({ platform: 'linux', env: { TERMUX_VERSION: '1' }, execute }), /Android/);
   assert.throws(() => setup({ platform: 'linux', env: {}, execute, readFile: () => 'ID=alpine\n' }), /Debian and Ubuntu/);
-});
-
-test('stops if Windows package installation fails', () => {
-  const execute = (command, args) => ({ status: args[0] === 'list' ? 0 : 1, stdout: '' });
-  assert.throws(() => setup({ platform: 'win32', env: {}, execute }), /winget failed/);
 });

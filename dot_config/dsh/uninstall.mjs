@@ -8,15 +8,15 @@ import { globalDsh } from './global.mjs';
 import { removeT3CodeIntegration } from './setup.mjs';
 
 export function uninstall({ platform = process.platform, home = os.homedir(), env = process.env, execute = spawnSync } = {}) {
-  requireTaskPlatform('dsh:uninstall', ['linux', 'windows'], platform, env);
+  requireTaskPlatform('dsh:uninstall', ['linux'], platform, env);
   if (globalDsh({ platform, env, execute })) {
     const result = execute('mise', ['exec', '--', 'npm', 'uninstall', '-g', '@deepseek-ai/dsh'], {
-      env, stdio: 'inherit', shell: platform === 'win32', windowsHide: true,
+      env, stdio: 'inherit',
     });
     if (result.error || result.status !== 0) throw new Error('Failed to remove DeepSeek harness globally with npm.');
     if (globalDsh({ platform, env, execute })) throw new Error('DeepSeek harness npm package is still installed after removal.');
     const reshim = execute('mise', ['reshim'], {
-      env, stdio: 'inherit', shell: platform === 'win32', windowsHide: true,
+      env, stdio: 'inherit',
     });
     if (reshim.error || reshim.status !== 0) {
       console.error('Warning: mise reshim failed; a stale dsh shim may remain. Run mise reshim manually.');

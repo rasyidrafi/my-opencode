@@ -16,7 +16,7 @@ This is a **Chezmoi + Mise** source repository. Never edit deployed files in `$H
 | Area | Source of Truth |
 | --- | --- |
 | Pinned tools, versions, platform support & `mise` task catalog | [`.chezmoidata/mise.json`](.chezmoidata/mise.json), [`dot_config/mise/config.toml.tmpl`](dot_config/mise/config.toml.tmpl) |
-| Platform detection & task guards (`linux`, `windows`, `android`) | [`dot_config/my-opencode/platform.mjs`](dot_config/my-opencode/platform.mjs), [`dot_config/my-opencode/prerequisites.mjs`](dot_config/my-opencode/prerequisites.mjs) |
+| Platform detection & task guards | [`dot_config/my-opencode/platform.mjs`](dot_config/my-opencode/platform.mjs), [`dot_config/my-opencode/prerequisites.mjs`](dot_config/my-opencode/prerequisites.mjs) |
 | RawRoute model definitions & endpoint switching | [`.chezmoidata/rawroute.json`](.chezmoidata/rawroute.json), [`dot_config/rawroute/setup.mjs`](dot_config/rawroute/setup.mjs) |
 | DSH ACP RawRoute provider | [`dot_dsh/profiles/acp/modify_cordis.patch.yml`](dot_dsh/profiles/acp/modify_cordis.patch.yml), [`dot_config/dsh/acp.mjs`](dot_config/dsh/acp.mjs) |
 | OpenCode config & agent policy | [`dot_config/opencode/plugins/my-opencode/agent-policy.json`](dot_config/opencode/plugins/my-opencode/agent-policy.json), [`.chezmoitemplates/opencode.json.tmpl`](.chezmoitemplates/opencode.json.tmpl), [`dot_config/opencode/modify_opencode.json`](dot_config/opencode/modify_opencode.json) |
@@ -29,7 +29,7 @@ This is a **Chezmoi + Mise** source repository. Never edit deployed files in `$H
 ## Editing Conventions & Invariants
 
 - **Chezmoi `modify_*` templates**: Must remain idempotent, preserve unmanaged user settings (e.g., local SSH `IdentityAgent`/`IdentityFile`, Codex `model`/trust entries, unrelated OpenCode plugins/settings), and keep LF line endings as configured in [`.gitattributes`](.gitattributes).
-- **Platform parity**: When adding or changing platform support for a task in [`.chezmoidata/mise.json`](.chezmoidata/mise.json), keep runtime guards in the script (`requireTaskPlatform` from `platform.mjs`) and Mise task rendering aligned. On Android/Termux, check `TERMUX_VERSION` / `PREFIX` via `platform.mjs` rather than ad-hoc `process.platform` checks.
+- **Platform support**: Mise tasks and tools target Linux. Keep task guards and Mise rendering aligned, and reject Android/Termux even when it reports Linux.
 - **Ignore & cleanup rules**:
   - Any repository-only file (`AGENTS.md`, `README.md`, tests, `userscripts/**`, generated/lock markers) must be excluded in [`.chezmoiignore`](.chezmoiignore) so `chezmoi apply` does not copy it into `$HOME`.
   - When retiring previously deployed files from `$HOME`, add their target paths to [`.chezmoiremove`](.chezmoiremove).

@@ -1,0 +1,43 @@
+import assert from 'node:assert/strict';
+import fs from 'node:fs';
+import os from 'node:os';
+import path from 'node:path';
+import { test } from 'node:test';
+import { setup } from './setup.mjs';
+
+function fixture(t) {
+  const prefix = fs.mkdtempSync(path.join(os.tmpdir(), 'codex-setup-'));
+  t.after(() => fs.rmSync(prefix, { recursive: true, force: true }));
+  const directory = path.join(prefix, 'lib/node_modules/@openai/codex');
+  const binary = path.join(prefix, 'bin/codex');
+  return { prefix, binary, install() {
+    fs.mkdirSync(directory, { recursive: true });
+    fs.mkdirSync(path.dirname(binary), { recursive: true });
+    fs.writeFileSync(path.join(directory, 'package.json'), JSON.stringify({ name: '@openai/codex', version: '1.0.0', bin: { codex: 'bin/codex.js' } }));
+    fs.mkdirSync(path.join(directory, 'bin'));
+    fs.writeFileSync(path.join(directory, 'bin/codex.js'), '');
+    fs.writeFileSync(binary, '');
+  } };
+}
+for (const present of [false, true]) test(`Codex ${present ? 'reuses' : 'installs'} npm package and restarts using its exact binary`, t => {
+  const f = fixture(t);
+  if (present) f.install();
+  const calls = [];
+  setup({ platform: 'linux', env: {}, execute: (command, args) => {
+    calls.push([command, args]);
+    if (args.includes('prefix')) return { status: 0, stdout: f.prefix };
+    f.install(); return { status: 0 };
+  }, service: (app, options) => { assert.equal(app, 'codex'); assert.equal(options.codexBinary, f.binary); calls.push(['service']); } });
+  assert.equal(calls.length, present ? 2 : 3);
+  if (!present) assert.deepEqual(calls[1][1], ['exec', '--', 'npm', 'install', '-g', '@openai/codex@latest']);
+});
+test('installation failure prevents daemon restart', t => {
+  const f = fixture(t);
+  assert.throws(() => setup({ platform: 'linux', env: {}, execute: (cmd, args) => args.includes('prefix') ? { status: 0, stdout: f.prefix } : { status: 1 }, service: () => assert.fail('service called') }), /Failed to install/);
+});
+
+test('unsupported systems fail before invoking npm or restarting the service', () => {
+  for (const [platform, env] of [['win32', {}], ['android', {}], ['linux', { TERMUX_VERSION: '1' }]]) {
+    assert.throws(() => setup({ platform, env, execute: () => assert.fail('npm invoked'), service: () => assert.fail('service invoked') }), /not supported/);
+  }
+});

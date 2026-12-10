@@ -123,10 +123,10 @@ export function removeT3CodeIntegration({
 }
 
 export function setup({ platform = process.platform, home = os.homedir(), env = process.env, execute = spawnSync } = {}) {
-  requireTaskPlatform('dsh:setup', ['linux', 'windows'], platform, env);
+  requireTaskPlatform('dsh:setup', ['linux'], platform, env);
   {
     const result = execute('mise', ['exec', '--', 'npm', 'install', '-g', '@deepseek-ai/dsh@latest'], {
-      env, stdio: 'inherit', shell: platform === 'win32', windowsHide: true,
+      env, stdio: 'inherit',
     });
     if (result.error || result.status !== 0) throw new Error('Failed to install DeepSeek harness globally with npm.');
   }
@@ -141,7 +141,7 @@ export function setup({ platform = process.platform, home = os.homedir(), env = 
       && fs.existsSync(path.join(profile, 'node_modules', '@openma', 'deepseek-harness-acp', 'package.json'));
   } catch (error) { if (error.code !== 'ENOENT') throw error; }
   if (configured) return console.log('DeepSeek harness and ACP bridge are already installed.');
-  const result = execute(process.execPath, [installed.entry, 'plugin', '--profile', 'acp', 'add', PLUGIN], { env, stdio: 'inherit', windowsHide: true });
+  const result = execute(process.execPath, [installed.entry, 'plugin', '--profile', 'acp', 'add', PLUGIN], { env, stdio: 'inherit' });
   if (result.error || result.status !== 0) {
     throw new Error('dsh:setup failed. Check the command output above.');
   }

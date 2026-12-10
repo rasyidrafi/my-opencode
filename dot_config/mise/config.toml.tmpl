@@ -1,29 +1,18 @@
-{{- $android := or (eq .chezmoi.os "android") (ne (env "TERMUX_VERSION") "") (hasPrefix "/data/data/com.termux/" (env "PREFIX")) -}}
-{{- $platform := .chezmoi.os -}}
-{{- if $android -}}{{- $platform = "android" -}}{{- end -}}
+{{- $supported := and (eq .chezmoi.os "linux") (eq (env "TERMUX_VERSION") "") (not (hasPrefix "/data/data/com.termux/" (env "PREFIX"))) -}}
 [settings]
 minimum_release_age = "0s"
 [settings.npm]
 shell_out = true
-{{ if $android }}# Use native npm: mise's built-in npm client cannot verify TLS on Android.
-{{ end }}
+
 [tools]
 {{ range .mise.tools -}}
-{{ if and $android (hasKey . "android") -}}
-{{ if hasKey .android "version" -}}
-{{ includeTemplate .android.template (dict "tool" .android "version" .android.version "arch" $.chezmoi.arch) }}
-{{ else -}}
-{{ includeTemplate .android.template (dict "tool" .android "version" .version "arch" $.chezmoi.arch) }}
-{{ end -}}
-{{ else -}}
-{{ if not (has $platform .platforms) }}# {{ end }}{{ .package | quote }} = {{ if hasKey . "options" }}{ version = {{ .version | quote }}, {{ .options }} }{{ else }}{{ .version | quote }}{{ end }}
-{{ end -}}
+{{ if not $supported }}# {{ end }}{{ .package | quote }} = {{ if hasKey . "options" }}{ version = {{ .version | quote }}, {{ .options }} }{{ else }}{{ .version | quote }}{{ end }}
 {{ end }}
+{{ if $supported -}}
 {{ range .mise.tasks -}}
-{{ if has $platform .platforms -}}
 [tasks.{{ .name | quote }}]
 description = {{ .description | quote }}
-run = '{{ if and $android .androidCleanEnv }}env -u LD_LIBRARY_PATH {{ end }}{{ if and (eq $platform "linux") (hasKey . "linuxRunner") }}{{ .linuxRunner }}{{ else if hasKey . "runner" }}{{ .runner }}{{ else }}node{{ end }} "{{ `{% if os() == "windows" %}{{ env.USERPROFILE }}{% else %}{{ env.HOME }}{% endif %}` }}/.config/{{ if and (eq $platform "linux") (hasKey . "linuxScript") }}{{ .linuxScript }}{{ else }}{{ .script }}{{ end }}"{{ .args }}'
+run = '{{ if hasKey . "runner" }}{{ .runner }}{{ else }}node{{ end }} "{{ `{{ env.HOME }}` }}/.config/{{ .script }}"{{ .args }}'
 raw = true
 
 {{ end -}}

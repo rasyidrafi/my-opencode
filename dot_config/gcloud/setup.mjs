@@ -6,40 +6,32 @@ import { fileURLToPath } from 'node:url';
 import { requireTaskPlatform } from '../my-opencode/platform.mjs';
 
 const packages = [
-  { linux: 'google-cloud-cli', windows: 'Google.CloudSDK' },
-  { linux: 'kubectl', windows: 'Kubernetes.kubectl' },
+  { linux: 'google-cloud-cli' },
+  { linux: 'kubectl' },
 ];
 
 export function setup({ platform = process.platform, env = process.env, execute = spawnSync, readFile = fs.readFileSync, getuid = () => process.getuid?.() ?? 1 } = {}) {
-  requireTaskPlatform('gcloud:setup', ['linux', 'windows'], platform, env);
-  const windows = platform === 'win32';
-  const run = (command, args, options = {}) => execute(command, args, { env, windowsHide: true, ...options });
+  requireTaskPlatform('gcloud:setup', ['linux'], platform, env);
+  const run = (command, args, options = {}) => execute(command, args, { env, ...options });
   const checked = (command, args, options = {}) => {
     const result = run(command, args, { stdio: 'inherit', ...options });
     if (result.error || result.status !== 0) throw new Error(`${command} failed: ${result.error?.message || `exit ${result.status}`}`);
     return result;
   };
-  if (!windows) {
+  {
     let release;
     try { release = readFile('/etc/os-release', 'utf8'); } catch { throw new Error('Cannot identify Linux distribution from /etc/os-release.'); }
     const values = [...release.matchAll(/^(?:ID|ID_LIKE)=["']?([^"'\n]+)["']?$/gm)].flatMap(match => match[1].split(/\s+/));
     if (!values.some(value => ['debian', 'ubuntu'].includes(value))) throw new Error('gcloud:setup supports Debian and Ubuntu based Linux distributions.');
   }
   const installed = spec => {
-    if (windows) {
-      const result = run('winget', ['list', '--id', spec.windows, '--exact', '--accept-source-agreements', '--disable-interactivity'], { encoding: 'utf8' });
-      if (result.error || result.status !== 0) throw new Error('Unable to query Windows Package Manager; install or repair winget and retry.');
-      return (result.stdout || '').toLowerCase().includes(spec.windows.toLowerCase());
-    }
     const result = run('dpkg-query', ['-W', '-f=${Status}', spec.linux], { encoding: 'utf8' });
     if (result.error) throw new Error('dpkg-query is required to check installed packages.');
     return result.status === 0 && result.stdout?.trim() === 'install ok installed';
   };
   const missing = packages.filter(spec => !installed(spec));
   if (!missing.length) { console.log('Google Cloud CLI and kubectl native packages are already installed.'); return; }
-  if (windows) {
-    for (const spec of missing) checked('winget', ['install', '--id', spec.windows, '--exact', '--accept-package-agreements', '--accept-source-agreements', '--disable-interactivity']);
-  } else {
+  {
     const privileged = (command, args) => getuid() === 0 ? checked(command, args) : checked('sudo', [command, ...args]);
     const temp = fs.mkdtempSync(path.join(os.tmpdir(), 'gcloud-setup-'));
     try {

@@ -40,16 +40,3 @@ test('migrates versioned helpers, preserves unrelated configuration, and is idem
   fs.unlinkSync(path.join(data, 'shims/gh'));
   assert.throws(() => configure({ home, env }), /shim missing/);
 });
-
-test('Windows asks for Git installation before checking shims or changing configuration', () => {
-  const calls = [];
-  assert.throws(() => configure({ platform: 'win32', execute: (command, args) => {
-    calls.push([command, args]);
-    return { error: { code: 'ENOENT' }, status: null };
-  } }), /Install it from https:\/\/git-scm.com\/download\/win.*reopen your terminal/);
-  assert.deepEqual(calls, [['git.exe', ['--version']]]);
-});
-
-test('Windows reports a broken Git installation without modifying configuration', () => {
-  assert.throws(() => configure({ platform: 'win32', execute: () => ({ status: 1 }) }), /Repair your Git installation/);
-});

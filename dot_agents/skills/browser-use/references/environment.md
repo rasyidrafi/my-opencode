@@ -3,7 +3,7 @@
 ## CLI availability
 
 If `bsk` is not found, check `PATH` and existing installations before installing it.
-The official installers default to `~/.local/bin` (`bsk.exe` on Windows); check
+The official installers default to `~/.local/bin`; check
 `BSK_INSTALL_DIR` for a custom location. Reuse an existing installation by fixing
 `PATH` or using the executable's absolute path. If the CLI is missing, follow the
 [installation guide](https://github.com/Tencent/BrowserSkill/blob/main/AGENT_INSTALL.md)

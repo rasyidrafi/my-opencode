@@ -6,10 +6,9 @@ import { fileURLToPath } from 'node:url';
 import { requireTaskPlatform } from '../my-opencode/platform.mjs';
 
 const TASK = 'muse:setup';
-const PLATFORMS = ['linux', 'windows'];
+const PLATFORMS = ['linux'];
 const INSTALLER_URLS = {
   linux: 'https://dev.meta.ai/install.sh',
-  windows: 'https://dev.meta.ai/install.ps1',
 };
 const INSTALLER_TIMEOUT = 900_000;
 const VERSION_TIMEOUT = 300_000;
@@ -22,11 +21,11 @@ function run(command, args, { execute = spawnSync, env = process.env, ...options
 }
 
 function installerPath(tempDir, platform) {
-  return path.join(tempDir, platform === 'windows' ? 'install.ps1' : 'install.sh');
+  return path.join(tempDir, 'install.sh');
 }
 
 function launcherPath(installDir, platform) {
-  return path.join(installDir, platform === 'windows' ? 'muse.cmd' : 'muse');
+  return path.join(installDir, 'muse');
 }
 
 function downloadInstaller(platform, tempDir, { execute }) {
@@ -38,21 +37,11 @@ function downloadInstaller(platform, tempDir, { execute }) {
 
 function runInstaller(platform, tempDir, installDir, { execute, env }) {
   const installEnv = { ...env, MUSE_NO_MODIFY_PATH: '1', MUSE_INSTALL_DIR: installDir };
-  if (platform === 'windows') {
-    run('powershell.exe', ['-NoProfile', '-ExecutionPolicy', 'Bypass', '-File', installerPath(tempDir, platform)], {
-      execute, env: installEnv, timeout: INSTALLER_TIMEOUT,
-    });
-  } else {
-    run('bash', [installerPath(tempDir, platform)], { execute, env: installEnv, timeout: INSTALLER_TIMEOUT });
-  }
+  run('bash', [installerPath(tempDir, platform)], { execute, env: installEnv, timeout: INSTALLER_TIMEOUT });
 }
 
 function verifyLauncher(launcher, platform, { execute }) {
-  if (platform === 'windows') {
-    run('cmd.exe', ['/d', '/s', '/c', `"${launcher}" --version`], { execute, timeout: VERSION_TIMEOUT });
-  } else {
-    run(launcher, ['--version'], { execute, timeout: VERSION_TIMEOUT });
-  }
+  run(launcher, ['--version'], { execute, timeout: VERSION_TIMEOUT });
 }
 
 function hasBwrap(execute) {

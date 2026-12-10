@@ -21,7 +21,7 @@ const patch = fileURLToPath(new URL('./rawroute-acp.yml', import.meta.url));
 let installed;
 try { installed = globalDsh({ env }); } catch { /* Keep existing DSH installations usable. */ }
 const child = spawn(installed ? process.execPath : 'dsh', [...(installed ? [installed.entry] : []), '--profile', 'acp', '--patch', patch], {
-  env, stdio: ['pipe', 'inherit', 'inherit'], shell: !installed && process.platform === 'win32', windowsHide: true,
+  env, stdio: ['pipe', 'inherit', 'inherit'],
 });
 const input = createInterface({ input: process.stdin, crlfDelay: Infinity, terminal: false });
 const inputClosed = new AbortController();

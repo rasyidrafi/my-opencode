@@ -1,6 +1,6 @@
 ---
 name: computer-use
-description: Fallback desktop automation with cua-driver on Windows, macOS, or Linux. Prefer suitable computer-use tools provided by the harness.
+description: Fallback desktop automation with cua-driver on Linux. Prefer suitable computer-use tools provided by the harness.
 ---
 
 # Computer Use
@@ -9,7 +9,7 @@ Use suitable computer-use tools provided by the harness first. Use `cua-driver` 
 
 ## Prerequisite
 
-The user must install [cua-driver](https://cua.ai/docs/cua-driver) first. Locate it with `Get-Command cua-driver` on Windows or `command -v cua-driver` on macOS/Linux, then check `cua-driver --version`.
+The user must install [cua-driver](https://cua.ai/docs/cua-driver) first. Locate it with `command -v cua-driver`, then check `cua-driver --version`.
 
 **If the executable is not found, abort computer automation and ask the user to install cua-driver and make it available on PATH.** Do not install it automatically or substitute another automation tool. If it exists but fails to run, report the actual error rather than claiming it is missing.
 
@@ -20,7 +20,7 @@ Check `cua-driver status` before starting work. Use `cua-driver doctor` for serv
 Use `cua-driver list-tools` and `cua-driver describe <tool>` to check unfamiliar arguments against the installed version. Invoke tools through `cua-driver <tool> '<JSON arguments>'`; tool names use underscores.
 
 - Find the intended app and window with `list_apps` and `list_windows`; use `launch_app` when opening the app is part of the task.
-- Take `pid` and `window_id` from live results. On Windows, packaged apps may launch through an AUMID and have a separate window-host process; use the returned live window identity rather than a launcher stub's PID.
+- Take `pid` and `window_id` from live results. Use the returned live window identity rather than a launcher stub's PID.
 - Keep one task-specific, non-default `session` label across calls that accept it. A session does not isolate application state, desktop focus, or keyboard input. Avoid competing controllers on the same desktop.
 
 ## Work in a browser window
@@ -35,7 +35,7 @@ Read the target with `get_window_state`, limiting `query`, `max_elements`, or `m
 
 Prefer accessibility controls and native menus. Use pixels only when the control is absent from the tree, after viewing a fresh screenshot of that exact target. Account for scaling and crop offsets; reobserve after moving or resizing the window.
 
-For decided actions, use `run_steps` with `observe:{}` to act and read the result together. Split batches where a result determines the next action or a layout change invalidates later targets. Example below uses placeholders: replace IDs and tokens with observed values. Preserve JSON quoting for the active shell; do not assume Bash quoting works unchanged in Windows PowerShell.
+For decided actions, use `run_steps` with `observe:{}` to act and read the result together. Split batches where a result determines the next action or a layout change invalidates later targets. Example below uses placeholders: replace IDs and tokens with observed values. Preserve JSON quoting for the active shell.
 
 ```bash
 cua-driver get_window_state '{"pid":1234,"window_id":5678,"session":"task-1","query":"Save"}'

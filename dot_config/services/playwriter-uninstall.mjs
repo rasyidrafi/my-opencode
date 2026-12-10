@@ -2,7 +2,7 @@ import { setTimeout as delay } from 'node:timers/promises';
 import { requireTaskPlatform } from '../my-opencode/platform.mjs';
 
 async function stopRelay() {
-  requireTaskPlatform('playwriter:uninstall', ['linux', 'windows']);
+  requireTaskPlatform('playwriter:uninstall', ['linux']);
   const port = Number(process.env.PLAYWRITER_PORT || 19988);
   if (!Number.isInteger(port) || port < 1 || port > 65535) throw new Error('Invalid PLAYWRITER_PORT');
   const base = 'http://127.0.0.1:' + port;

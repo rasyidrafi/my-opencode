@@ -4,155 +4,99 @@
       {
         "package": "npm:@bitwarden/cli",
         "platforms": [
-          "linux",
-          "windows",
-          "android"
+          "linux"
         ],
         "version": "2026.11.1"
       },
       {
         "package": "bun",
         "platforms": [
-          "linux",
-          "windows"
+          "linux"
         ],
         "version": "1.4.5"
       },
       {
         "package": "chezmoi",
         "platforms": [
-          "linux",
-          "windows",
-          "android"
+          "linux"
         ],
         "version": "2.74.2"
       },
       {
         "package": "cloudflared",
         "platforms": [
-          "linux",
-          "windows"
+          "linux"
         ],
         "version": "2026.12.0"
       },
       {
         "package": "ffmpeg",
         "platforms": [
-          "linux",
-          "windows"
+          "linux"
         ],
         "version": "9.1.0"
       },
       {
         "package": "gh",
         "platforms": [
-          "linux",
-          "windows",
-          "android"
+          "linux"
         ],
-        "android": {
-          "template": "mise/termux-gh",
-          "version": "2.105.0",
-          "checksums": {
-            "386": "658a95c8fad418c3127447d7a41bfed10580ec3b4a9aac6ad950f9f1145fdfc5",
-            "arm64": "73a364d6afeb91f0a51fc0507c29f161dee7fff0fc060383f7d556216ce31eb7",
-            "arm": "c9c614bc00ea2d2b9eda440d3b94f78536f3b1eb31d6d3aa1955b2f705479aa9",
-            "amd64": "521e8949289b00159a310ffa9fb54afa4de47a4dbca6abd6494c47105c732154"
-          }
-        },
         "version": "2.106.1"
       },
       {
         "package": "mysql-client",
         "platforms": [
-          "linux",
-          "windows"
+          "linux"
         ],
         "version": "9.7.4"
       },
       {
         "package": "node",
         "platforms": [
-          "linux",
-          "windows",
-          "android"
+          "linux"
         ],
-        "version": "26.14.0",
-        "android": {
-          "template": "mise/termux-node",
-          "version": "26.13.1",
-          "checksums": {
-            "arm64": "88351835fcfc5e51799891e42b93e90cf8c0e42793a825e13415e4ee372f3d47",
-            "arm": "33a5f2fba04d06aeb047dfac2627639cbc11a257e96a0466557a8ca43c32cce8",
-            "amd64": "cc85a7090a33defe8f96c6848da1cf66051143fe24d8ec67515d8e6e634d5e8b",
-            "386": "1fc546f9659543be9cf9cb8c4ae5c38a8f5d27c17c8348e90bde4311fdeaaa64"
-          },
-          "npm": {
-            "version": "12.2.2",
-            "checksum": "edb4a1dc3a6967f1e65872c7cb7588bd3672152beab6ae633ba848931371e9e1"
-          }
-        }
+        "version": "26.14.0"
       },
       {
         "package": "pnpm",
         "platforms": [
-          "linux",
-          "windows"
+          "linux"
         ],
         "version": "12.26.0"
       },
       {
         "package": "uv",
         "platforms": [
-          "linux",
-          "windows"
+          "linux"
         ],
         "version": "0.13.13"
       },
       {
         "package": "yarn",
         "platforms": [
-          "linux",
-          "windows"
+          "linux"
         ],
         "version": "4.19.0"
       },
       {
         "package": "github:iOfficeAI/OfficeCLI",
         "platforms": [
-          "linux",
-          "windows"
+          "linux"
         ],
         "version": "1.0.163"
       },
       {
-        "package": "npm:@openai/codex",
-        "platforms": [
-          "linux",
-          "windows",
-          "android"
-        ],
-        "version": "0.174.0",
-        "android": {
-          "template": "mise/termux-codex",
-          "version": "0.167.2",
-          "checksums": {
-            "arm64": "851d76462c8351ff63dcc50b42cc82ed98a387cf1a0f945c0aaed9b5e5b0904e",
-            "amd64": "784b67e0c194dc46864a8ee378a304d3ea160ac3dfdf4ebb39c9339504a5cd22"
-          }
-        }
-      },
-      {
         "package": "npm:opensrc",
         "platforms": [
-          "linux",
-          "windows"
+          "linux"
         ],
         "version": "0.7.3"
       },
       {
         "package": "github:Tencent/BrowserSkill",
-        "platforms": ["linux", "windows"],
+        "platforms": [
+          "linux"
+        ],
         "version": "cli-v0.6.0"
       }
     ],
@@ -164,8 +108,7 @@
         "args": "",
         "platforms": [
           "linux"
-        ],
-        "androidCleanEnv": false
+        ]
       },
       {
         "name": "cloudflared:setup",
@@ -174,16 +117,16 @@
         "args": "",
         "platforms": [
           "linux"
-        ],
-        "androidCleanEnv": false
+        ]
       },
       {
         "name": "gcloud:setup",
         "description": "Install Google Cloud CLI and kubectl with the native package manager",
         "script": "gcloud/setup.mjs",
         "args": "",
-        "platforms": ["linux", "windows"],
-        "androidCleanEnv": false
+        "platforms": [
+          "linux"
+        ]
       },
       {
         "name": "azcli:setup",
@@ -191,21 +134,17 @@
         "script": "azcli/setup.mjs",
         "args": "",
         "platforms": [
-          "linux",
-          "windows"
-        ],
-        "androidCleanEnv": false
+          "linux"
+        ]
       },
       {
         "name": "tools:cleanup",
-        "description": "Preview or safely remove stale installs and unused older mise tool versions (Linux and Windows)",
+        "description": "Preview or safely remove stale installs and unused older mise tool versions",
         "script": "tools-cleanup/setup.mjs",
         "args": "",
         "platforms": [
-          "linux",
-          "windows"
-        ],
-        "androidCleanEnv": false
+          "linux"
+        ]
       },
       {
         "name": "secrets:setup",
@@ -213,11 +152,8 @@
         "script": "secrets/setup.mjs",
         "args": "",
         "platforms": [
-          "linux",
-          "windows",
-          "android"
-        ],
-        "androidCleanEnv": true
+          "linux"
+        ]
       },
       {
         "name": "github:setup",
@@ -225,23 +161,17 @@
         "script": "github/setup.mjs",
         "args": "",
         "platforms": [
-          "linux",
-          "windows",
-          "android"
-        ],
-        "androidCleanEnv": false
+          "linux"
+        ]
       },
       {
         "name": "shell:setup",
-        "description": "Install Linux/macOS/Termux Bash/Fish or Windows PowerShell/Git Bash hooks; CMD is opt-in",
+        "description": "Install Linux Bash/Fish hooks",
         "script": "shell/setup.mjs",
         "args": "",
         "platforms": [
-          "linux",
-          "windows",
-          "android"
-        ],
-        "androidCleanEnv": true
+          "linux"
+        ]
       },
       {
         "name": "skills:install",
@@ -249,11 +179,8 @@
         "script": "skills/setup.mjs",
         "args": " install",
         "platforms": [
-          "linux",
-          "windows",
-          "android"
-        ],
-        "androidCleanEnv": false
+          "linux"
+        ]
       },
       {
         "name": "skills:list",
@@ -261,11 +188,8 @@
         "script": "skills/setup.mjs",
         "args": " list",
         "platforms": [
-          "linux",
-          "windows",
-          "android"
-        ],
-        "androidCleanEnv": false
+          "linux"
+        ]
       },
       {
         "name": "provider:local",
@@ -273,11 +197,8 @@
         "script": "rawroute/setup.mjs",
         "args": " local",
         "platforms": [
-          "linux",
-          "windows",
-          "android"
-        ],
-        "androidCleanEnv": false
+          "linux"
+        ]
       },
       {
         "name": "provider:default",
@@ -285,11 +206,8 @@
         "script": "rawroute/setup.mjs",
         "args": " default",
         "platforms": [
-          "linux",
-          "windows",
-          "android"
-        ],
-        "androidCleanEnv": false
+          "linux"
+        ]
       },
       {
         "name": "mpv:setup",
@@ -298,16 +216,16 @@
         "args": "",
         "platforms": [
           "linux"
-        ],
-        "androidCleanEnv": false
+        ]
       },
       {
         "name": "agy:setup",
         "description": "Install or update the native Antigravity CLI",
         "script": "agy/setup.mjs",
         "args": "",
-        "platforms": ["linux", "windows", "android"],
-        "androidCleanEnv": false
+        "platforms": [
+          "linux"
+        ]
       },
       {
         "name": "muse:setup",
@@ -315,10 +233,8 @@
         "script": "muse/setup.mjs",
         "args": "",
         "platforms": [
-          "linux",
-          "windows"
-        ],
-        "androidCleanEnv": false
+          "linux"
+        ]
       },
       {
         "name": "dsh:setup",
@@ -326,10 +242,8 @@
         "script": "dsh/setup.mjs",
         "args": "",
         "platforms": [
-          "linux",
-          "windows"
-        ],
-        "androidCleanEnv": false
+          "linux"
+        ]
       },
       {
         "name": "dsh:uninstall",
@@ -337,42 +251,44 @@
         "script": "dsh/uninstall.mjs",
         "args": "",
         "platforms": [
-          "linux",
-          "windows"
-        ],
-        "androidCleanEnv": false
+          "linux"
+        ]
       },
       {
         "name": "zcode:setup",
         "description": "Install ZCode Desktop and ACP server on Debian-family Linux",
         "script": "zcode/setup.mjs",
         "args": "",
-        "platforms": ["linux"],
-        "androidCleanEnv": false
+        "platforms": [
+          "linux"
+        ]
       },
       {
         "name": "t3code:setup",
         "description": "Install or migrate the T3 Code service to self-hosted T3 Connect",
         "script": "t3code/setup.mjs",
         "args": "",
-        "platforms": ["linux"],
-        "androidCleanEnv": false
+        "platforms": [
+          "linux"
+        ]
       },
       {
         "name": "t3code:connect",
         "description": "Sign in and link this machine to self-hosted T3 Connect",
         "script": "t3code/setup.mjs",
         "args": " --connect",
-        "platforms": ["linux"],
-        "androidCleanEnv": false
+        "platforms": [
+          "linux"
+        ]
       },
       {
         "name": "t3code:uninstall",
         "description": "Stop and remove the T3 Code systemd user service",
         "script": "t3code/uninstall.sh",
         "args": "",
-        "platforms": ["linux"],
-        "androidCleanEnv": false,
+        "platforms": [
+          "linux"
+        ],
         "runner": "sh"
       },
       {
@@ -381,10 +297,8 @@
         "script": "chrome/setup.mjs",
         "args": "",
         "platforms": [
-          "linux",
-          "windows"
-        ],
-        "androidCleanEnv": false
+          "linux"
+        ]
       },
       {
         "name": "docker:setup",
@@ -393,8 +307,7 @@
         "args": "",
         "platforms": [
           "linux"
-        ],
-        "androidCleanEnv": false
+        ]
       },
       {
         "name": "docker:forward:setup",
@@ -403,8 +316,7 @@
         "args": "",
         "platforms": [
           "linux"
-        ],
-        "androidCleanEnv": false
+        ]
       },
       {
         "name": "azure-mnt-cache:setup",
@@ -413,8 +325,7 @@
         "args": "",
         "platforms": [
           "linux"
-        ],
-        "androidCleanEnv": false
+        ]
       },
       {
         "name": "tailscale:setup",
@@ -422,18 +333,17 @@
         "script": "tailscale/setup.mjs",
         "args": "",
         "platforms": [
-          "linux",
-          "windows"
-        ],
-        "androidCleanEnv": false
+          "linux"
+        ]
       },
       {
         "name": "cua:setup",
         "description": "Install Cua Driver and configure its graphical user service on Linux",
         "script": "cua/startup.sh",
         "args": "",
-        "platforms": ["linux"],
-        "androidCleanEnv": false,
+        "platforms": [
+          "linux"
+        ],
         "runner": "sh"
       },
       {
@@ -441,8 +351,9 @@
         "description": "Install and register Chrome Remote Desktop without changing XFCE settings",
         "script": "chrome-remote-desktop/setup.sh",
         "args": "",
-        "platforms": ["linux"],
-        "androidCleanEnv": false,
+        "platforms": [
+          "linux"
+        ],
         "runner": "sh"
       },
       {
@@ -450,8 +361,9 @@
         "description": "Purge the Chrome Remote Desktop host without removing the Selkies desktop",
         "script": "chrome-remote-desktop/uninstall.sh",
         "args": "",
-        "platforms": ["linux"],
-        "androidCleanEnv": false,
+        "platforms": [
+          "linux"
+        ],
         "runner": "sh"
       },
       {
@@ -459,8 +371,9 @@
         "description": "Install and configure XFCE and register it for local login when a display is connected",
         "script": "desktop/setup-with-taskbar.sh",
         "args": "",
-        "platforms": ["linux"],
-        "androidCleanEnv": false,
+        "platforms": [
+          "linux"
+        ],
         "runner": "sh"
       },
       {
@@ -468,8 +381,9 @@
         "description": "Set up a browser-accessible XFCE desktop on port 8443",
         "script": "selkies/setup.sh",
         "args": "",
-        "platforms": ["linux", "android"],
-        "androidCleanEnv": false,
+        "platforms": [
+          "linux"
+        ],
         "runner": "sh"
       },
       {
@@ -477,20 +391,19 @@
         "description": "Remove Selkies while preserving the XFCE desktop",
         "script": "selkies/uninstall.sh",
         "args": "",
-        "platforms": ["linux"],
-        "androidCleanEnv": false,
+        "platforms": [
+          "linux"
+        ],
         "runner": "sh"
       },
       {
         "name": "codex:setup",
-        "description": "Start the Codex app-server daemon, or restart it if already running",
-        "script": "services/setup.mjs",
-        "args": " codex",
+        "description": "Install Codex with npm if needed and start or restart its app-server daemon",
+        "script": "codex/setup.mjs",
+        "args": "",
         "platforms": [
-          "linux",
-          "windows"
-        ],
-        "androidCleanEnv": false
+          "linux"
+        ]
       },
       {
         "name": "playwriter:setup",
@@ -498,26 +411,26 @@
         "script": "services/playwriter-setup.mjs",
         "args": "",
         "platforms": [
-          "linux",
-          "windows"
-        ],
-        "androidCleanEnv": false
+          "linux"
+        ]
       },
       {
         "name": "playwriter:uninstall",
         "description": "Stop the local Playwriter relay daemon",
         "script": "services/playwriter-uninstall.mjs",
         "args": "",
-        "platforms": ["linux", "windows"],
-        "androidCleanEnv": false
+        "platforms": [
+          "linux"
+        ]
       },
       {
         "name": "opencode:setup",
         "description": "Install OpenCode globally with npm",
         "script": "opencode/setup.mjs",
         "args": " opencode",
-        "platforms": ["linux", "windows"],
-        "androidCleanEnv": false
+        "platforms": [
+          "linux"
+        ]
       },
       {
         "name": "openchamber:setup",
@@ -525,21 +438,18 @@
         "script": "opencode/setup.mjs",
         "args": " openchamber",
         "platforms": [
-          "linux",
-          "windows"
-        ],
-        "androidCleanEnv": false
+          "linux"
+        ]
       },
       {
         "name": "openchamber:uninstall",
         "description": "Stop OpenChamber on port 3000 and remove its startup service",
-        "script": "services/openchamber-uninstall.ps1",
-        "runner": "powershell.exe -NoProfile -ExecutionPolicy Bypass -File",
-        "linuxScript": "services/openchamber-uninstall.sh",
-        "linuxRunner": "bash",
+        "script": "services/openchamber-uninstall.sh",
+        "runner": "bash",
         "args": "",
-        "platforms": ["linux", "windows"],
-        "androidCleanEnv": false
+        "platforms": [
+          "linux"
+        ]
       },
       {
         "name": "code-server:setup",
@@ -548,28 +458,7 @@
         "args": "",
         "platforms": [
           "linux"
-        ],
-        "androidCleanEnv": false
-      },
-      {
-        "name": "termux:xfce:setup",
-        "description": "Install Debian and the shared XFCE desktop preset inside Termux",
-        "script": "desktop/termux.sh",
-        "args": "",
-        "platforms": ["android"],
-        "androidCleanEnv": false,
-        "runner": "sh"
-      },
-      {
-        "name": "termux:node:setup",
-        "description": "Check managed native Node/npm, or explicitly migrate pkg installations while preserving Codex shebangs",
-        "script": "mise/termux-node-setup.sh",
-        "args": "",
-        "platforms": [
-          "android"
-        ],
-        "androidCleanEnv": false,
-        "runner": "sh"
+        ]
       }
     ]
   }

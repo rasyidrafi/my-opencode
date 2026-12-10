@@ -1,10 +1,10 @@
+import { requireTaskPlatform } from '../my-opencode/platform.mjs';
 import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { spawnSync } from 'node:child_process';
 import { assertSafe, privateWrite } from '../shell/integration.mjs';
-import { restrictWindowsDirectory } from '../secrets/windows.mjs';
 
 export const modes = {
   local: { urlEnv: 'RAWROUTE_LOCAL_BASE_URL', envKey: 'RAWROUTE_LOCAL_API_KEY' },
@@ -30,7 +30,7 @@ function invoke(command, args, options) {
 }
 
 export function configure({ mode, home = os.homedir(), env = process.env, source, cwd = env.MISE_ORIGINAL_CWD || process.cwd(), dryRun = false, chezmoi = 'chezmoi', execute = invoke, platform = process.platform }) {
-  if (!['linux', 'darwin', 'win32', 'android'].includes(platform)) throw new Error('Rawroute switching supports Linux, macOS, Windows and Android.');
+  requireTaskPlatform('provider:' + mode, ['linux'], platform, env);
   if (!Object.hasOwn(modes, mode)) throw new Error('Expected local or default mode.');
   const { urlEnv, envKey } = modes[mode];
   const reference = `{env:${urlEnv}}`;
@@ -41,7 +41,7 @@ export function configure({ mode, home = os.homedir(), env = process.env, source
   const flags = ['--destination', home, '--no-tty', '--no-pager'];
   const cm = (args, input) => {
     const sourceFlags = source ? ['--source', source] : [];
-    const r = execute(chezmoi, [...flags, ...sourceFlags, ...args], { env: { ...env, HOME: home, ...(platform === 'win32' ? { USERPROFILE: home } : {}) }, cwd: home, input });
+    const r = execute(chezmoi, [...flags, ...sourceFlags, ...args], { env: { ...env, HOME: home }, cwd: home, input });
     // Chezmoi errors/diffs can contain existing credentials; never forward them.
     if (r.error || r.status !== 0) throw new Error('Chezmoi command failed; output withheld because configuration may contain credentials.');
     return (r.stdout || '').trim();
@@ -85,10 +85,6 @@ export function configure({ mode, home = os.homedir(), env = process.env, source
   try {
     const snapshots = managedPaths.map(target => ({ target, exists: fs.existsSync(target), content: fs.existsSync(target) ? fs.readFileSync(target) : null, mode: fs.existsSync(target) ? fs.statSync(target).mode & 0o777 : null }));
     const backup = path.join(home, '.local/state/rawroute-backups', `${new Date().toISOString().replaceAll(':', '-')}-${process.pid}`);
-    if (platform === 'win32') {
-      fs.mkdirSync(backup, { recursive: true });
-      restrictWindowsDirectory(backup);
-    }
     for (const snapshot of snapshots) {
       if (snapshot.exists) privateWrite(home, path.join(backup, path.relative(home, snapshot.target)), snapshot.content);
     }
@@ -117,7 +113,7 @@ export function configure({ mode, home = os.homedir(), env = process.env, source
           assertSafe(home, snapshot.target);
           if (snapshot.exists) {
             privateWrite(home, snapshot.target, snapshot.content);
-            if (platform !== 'win32') fs.chmodSync(snapshot.target, snapshot.mode);
+            fs.chmodSync(snapshot.target, snapshot.mode);
           } else if (fs.existsSync(snapshot.target)) fs.unlinkSync(snapshot.target);
         } catch { rollbackFailed = true; }
       }

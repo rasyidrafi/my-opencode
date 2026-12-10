@@ -2,7 +2,7 @@ import assert from 'node:assert/strict';
 import { test } from 'node:test';
 import { setup } from '../dot_config/azcli/setup.mjs';
 
-for (const platform of ['linux', 'win32']) {
+for (const platform of ['linux']) {
   test(`${platform}: installs once and verifies the native package`, () => {
     let present = false;
     const calls = [];
@@ -26,5 +26,5 @@ test('rejects unsupported Linux distributions before installing', () => {
 
 test('reports installation failure', () => {
   const execute = (command, args) => command === 'winget' && args[0] === 'list' ? { status: 0, stdout: '' } : { status: 1 };
-  assert.throws(() => setup({ platform: 'win32', env: {}, execute }), /failed to install/);
+  assert.throws(() => setup({ platform: 'linux', readFile: () => 'ID=debian', env: {}, execute }), /Failed to download/);
 });

@@ -1,10 +1,10 @@
 #!/bin/sh
 set -eu
-dir=$(CDPATH='' cd -- "$(dirname -- "$0")" && pwd)
-case "${TERMUX_VERSION:-}:${PREFIX:-}:$(uname -o 2>/dev/null)" in
-  ?*:*:*|*:/data/data/com.termux/*:*|*:*:Android)
-    exec sh "$dir/termux.sh" ;;
-esac
+prefix=${PREFIX:-}
+if [ "$(uname -s)" != Linux ] || [ -n "${TERMUX_VERSION:-}" ] || [ "$prefix" != "${prefix#/data/data/com.termux/}" ]; then
+  echo 'selkies:setup requires Linux outside Termux.' >&2
+  exit 1
+fi
 
 . /etc/os-release
 case "$ID:$VERSION_ID" in
@@ -14,22 +14,14 @@ case "$ID:$VERSION_ID" in
 esac
 arch=$(dpkg --print-architecture)
 case "$arch" in amd64|arm64) ;; *) echo "Unsupported architecture: $arch" >&2; exit 1 ;; esac
-guest=false
-case "${1:-}" in
-  '') systemctl --user show-environment >/dev/null ;;
-  packages)
-    [ "${container:-}" = proot-distro ] && [ "$(id -u)" -eq 0 ] || exit 1
-    install -d -m 1777 /tmp/.X11-unix
-    guest=true ;;
-  *) exit 1 ;;
-esac
-if [ "$guest" = false ]; then
-  if [ ! -f "$HOME/.local/state/crd-mint/preset-v1-complete" ] && systemctl --user is-active --quiet selkies-desktop.service; then
-    echo 'Save your work, stop the existing desktop with systemctl --user stop selkies-desktop.service, then rerun setup to initialize the XFCE preset.' >&2
-    exit 1
-  fi
-  sh "$dir/../desktop/setup.sh"
+[ "$#" -eq 0 ] || { echo 'Usage: selkies:setup' >&2; exit 1; }
+dir=$(CDPATH='' cd -- "$(dirname -- "$0")" && pwd)
+systemctl --user show-environment >/dev/null
+if [ ! -f "$HOME/.local/state/crd-mint/preset-v1-complete" ] && systemctl --user is-active --quiet selkies-desktop.service; then
+  echo 'Save your work, stop the existing desktop with systemctl --user stop selkies-desktop.service, then rerun setup to initialize the XFCE preset.' >&2
+  exit 1
 fi
+sh "$dir/../desktop/setup.sh"
 
   release=$(curl -fLsS --retry 3 https://api.github.com/repos/selkies-project/selkies/releases/latest)
   info=$(printf '%s' "$release" | python3 -c '
@@ -49,13 +41,8 @@ raise SystemExit("No verified Selkies package for this platform")
   version=$1 pkg=$2 checksum=$3
   installed=$(dpkg-query -W -f='${db:Status-Status}:${Version}' selkies 2>/dev/null || :)
 if [ "$installed" != "installed:$version" ]; then
-  if [ "$guest" = true ]; then
-    tmp=/var/cache/selkies-desktop
-    mkdir -p "$tmp"
-  else
-    tmp=$(mktemp -d)
-    trap 'rm -f "$tmp/$pkg"; rmdir "$tmp"' EXIT
-  fi
+  tmp=$(mktemp -d)
+  trap 'rm -f "$tmp/$pkg"; rmdir "$tmp"' EXIT
   verify_package() {
     printf '%s  %s\n' "$checksum" "$pkg" | (cd "$tmp" && sha256sum --check --strict -)
   }
@@ -64,15 +51,9 @@ if [ "$installed" != "installed:$version" ]; then
     curl -fLsS --retry 3 "https://github.com/selkies-project/selkies/releases/download/$version/$pkg" -o "$tmp/$pkg"
     verify_package
   fi
-  if [ "$guest" = true ]; then
-    apt-get update
-    apt-get install -y --no-install-recommends "$tmp/$pkg"
-  else
-    sudo apt-get install -y --no-install-recommends "$tmp/$pkg"
-  fi
+  sudo apt-get install -y --no-install-recommends "$tmp/$pkg"
 fi
 
-[ "$guest" = false ] || exit 0
 
 units=${XDG_CONFIG_HOME:-$HOME/.config}/systemd/user
 mkdir -p "$units"

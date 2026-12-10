@@ -60,7 +60,8 @@ test('CLI previews and removes a config-orphaned tool even when Mise does not ma
     const configured = { current: [current] };
     const removals = [];
     const execute = (command, args) => {
-      if (command === 'powershell.exe') return '[]';
+      if (command === '/usr/bin/python3') return '';
+      if (command === 'sudo') return args.includes('-c') ? '[]' : '';
       assert.equal(command, 'mise');
       if (args[0] === 'uninstall') { removals.push(args[1]); return ''; }
       if (args.includes('--installed')) return JSON.stringify(inventory);
@@ -69,7 +70,7 @@ test('CLI previews and removes a config-orphaned tool even when Mise does not ma
       if (args.includes('--prunable')) return JSON.stringify({ current: [] });
       throw new Error(`Unexpected mise args: ${args.join(' ')}`);
     };
-    main({ platform: 'win32', args: apply ? ['--apply'] : [], execute, canonical: value => value });
+    main({ platform: 'linux', args: apply ? ['--apply'] : [], execute, canonical: value => value });
     assert.deepEqual(removals, apply ? ['retired@1'] : []);
   }
 });
@@ -226,63 +227,3 @@ console.log(JSON.stringify(mode==='busy' && targets.some(r=>r.id==='demo@1')?[{i
     } finally { rmSync(dir, { recursive: true, force: true }); }
   });
 }
-
-for (const mode of ['preview', 'apply', 'busy', 'unknown', 'config-changed', 'scan-denied']) {
-  test(`Windows ${mode}: rechecks configuration and use before removal`, () => {
-    const old = row('1', { install_path: 'C:/mise/installs/demo/1' });
-    const pin = row('2', { install_path: 'C:/mise/installs/demo/2' });
-    const calls = [];
-    let snapshots = 0;
-    const execute = (command, args) => {
-      calls.push([command, args]);
-      if (command === 'powershell.exe') {
-        if (mode === 'scan-denied') throw new Error('scan denied');
-        return JSON.stringify(mode === 'busy' ? [{ id: 'demo@1', pid: 123, kind: 'open file' }]
-          : mode === 'unknown' ? [{ id: 'demo@1', pid: 123, kind: 'inspection unavailable' }] : []);
-      }
-      assert.equal(command, 'mise');
-      if (args[0] === 'uninstall') return '';
-      if (args.includes('--installed')) { snapshots++; return JSON.stringify({ demo: [old, pin] }); }
-      if (args.includes('--prunable')) return JSON.stringify({ demo: [old] });
-      if (args.includes('--all-sources') && mode === 'config-changed' && snapshots > 1) return JSON.stringify({ demo: [old, pin] });
-      return JSON.stringify({ demo: [pin] });
-    };
-    const run = () => main({ platform: 'win32', args: mode === 'preview' ? [] : ['--apply'], execute,
-      elevate: () => JSON.stringify([{ id: 'demo@1', pid: 123, kind: 'inspection unavailable' }]),
-      canonical: value => value.replaceAll('/', '\\').toUpperCase() });
-    if (mode === 'scan-denied') assert.throws(run, /Process inspection failed/); else run();
-    const removals = calls.filter(([, args]) => args[0] === 'uninstall');
-    assert.equal(removals.length, mode === 'apply' ? 1 : 0);
-    assert.ok(calls.every(([command]) => !['sudo', 'python3'].includes(command)));
-    if (mode === 'apply') assert.equal(calls.filter(([command]) => command === 'powershell.exe').length, 2);
-  });
-}
-
-test('Windows process scan detects executable, loaded modules and script arguments without enumerating installs', { skip: process.platform !== 'win32' }, () => {
-  const script = readFileSync(fileURLToPath(new URL('./scan.ps1', import.meta.url)), 'utf8');
-  assert.ok(!script.includes('Get-ChildItem'));
-  assert.ok(!script.includes('RmRegisterResources'));
-  const dir = mkdtempSync(join(tmpdir(), 'cleanup-process-'));
-  const childScript = join(dir, 'fixture.cjs');
-  writeFileSync(childScript, 'setInterval(() => {}, 1000)');
-  const child = spawn(process.execPath, [childScript], { stdio: 'ignore' });
-  return new Promise((resolve, reject) => {
-    child.once('error', reject);
-    child.once('spawn', () => {
-      try {
-        const hits = JSON.parse(execFileSync('powershell.exe', ['-NoProfile', '-NonInteractive', '-EncodedCommand', Buffer.from(script, 'utf16le').toString('base64')], {
-          input: JSON.stringify([{ id: 'script@1', path: dir }, { id: 'node@1', path: join(process.execPath, '..') }]), encoding: 'utf8', windowsHide: true, timeout: 30_000,
-        }));
-        assert.ok(hits.some(hit => hit.id === 'script@1' && hit.pid === child.pid && hit.kind === 'argument'));
-        assert.ok(hits.some(hit => hit.id === 'node@1' && hit.pid === child.pid && hit.kind === 'executable'));
-        assert.ok(hits.some(hit => hit.id === 'node@1' && hit.pid === child.pid && hit.kind === 'loaded module'));
-        assert.ok(hits.every(hit => Object.keys(hit).sort().join(',') === 'id,kind,pid'));
-        resolve();
-      } catch (error) { reject(error); }
-      finally { child.kill(); }
-    });
-  }).finally(async () => {
-    if (child.exitCode === null) await new Promise(resolve => child.once('exit', resolve));
-    rmSync(dir, { recursive: true, force: true });
-  });
-});

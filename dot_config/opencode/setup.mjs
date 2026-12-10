@@ -11,14 +11,14 @@ const packages = {
 };
 
 export function setup(app, { platform = process.platform, env = process.env, execute = spawnSync, service = setupService } = {}) {
-  requireTaskPlatform(`${app}:setup`, ['linux', 'windows'], platform, env);
+  requireTaskPlatform(`${app}:setup`, ['linux'], platform, env);
   if (!['opencode', 'openchamber'].includes(app)) throw new Error('Usage: opencode/setup.mjs opencode|openchamber');
-  const options = { env, shell: platform === 'win32', windowsHide: true };
+  const options = { env };
   const prefixResult = execute('mise', ['exec', '--', 'npm', 'prefix', '-g'], { ...options, encoding: 'utf8' });
   if (prefixResult.error || prefixResult.status !== 0 || !prefixResult.stdout?.trim()) throw new Error('Unable to determine npm global prefix through Mise.');
   const prefix = prefixResult.stdout.trim();
-  const modules = path.join(prefix, ...(platform === 'win32' ? [] : ['lib']), 'node_modules');
-  const bin = path.join(prefix, ...(platform === 'win32' ? [] : ['bin']));
+  const modules = path.join(prefix, 'lib', 'node_modules');
+  const bin = path.join(prefix, 'bin');
   const install = spec => {
     const directory = path.join(modules, ...spec.name.split('/'));
     const read = () => {
@@ -27,7 +27,7 @@ export function setup(app, { platform = process.platform, env = process.env, exe
         const entry = typeof pkg.bin === 'string' ? pkg.bin : pkg.bin?.[spec.bin];
         return pkg.name === spec.name && !!pkg.version && entry
           && fs.existsSync(path.join(directory, entry))
-          && fs.existsSync(path.join(bin, platform === 'win32' ? `${spec.bin}.cmd` : spec.bin));
+          && fs.existsSync(path.join(bin, spec.bin));
       } catch (error) { if (error.code === 'ENOENT') return false; throw error; }
     };
     const result = execute('mise', ['exec', '--', 'npm', 'install', '-g', `${spec.name}@latest`], { ...options, stdio: 'inherit' });
@@ -39,8 +39,8 @@ export function setup(app, { platform = process.platform, env = process.env, exe
     const serviceEnv = { ...env };
     const existingPath = Object.entries(env).find(([key]) => key.toLowerCase() === 'path')?.[1] || '';
     for (const key of Object.keys(serviceEnv)) if (key.toLowerCase() === 'path') delete serviceEnv[key];
-    serviceEnv.PATH = `${bin}${platform === 'win32' ? ';' : ':'}${existingPath}`;
-    const opencodeBinary = path.join(bin, platform === 'win32' ? 'opencode.cmd' : 'opencode');
+    serviceEnv.PATH = `${bin}:${existingPath}`;
+    const opencodeBinary = path.join(bin, 'opencode');
     service('openchamber', { platform, env: serviceEnv, execute, opencodeBinary });
   }
 }

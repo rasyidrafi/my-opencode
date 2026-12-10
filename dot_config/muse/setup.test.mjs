@@ -44,17 +44,6 @@ test('Linux installs through the official installer without editing shell profil
   assert.match(messages[0], /Muse Code is installed/);
 });
 
-test('Windows runs the PowerShell installer and verifies muse.cmd', async t => {
-  const f = fixture(t);
-  const { calls, execute } = mockExecute('windows', f.installDir);
-  setup({ env: { USERPROFILE: f.home }, platform: 'windows', execute, log: () => {}, warn: () => {} });
-  const installer = calls.find(call => call.command === 'powershell.exe');
-  assert.equal(installer.args.includes('-File'), true);
-  assert.equal(installer.options.env.MUSE_NO_MODIFY_PATH, '1');
-  assert.equal(installer.options.env.MUSE_INSTALL_DIR, f.installDir);
-  assert.ok(calls.some(call => call.command === 'cmd.exe'));
-});
-
 test('Android/Termux is rejected before downloading', async t => {
   const f = fixture(t);
   let calls = 0;

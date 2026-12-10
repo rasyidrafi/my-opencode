@@ -5,11 +5,10 @@ import { fileURLToPath } from 'node:url';
 import { spawnSync } from 'node:child_process';
 import { centralized } from '../shell/integration.mjs';
 import { configure as configureGitHub } from '../github/setup.mjs';
-import { saveWindowsEnvironment, restrictWindowsDirectory } from './windows.mjs';
+import { requireTaskPlatform } from '../my-opencode/platform.mjs';
 
 const directory = path.dirname(fileURLToPath(import.meta.url));
 const home = os.homedir();
-const windows = process.platform === 'win32';
 const bwEnv = { ...process.env };
 const shellQuote = value => `'${value.replaceAll("'", "'\\''")}'`;
 
@@ -55,10 +54,6 @@ function authenticateGitHub(token) {
     }
   }
   configureGitHub({ env });
-  // Migrate the previous Windows environment-based GitHub configuration.
-  if (windows) {
-    saveWindowsEnvironment({}, ['GH_TOKEN']);
-  }
   console.log('GitHub CLI authenticated for github.com; Git configured to use its credentials for HTTPS.');
   if (process.env.GH_TOKEN || process.env.GITHUB_TOKEN) {
     console.warn('Your shell already has GH_TOKEN/GITHUB_TOKEN set; unset it to use the saved GitHub login.');
@@ -69,17 +64,13 @@ function privateWrite(target, content) {
   if (fs.existsSync(target) && fs.lstatSync(target).isSymbolicLink()) {
     throw new Error(`Refusing to overwrite a symbolic link: ${target}`);
   }
-  if (!windows && fs.existsSync(target)) fs.chmodSync(target, 0o600);
+  if (fs.existsSync(target)) fs.chmodSync(target, 0o600);
   fs.writeFileSync(target, content, { mode: 0o600 });
-  if (!windows) fs.chmodSync(target, 0o600);
+  fs.chmodSync(target, 0o600);
 }
 
 function restrictDirectory() {
-  if (windows) {
-    restrictWindowsDirectory(path.join(directory, 'generated'));
-  } else {
-    fs.chmodSync(path.join(directory, 'generated'), 0o700);
-  }
+  fs.chmodSync(path.join(directory, 'generated'), 0o700);
 }
 
 export function installShellLoader(homeDirectory = home, secretsDirectory = directory, zdotdir = process.env.ZDOTDIR) {
@@ -155,7 +146,7 @@ function extract(item, field) {
 }
 
 function main() {
-  if (!['win32', 'linux', 'android'].includes(process.platform)) throw new Error('This helper currently supports Windows, Linux and Android/Termux.');
+  requireTaskPlatform('secrets:setup', ['linux']);
   const manifest = JSON.parse(fs.readFileSync(path.join(directory, 'manifest.json'), 'utf8'));
   validate(manifest);
   if (process.argv.includes('--check')) {
@@ -163,14 +154,6 @@ function main() {
     return;
   }
   if (!process.stdin.isTTY) throw new Error('Run interactively: mise run secrets:setup (a real terminal is required).');
-
-  // Fail before unlocking the vault if Android's GitHub tools are missing.
-  if (process.platform === 'android' && manifest.secrets.some(entry => entry.output === 'gh-auth')) {
-    for (const command of ['git', 'gh']) {
-      const result = spawnSync(command, ['--version'], { encoding: 'utf8', timeout: 30_000 });
-      if (result.error || result.status !== 0) throw new Error('GitHub authentication requires Git and gh. Run pkg install git, mise install and mise reshim.');
-    }
-  }
 
   let lockRequired = false;
   try {
@@ -208,14 +191,10 @@ function main() {
     };
     const retired = retiredEnvironmentNames(Object.keys(environment),
       [...readNames('managed-env-names'), ...readNames('names')], readNames('retired-env-names'));
-    if (windows) {
-      saveWindowsEnvironment(environment);
-    } else {
-      privateWrite(path.join(generated, 'env.sh'), renderEnvironment(environment, retired));
-      privateWrite(path.join(generated, 'env.fish'), renderEnvironmentFish(environment, retired));
-      privateWrite(path.join(generated, 'names'), Object.keys(environment).map(name => `${name}\n`).join(''));
-      installShellLoader();
-    }
+    privateWrite(path.join(generated, 'env.sh'), renderEnvironment(environment, retired));
+    privateWrite(path.join(generated, 'env.fish'), renderEnvironmentFish(environment, retired));
+    privateWrite(path.join(generated, 'names'), Object.keys(environment).map(name => `${name}\n`).join(''));
+    installShellLoader();
     for (const entry of resolved.filter(e => e.output === 'file')) {
       privateWrite(path.join(generated, entry.name), entry.value);
     }
@@ -223,15 +202,10 @@ function main() {
       authenticateGitHub(entry.value);
     }
     // Retire only names previously managed by this helper, after installation succeeds.
-    if (windows) {
-      saveWindowsEnvironment({}, retired);
-    }
     privateWrite(path.join(generated, 'retired-env-names'), retired.map(name => `${name}\n`).join(''));
     privateWrite(path.join(generated, 'managed-env-names'), Object.keys(environment).map(name => `${name}\n`).join(''));
     console.log(`Installed ${resolved.length} secret(s); values hidden.`);
-    console.log(windows
-      ? 'Other secrets: user ENV saved. Restart applications; sign out/in if their launcher still has the old environment.'
-      : 'Other secrets: ENV loader installed for bash/zsh, plus env.fish for the Fish loader from shell:setup. Open a new terminal or SSH login. Services need their own environment configuration.');
+    console.log('Other secrets: ENV loader installed for bash/zsh, plus env.fish for the Fish loader from shell:setup. Open a new terminal or SSH login. Services need their own environment configuration.');
   } finally {
     if (lockRequired) {
       try { bw(['lock']); console.log('Bitwarden locked.'); }

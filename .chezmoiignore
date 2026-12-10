@@ -17,7 +17,6 @@ userscripts/**
 .config/services/setup.test.mjs
 .local/share/my-opencode/optional-skills/tests/**
 .config/secrets/setup.test.mjs
-.config/secrets/windows.test.mjs
 .config/secrets/generated/**
 .config/tailscale/setup.test.mjs
 .config/chrome/setup.test.mjs
@@ -26,7 +25,6 @@ userscripts/**
 .config/azure-mnt-cache/docker-enabled
 .config/azure-mnt-cache/shell-enabled
 .config/shell/setup.test.mjs
-.config/shell/windows.test.mjs
 .config/docker-setup/setup.test.mjs
 .config/docker-forward/setup.test.mjs
 .config/docker-forward/*_test.py
@@ -35,3 +33,5 @@ userscripts/**
 .config/rawroute/source.json
 .config/rawroute/local-enabled
 .config/rawroute/.switch.lock
+
+.config/codex/*.test.mjs

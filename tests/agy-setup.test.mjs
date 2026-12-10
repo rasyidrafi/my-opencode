@@ -8,8 +8,6 @@ import { setup } from '../dot_config/agy/setup.mjs';
 
 for (const [platform, envExtra, expected, archive] of [
   ['linux', {}, 'linux_amd64', true],
-  ['win32', {}, 'windows_amd64', false],
-  ['linux', { TERMUX_VERSION: 'test' }, 'android_amd64', true],
 ]) {
   test(`${expected}: installs and updates the verified native release`, async t => {
     const home = fs.mkdtempSync(path.join(os.tmpdir(), 'agy-test-'));
@@ -30,7 +28,7 @@ for (const [platform, envExtra, expected, archive] of [
     const options = { platform, arch: 'x64', env: { HOME: home, ...envExtra }, execute, fetchImpl, log: () => {} };
     await setup(options);
     await setup(options);
-    assert.equal(fs.readFileSync(path.join(home, '.local/bin', platform === 'win32' ? 'agy.exe' : 'agy'), 'utf8'), archive ? 'extracted' : payload);
+    assert.equal(fs.readFileSync(path.join(home, '.local/bin', 'agy'), 'utf8'), archive ? 'extracted' : payload);
     assert.equal(requests.filter(url => url.includes(`${expected}.json`)).length, 2);
   });
 }

@@ -1,10 +1,10 @@
 # my-opencode
 
-Cross-platform personal dotfiles (**Linux**, **Windows**, **Android/Termux**) managed with **Chezmoi** and **Mise** for AI coding tools, shell integration, desktop/remote access, and Docker/networking workflows.
+Linux personal dotfiles managed with **Chezmoi** and **Mise** for AI coding tools, shell integration, desktop/remote access, and Docker/networking workflows.
 
 ## Quick Start
 
-### Linux & Windows
+### Linux
 
 ```sh
 chezmoi init --source /abs/path/to/my-opencode
@@ -15,20 +15,7 @@ mise run secrets:setup
 mise run github:setup
 ```
 
-- **Windows**: install [Git for Windows](https://git-scm.com/download/win) before `github:setup`. PowerShell and Git Bash hooks are installed by default; CMD `AutoRun` is opt-in via `mise run shell:setup -- --cmd`.
 - Preview or validate setup tasks safely with `--check` or `--dry-run` where supported.
-
-### Android / Termux
-
-Install native prerequisites first, then bootstrap Mise Node and remaining tools:
-
-```sh
-pkg install curl dpkg coreutils libc++ openssl c-ares libicu libsqlite zlib libffi git
-mise install http:node
-mise install
-```
-
-- If migrating an existing `pkg` Node/npm install, run `mise run termux:node:setup -- --check` then `--remove-native`.
 
 ## Mise Tasks
 
@@ -38,30 +25,30 @@ Task definitions, arguments, and platform matrices live in [`.chezmoidata/mise.j
 
 | Task | Platforms | Purpose |
 | --- | --- | --- |
-| `secrets:setup` | linux, windows, android | Sync Bitwarden secrets (`--check` validates manifest without vault access) |
-| `github:setup` | linux, windows, android | Configure Git HTTPS credential helpers via Mise `gh` shim |
-| `shell:setup` | linux, windows, android | Install Bash/Fish or PowerShell/Git Bash hooks (`--cmd`, `--check`, `--dry-run`) |
-| `tools:cleanup` | linux, windows | Preview/remove unused older Mise installs (`--apply` to uninstall) |
-| `azcli:setup` | linux, windows | Opt in to Azure CLI via Microsoft's Debian/Ubuntu installer or Windows Package Manager |
-| `gcloud:setup` | linux, windows | Opt in to Google Cloud CLI and kubectl via APT or Windows Package Manager |
-| `skills:list` / `skills:install` | linux, windows, android | List or symlink opt-in skills globally or into a project |
+| `secrets:setup` | linux | Sync Bitwarden secrets (`--check` validates manifest without vault access) |
+| `github:setup` | linux | Configure Git HTTPS credential helpers via Mise `gh` shim |
+| `shell:setup` | linux | Install Bash/Fish hooks (`--check`, `--dry-run`) |
+| `tools:cleanup` | linux | Preview/remove unused older Mise installs (`--apply` to uninstall) |
+| `azcli:setup` | linux | Opt in to Azure CLI via Microsoft's Debian/Ubuntu installer |
+| `gcloud:setup` | linux | Opt in to Google Cloud CLI and kubectl via APT |
+| `skills:list` / `skills:install` | linux | List or symlink opt-in skills globally or into a project |
 
 ### AI Tools & Providers
 
 | Task | Platforms | Purpose |
 | --- | --- | --- |
-| `provider:default` / `provider:local` | linux, windows, android | Switch Codex, OpenCode, and the DSH ACP profile between RawRoute endpoints |
-| `codex:setup` | linux, windows | Start or restart the Codex app-server daemon |
-| `opencode:setup` | linux, windows | Install OpenCode globally with npm |
-| `openchamber:setup` / `openchamber:uninstall` | linux, windows | Install OpenCode and OpenChamber and manage startup (Linux: port `3563` with an Nginx proxy on `3000`; Windows: port `3000`) |
+| `provider:default` / `provider:local` | linux | Switch Codex, OpenCode, and the DSH ACP profile between RawRoute endpoints |
+| `codex:setup` | linux | Install Codex with npm if needed and start or restart the app-server daemon |
+| `opencode:setup` | linux | Install OpenCode globally with npm |
+| `openchamber:setup` / `openchamber:uninstall` | linux | Install OpenCode and OpenChamber and manage startup (port `3563` with an Nginx proxy on `3000`) |
 | `zcode:setup` | linux | Install the latest ZCode Desktop and its ACP server on Debian-family amd64 or arm64; open ZCode and sign in to use its account |
 | `t3code:setup` / `t3code:connect` / `t3code:uninstall` | linux | Configure the T3 Code service for self-hosted Connect, link the machine, or remove the service |
-| `muse:setup` | linux, windows | Install or update Meta's Muse Code CLI natively into `~/.local/bin` |
-| `agy:setup` | linux, windows, android | Install or update Google's Antigravity CLI natively into `~/.local/bin` |
-| `dsh:setup` / `dsh:uninstall` | linux, windows | Install DeepSeek harness globally with npm and its ACP bridge into the `acp` profile; offer to add DeepSeek to a detected T3 Code installation on Linux (`--yes` accepts). Rerun after changing Node versions. Uninstall removes the npm package, all `~/.dsh` state, and the T3 Code registration. |
-| `playwriter:setup` / `playwriter:uninstall` | linux, windows | Start or restart the Playwriter relay daemon, or stop it |
+| `muse:setup` | linux | Install or update Meta's Muse Code CLI natively into `~/.local/bin` |
+| `agy:setup` | linux | Install or update Google's Antigravity CLI natively into `~/.local/bin` |
+| `dsh:setup` / `dsh:uninstall` | linux | Install DeepSeek harness globally with npm and its ACP bridge into the `acp` profile; offer to add DeepSeek to a detected T3 Code installation on Linux (`--yes` accepts). Rerun after changing Node versions. Uninstall removes the npm package, all `~/.dsh` state, and the T3 Code registration. |
+| `playwriter:setup` / `playwriter:uninstall` | linux | Start or restart the Playwriter relay daemon, or stop it |
 | `cua:setup` | linux | Install or update Cua Driver and enable its graphical systemd user service |
-| `chrome:setup` | linux, windows | Verify an existing Chromium browser or install Chrome Stable (Debian/Ubuntu amd64) |
+| `chrome:setup` | linux | Verify an existing Chromium browser or install Chrome Stable (Debian/Ubuntu amd64) |
 | `code-server:setup` | linux | Install standalone `code-server` and restart its localhost service |
 
 ### Desktop, Media & Networking
@@ -70,21 +57,21 @@ Task definitions, arguments, and platform matrices live in [`.chezmoidata/mise.j
 | --- | --- | --- |
 | `desktop:setup` | linux | Provision Mint XFCE, fonts, shortcuts, timezone (`Asia/Jakarta`), and audio (`CRD_MINT_THEME=light` on first init) |
 | `crd:setup` / `crd:uninstall` | linux | Install/start or purge Chrome Remote Desktop (Debian/Ubuntu amd64) |
-| `selkies:setup` / `selkies:uninstall` | linux, android (setup) | Run browser-accessible XFCE desktop at `http://127.0.0.1:8443` |
-| `termux:xfce:setup` | android | Provision Debian 13 PRoot (`my-opencode-xfce`) with Mint XFCE for Selkies |
-| `termux:node:setup` | android | Verify or migrate Termux native `pkg` Node/npm to Mise |
+| `selkies:setup` / `selkies:uninstall` | linux | Run browser-accessible XFCE desktop at `http://127.0.0.1:8443` |
 | `mpv:setup` | linux | Install `mpv` and configure ModernZ OSC |
 | `docker:setup` | linux | Set up native Docker CE (`--role host`) or SSH-backed CLI (`--role guest ...`) |
 | `docker:forward:setup` | linux | Poll remote Docker every 120s and forward published TCP ports to guest localhost |
 | `azure-mnt-cache:setup` | linux | Move host `/var/lib/docker` & `/var/lib/containerd` to `/mnt/docker-storage` and enable `/mnt/cache` |
 | `cloudflared:setup` / `cloudflared:restart` | linux | Point systemd `cloudflared.service` drop-in at global Mise pin and restart |
-| `tailscale:setup` | linux, windows | Connect/switch existing Tailscale client to `qilin-elver.ts.net` |
+| `tailscale:setup` | linux | Connect/switch existing Tailscale client to `qilin-elver.ts.net` |
 
 ## AI Tools, Providers & Skills
 
+- **Codex**: `mise run codex:setup` installs Codex into the active Node installation’s npm global prefix if missing and restarts its app-server daemon. Run it again after changing Node versions.
+
 - **T3 Code**: On each Linux machine, apply the dotfiles and run `mise run t3code:setup`. The first migration signs out the old T3 Connect account and keeps the existing T3 Code data and provider settings. Then run `mise run t3code:connect` and complete the device sign-in with the same account you use at [t3.r45.qzz.io](https://t3.r45.qzz.io). The service loads RawRoute credentials from that machine's managed secrets.
 
-- **OpenCode & OpenChamber**: Run `mise run opencode:setup` for the CLI only, or `mise run openchamber:setup` for both. Both install the latest npm packages into the active Node installation's global prefix; rerun setup to update or after a Node upgrade. On Linux, OpenChamber requires Nginx and exposes a loopback proxy on port `3000` (upstream `3563`); passwordless access through Tailscale relies on tailnet access controls. Windows uses port `3000` directly.
+- **OpenCode & OpenChamber**: Run `mise run opencode:setup` for the CLI only, or `mise run openchamber:setup` for both. Both install the latest npm packages into the active Node installation's global prefix; rerun setup to update or after a Node upgrade. On Linux, OpenChamber requires Nginx and exposes a loopback proxy on port `3000` (upstream `3563`); passwordless access through Tailscale relies on tailnet access controls.
   - Agent profiles (`build` default, `general`, `explore`, `reviewer`; `plan` disabled) are generated from [`dot_config/opencode/plugins/my-opencode/agent-policy.json`](dot_config/opencode/plugins/my-opencode/agent-policy.json).
   - The built-in subagent plugin is disabled globally, including when OpenCode runs through T3 Code; MCP delegation remains available.
   - The local plugin `local.my-opencode` ([`dot_config/opencode/plugins/my-opencode/`](dot_config/opencode/plugins/my-opencode)) removes `opencode_worktree_remove`. Restart the OpenCode server after editing imported plugin modules.
@@ -102,8 +89,8 @@ Task definitions, arguments, and platform matrices live in [`.chezmoidata/mise.j
 
 ## Operational Notes
 
-- **Azure CLI**: `mise run azcli:setup` installs the native package when missing. Linux requires Debian or Ubuntu and sudo; Windows requires Windows Package Manager (`winget`). Existing native installations are left unchanged. The former Mise installation can be removed with `mise run tools:cleanup -- --apply`.
-- **Google Cloud CLI and kubectl**: `mise run gcloud:setup` installs missing native packages. Linux requires Debian or Ubuntu and sudo; Windows requires `winget`. Package managers control updates and versions. Remove former Mise installations with `mise run tools:cleanup -- --apply` after applying the configuration.
+- **Azure CLI**: `mise run azcli:setup` installs the native package when missing. Requires Debian or Ubuntu and sudo. Existing native installations are left unchanged. The former Mise installation can be removed with `mise run tools:cleanup -- --apply`.
+- **Google Cloud CLI and kubectl**: `mise run gcloud:setup` installs missing native packages. Requires Debian or Ubuntu and sudo. Package managers control updates and versions. Remove former Mise installations with `mise run tools:cleanup -- --apply` after applying the configuration.
 - **Secrets**: [`dot_config/secrets/manifest.json`](dot_config/secrets/manifest.json) maps Bitwarden to env vars, restricted files (`~/.config/secrets/generated/`), or `gh-auth`. Set `DEFAULT_RECEIVER_PHONE` to your WhatsApp number in international format (country-code digits without `+`) and `DEFAULT_SENDER_DEVICE_ID` to the GOWA device slot. On Linux, GitHub CLI stores its token in plaintext in its user-only configuration file to avoid keyring dependency. Rerun `mise run secrets:setup` after Bitwarden updates; never run `gh auth setup-git` afterwards (it hardcodes a versioned `gh` path).
 - **SSH & Docker**: [`dot_ssh/modify_config`](dot_ssh/modify_config) manages endpoints for `soy`, `soy-wb`, `bull`, `halotec`, and `ono` (Tailscale) while preserving local `IdentityAgent`/`IdentityFile`. The optional Bitwarden agent fallback applies only to those aliases; `ono` selects the public key in `~/.ssh/ono.pub` with `IdentitiesOnly yes`. Docker endpoints are included from `~/.ssh/config.d/docker-*.conf`.
   - Host setup: `mise run docker:setup -- --role host` (authorize guest keys with `--authorize-key /path/to/key.pub`).
@@ -114,7 +101,7 @@ Task definitions, arguments, and platform matrices live in [`.chezmoidata/mise.j
   - `desktop:setup` installs `power-profiles-daemon` for Xfce Power Manager and defaults to Power Saver on battery and Balanced on AC where no profile is set.
   - On Debian 13 amd64, `desktop:setup` installs verified GitHub release packages for the Xfce power settings. The aligned profile dropdown shows readable labels and offers **Power Saver (Turbo Off)** on supported Intel systems. Setup downloads prebuilt packages and does not need Docker or a compiler.
   - On machines with a detected Bluetooth adapter, `desktop:setup` installs BlueZ, Linux Mint's Blueman tray applet and manager, and Bluetooth audio support for PipeWire or PulseAudio.
-  - `selkies:setup` listens on IPv4 loopback `http://127.0.0.1:8443` with authentication disabled; tunnel via `ssh -N -L 8443:127.0.0.1:8443 user@host`. On Termux, use `proot-distro ps` / `kill` to manage the background session.
+  - `selkies:setup` listens on IPv4 loopback `http://127.0.0.1:8443` with authentication disabled; tunnel via `ssh -N -L 8443:127.0.0.1:8443 user@host`.
 
 ## Testing
 

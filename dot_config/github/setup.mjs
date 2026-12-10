@@ -1,3 +1,4 @@
+import { requireTaskPlatform } from '../my-opencode/platform.mjs';
 import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
@@ -7,19 +8,10 @@ import { fileURLToPath } from 'node:url';
 const quote = value => `'${value.replaceAll("'", "'\\''")}'`;
 
 export function configure({ home = os.homedir(), env = process.env, platform = process.platform, execute = spawnSync } = {}) {
-  const git = platform === 'win32' ? 'git.exe' : 'git';
-  if (platform === 'win32') {
-    const result = execute(git, ['--version'], { env, encoding: 'utf8', timeout: 30_000 });
-    if (result.error?.code === 'ENOENT') {
-      throw new Error('Git for Windows is not installed or not on PATH. Install it from https://git-scm.com/download/win (or run winget install --id Git.Git -e), reopen your terminal, then rerun mise run github:setup.');
-    }
-    if (result.error || result.status !== 0) throw new Error('Git for Windows could not run. Repair your Git installation and PATH, reopen your terminal, then rerun mise run github:setup.');
-  }
-  const data = env.MISE_DATA_DIR || (platform === 'win32'
-    ? path.join(env.LOCALAPPDATA || path.join(home, 'AppData', 'Local'), 'mise')
-    : path.join(env.XDG_DATA_HOME || path.join(home, '.local', 'share'), 'mise'));
-  const shim = (platform === 'win32' ? ['gh.exe', 'gh.cmd', 'gh'] : ['gh'])
-    .map(name => path.join(data, 'shims', name)).find(target => fs.existsSync(target) && fs.statSync(target).isFile());
+  requireTaskPlatform('github:setup', ['linux'], platform, env);
+  const git = 'git';
+  const data = env.MISE_DATA_DIR || path.join(env.XDG_DATA_HOME || path.join(home, '.local', 'share'), 'mise');
+  const shim = [path.join(data, 'shims', 'gh')].find(target => fs.existsSync(target) && fs.statSync(target).isFile());
   if (!shim) throw new Error('GitHub CLI Mise shim missing. Run mise install and mise reshim first.');
   const helper = `!${quote(shim.replaceAll('\\', '/'))} auth git-credential`;
   const run = args => execute(git, args, { env, encoding: 'utf8', timeout: 30_000 });

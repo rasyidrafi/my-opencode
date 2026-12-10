@@ -57,7 +57,7 @@ test('unsupported hosts and arguments fail before commands', () => {
 for (const operation of ['setup', 'restart']) {
   test(`${operation} rejects Windows before running any commands`, () => {
     fixture({ deps: { platform: 'win32' } }, ({ calls, execute }) => {
-      assert.throws(() => execute(operation), new RegExp(`cloudflared:${operation} is not supported on Windows yet`));
+      assert.throws(() => execute(operation), new RegExp(`cloudflared:${operation} is not supported on Windows`));
       assert.equal(calls.length, 0);
     });
   });

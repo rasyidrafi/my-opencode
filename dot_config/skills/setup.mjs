@@ -1,3 +1,4 @@
+import { requireTaskPlatform } from '../my-opencode/platform.mjs';
 import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
@@ -80,7 +81,7 @@ export function applyPlan(plan, { dryRun = false } = {}) {
   try {
     for (const link of plan.links) {
       if (link.exists) continue;
-      fs.symlinkSync(link.source, link.target, process.platform === 'win32' ? 'junction' : 'dir');
+      fs.symlinkSync(link.source, link.target, 'dir');
       created.push(link);
     }
   } catch (error) {
@@ -93,6 +94,7 @@ export function applyPlan(plan, { dryRun = false } = {}) {
 }
 
 export async function main(argv = process.argv.slice(2)) {
+  requireTaskPlatform('skills', ['linux']);
   const args = options(argv);
   if (args.help) {
     console.log('Usage: skills:install [SKILL ...] [--global | --project DIRECTORY] [--dry-run]\nWithout complete arguments, prompts on a terminal. Use skills:list to list skills.');

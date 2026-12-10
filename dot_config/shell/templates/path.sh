@@ -34,8 +34,6 @@ if [ -n "$_my_shell_managed" ]; then
             case $_my_shell_entry in
                 "$_my_shell_data"/installs/node/*/bin|"$_my_shell_data"/installs/http-node/*/bin|"$_my_shell_data"/installs/http-codex/*/bin|"$_my_shell_data"/installs/npm-openai-codex/*/bin)
                     [ -d "$_my_shell_entry" ] || continue ;;
-                */lib/node_modules/@mmmbuto/codex-cli-termux/bin)
-                    [ -d "$_my_shell_entry" ] || continue ;;
             esac
             _my_shell_is_managed=no
             if [ -n "$_my_shell_bin" ] && [ "$_my_shell_entry" = "$_my_shell_bin" ]; then _my_shell_is_managed=yes; fi

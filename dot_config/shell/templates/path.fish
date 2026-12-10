@@ -24,8 +24,7 @@ if test (count $_my_shell_managed) -gt 0
         if string match -q -- "$_my_shell_data/installs/node/*/bin" "$_my_shell_entry"; or \
                 string match -q -- "$_my_shell_data/installs/http-node/*/bin" "$_my_shell_entry"; or \
                 string match -q -- "$_my_shell_data/installs/http-codex/*/bin" "$_my_shell_entry"; or \
-                string match -q -- "$_my_shell_data/installs/npm-openai-codex/*/bin" "$_my_shell_entry"; or \
-                string match -q -- '*/lib/node_modules/@mmmbuto/codex-cli-termux/bin' "$_my_shell_entry"
+                string match -q -- "$_my_shell_data/installs/npm-openai-codex/*/bin" "$_my_shell_entry"
             if not test -d "$_my_shell_entry"
                 continue
             end

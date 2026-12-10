@@ -5,12 +5,12 @@ import path from 'node:path';
 import { test } from 'node:test';
 import { setup } from '../dot_config/opencode/setup.mjs';
 
-for (const platform of ['linux', 'win32']) {
+for (const platform of ['linux']) {
   test(`${platform}: OpenCode is independent; OpenChamber installs both; repeating updates installs`, t => {
     const prefix = fs.mkdtempSync(path.join(os.tmpdir(), 'opencode-npm-'));
     t.after(() => fs.rmSync(prefix, { recursive: true, force: true }));
-    const modules = path.join(prefix, ...(platform === 'win32' ? [] : ['lib']), 'node_modules');
-    const bin = path.join(prefix, ...(platform === 'win32' ? [] : ['bin']));
+    const modules = path.join(prefix, 'lib', 'node_modules');
+    const bin = path.join(prefix, 'bin');
     const calls = [], services = [];
     const execute = (command, args) => {
       calls.push([command, ...args]);
@@ -25,7 +25,7 @@ for (const platform of ['linux', 'win32']) {
       fs.mkdirSync(bin, { recursive: true });
       fs.writeFileSync(path.join(dir, 'cli.js'), '');
       fs.writeFileSync(path.join(dir, 'package.json'), JSON.stringify({ name, version, bin: { [executable]: 'cli.js' } }));
-      fs.writeFileSync(path.join(bin, platform === 'win32' ? `${executable}.cmd` : executable), '');
+      fs.writeFileSync(path.join(bin, executable), '');
       return { status: 0 };
     };
     const service = (app, options) => services.push({ app, options });
@@ -37,8 +37,8 @@ for (const platform of ['linux', 'win32']) {
     setup('openchamber', options);
     assert.equal(calls.filter(c => c.includes('install')).length, 5);
     assert.equal(services.length, 2);
-    assert.equal(services[0].options.opencodeBinary, path.join(bin, platform === 'win32' ? 'opencode.cmd' : 'opencode'));
-    assert.ok(services[0].options.env.PATH.startsWith(bin + (platform === 'win32' ? ';' : ':')));
+    assert.equal(services[0].options.opencodeBinary, path.join(bin, 'opencode'));
+    assert.ok(services[0].options.env.PATH.startsWith(bin + ':'));
   });
 }
 

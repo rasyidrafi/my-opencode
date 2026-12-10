@@ -7,7 +7,7 @@ export function currentPlatform(platform = process.platform, env = process.env) 
 export function requireTaskPlatform(task, platforms, platform = process.platform, env = process.env) {
   const current = currentPlatform(platform, env);
   if (!platforms.includes(current)) {
-    const label = current === 'windows' ? 'Windows yet' : current === 'android' ? 'Android/Termux' : current;
+    const label = current === 'windows' ? 'Windows' : current === 'android' ? 'Android/Termux' : current;
     throw new Error(task + ' is not supported on ' + label + '. Supported platforms: ' + platforms.join(', ') + '.');
   }
 }

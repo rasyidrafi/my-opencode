@@ -6,13 +6,13 @@ import { spawnSync } from 'node:child_process';
 import { Readable, Transform } from 'node:stream';
 import { pipeline } from 'node:stream/promises';
 import { fileURLToPath } from 'node:url';
-import { currentPlatform, requireTaskPlatform } from '../my-opencode/platform.mjs';
+import { requireTaskPlatform } from '../my-opencode/platform.mjs';
 
 const MANIFESTS = 'https://antigravity-cli-auto-updater-974169037036.us-central1.run.app/manifests';
 
 export async function setup({ platform = process.platform, arch = process.arch, env = process.env, execute = spawnSync, fetchImpl = fetch, log = console.log } = {}) {
-  requireTaskPlatform('agy:setup', ['linux', 'windows', 'android'], platform, env);
-  const system = currentPlatform(platform, env);
+  requireTaskPlatform('agy:setup', ['linux'], platform, env);
+  const system = 'linux';
   const cpu = { x64: 'amd64', arm64: 'arm64' }[arch];
   if (!cpu) throw new Error(`agy:setup does not support architecture ${arch}.`);
   let target = `${system}_${cpu}`;
@@ -37,16 +37,16 @@ export async function setup({ platform = process.platform, arch = process.arch, 
     const hash = createHash('sha512');
     await pipeline(Readable.fromWeb(download.body), new Transform({ transform(chunk, encoding, callback) { hash.update(chunk); callback(null, chunk); } }), fs.createWriteStream(payload));
     if (hash.digest('hex') !== manifest.sha512.toLowerCase()) throw new Error('Antigravity download checksum mismatch.');
-    const staged = path.join(temp, system === 'windows' ? 'agy.exe' : 'agy');
+    const staged = path.join(temp, 'agy');
     if (url.pathname.endsWith('.tar.gz')) {
       const result = execute('tar', ['-xzf', payload, '-C', temp, 'antigravity'], { stdio: 'inherit', env });
       if (result.error || result.status !== 0) throw new Error('Failed to extract Antigravity release.');
       fs.renameSync(path.join(temp, 'antigravity'), staged);
     } else fs.renameSync(payload, staged);
-    if (system !== 'windows') fs.chmodSync(staged, 0o755);
-    const verified = execute(staged, ['--version'], { env, encoding: 'utf8', timeout: 30000, windowsHide: true });
+    fs.chmodSync(staged, 0o755);
+    const verified = execute(staged, ['--version'], { env, encoding: 'utf8', timeout: 30000 });
     if (verified.error || verified.status !== 0) throw new Error('Antigravity executable failed its version check.');
-    fs.renameSync(staged, path.join(bin, system === 'windows' ? 'agy.exe' : 'agy'));
+    fs.renameSync(staged, path.join(bin, 'agy'));
     log(`Antigravity CLI ${manifest.version} installed in ${bin}.`);
   } finally {
     fs.rmSync(temp, { recursive: true, force: true });
