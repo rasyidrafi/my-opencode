@@ -21,15 +21,13 @@ Use the following preferences for the chosen provider:
 | Codex | GPT-6 Luna, xhigh | GPT-6.2 Sol, low |
 | Muse Code | Muse Spark 1.3, xhigh | Muse Spark 1.3, xhigh |
 | Antigravity | Gemini 4 Hydrogen, high | Gemini 4 Hydrogen, high |
-| DeepSeek | Base Flash | Base Flash |
+| OpenCode | Base Alpha | Base Pro |
 
 If the user specifies a provider but not a model, use the preferred model for that provider and assignment. If the user specifies a model, use that model instead of the preference above. Honor any explicitly requested settings.
 
-When the user leaves the choice open, prefer DeepSeek Base Flash for routine implementation and exploration, and Codex GPT-6.2 Sol with `reasoningEffort` set to `low` for critical implementation and all reviews. Classify each slice before dispatch based on the consequences of a defect, such as an authorization regression, a hard-to-reverse data migration, or a breaking contract change affecting multiple callers.
+When the user leaves the choice open, prefer OpenCode Base Alpha for routine implementation and exploration, and Codex GPT-6.2 Sol with `reasoningEffort` set to `low` for critical implementation and all reviews. Classify each slice before dispatch based on the consequences of a defect, such as an authorization regression, a hard-to-reverse data migration, or a breaking contract change affecting multiple callers.
 
 ## Delegate settings
-
-For DeepSeek delegates, prefer the `minimal` agent and set it explicitly unless the user requests a different agent.
 
 Choose permissions and collaboration mode based on the assignment, or inherit them when appropriate. Request read-only access for exploration and review when supported.
 
