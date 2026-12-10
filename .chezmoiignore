@@ -35,3 +35,4 @@ userscripts/**
 .config/rawroute/.switch.lock
 
 .config/codex/*.test.mjs
+.config/my-opencode/*.test.mjs
