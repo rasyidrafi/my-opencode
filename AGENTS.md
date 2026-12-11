@@ -30,6 +30,7 @@ This is a **Chezmoi + Mise** source repository. Never edit deployed files in `$H
 | Screenshooter fork source | [`external/xfce4-screenshooter`](external/xfce4-screenshooter) submodule; desktop setup installs the pinned release package |
 | XFCE Power Manager fork source | [`external/xfce4-power-manager`](external/xfce4-power-manager) submodule (upstream master base); desktop setup installs pinned release packages built from the fork's Meson source with its `debian/` packaging |
 | Power Profiles Daemon fork source | [`external/power-profiles-daemon`](external/power-profiles-daemon) submodule; desktop setup installs the pinned release package built from the fork source and its Debian packaging |
+| Inbook X2 Audio fork source | [`external/inbook-x2-audio`](external/inbook-x2-audio) submodule; desktop setup installs the pinned release package on supported hardware and kernel |
 
 ## Editing Conventions & Invariants
 

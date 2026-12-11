@@ -18,3 +18,7 @@
 	path = external/power-profiles-daemon
 	url = https://github.com/rasyidrafi/power-profiles-daemon.git
 	branch = main
+[submodule "external/inbook-x2-audio"]
+	path = external/inbook-x2-audio
+	url = https://github.com/rasyidrafi/inbook-x2-audio.git
+	branch = main
