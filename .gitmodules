@@ -14,3 +14,7 @@
 	path = external/xfce4-power-manager
 	url = https://github.com/rasyidrafi/xfce4-power-manager.git
 	branch = main
+[submodule "external/power-profiles-daemon"]
+	path = external/power-profiles-daemon
+	url = https://github.com/rasyidrafi/power-profiles-daemon.git
+	branch = main

@@ -29,6 +29,7 @@ This is a **Chezmoi + Mise** source repository. Never edit deployed files in `$H
 | Docklike fork source | [`external/xfce4-docklike-plugin`](external/xfce4-docklike-plugin) submodule; desktop setup installs the pinned release package |
 | Screenshooter fork source | [`external/xfce4-screenshooter`](external/xfce4-screenshooter) submodule; desktop setup installs the pinned release package |
 | XFCE Power Manager fork source | [`external/xfce4-power-manager`](external/xfce4-power-manager) submodule (upstream master base); desktop setup installs pinned release packages built from the fork's Meson source with its `debian/` packaging |
+| Power Profiles Daemon fork source | [`external/power-profiles-daemon`](external/power-profiles-daemon) submodule; desktop setup installs the pinned release package built from the fork source and its Debian packaging |
 
 ## Editing Conventions & Invariants
 

@@ -7,7 +7,7 @@ if [ "$ID:${VERSION_ID:-}:$(dpkg --print-architecture)" != debian:13:amd64 ]; th
 fi
 
 xfce_version=4.21.1-1+opencode7
-daemon_version=0.30-1.1+opencode1
+daemon_version=0.30+git20261204-1+opencode1
 changed=no
 check_version() {
   package=$1
@@ -46,6 +46,6 @@ fetch() {
 fetch xfce4-power-manager desktop-debian13-main-8badbe4c xfce4-power-manager b554290d5c4f7734f15075d37f26c4052ce38e5bf0d4611f35f2e8dada6d4ed8
 fetch xfce4-power-manager desktop-debian13-main-8badbe4c xfce4-power-manager-data bf216783293e54e88f7948280a1926e2913383fa31b3250efb46ef74e9f0aff2
 fetch xfce4-power-manager desktop-debian13-main-8badbe4c xfce4-power-manager-plugins 8674977df7386ae110f970644a0018a05d50cbcc7a3226e616e4e033374a9f22
-fetch power-profiles-daemon desktop-debian13-opencode1 power-profiles-daemon 782418267d49e32fb99715cf476b3163e67cb2d6dc19d638495e35ab7679273f
+fetch power-profiles-daemon desktop-debian13-main-b1cdc39 power-profiles-daemon a67bea814a40d4f610cde1535efc1953109b67354c0b3843184d989f9e77d151
 
 sudo apt-get install -y --no-remove "$tmp"/*.deb
