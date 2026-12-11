@@ -1,12 +1,15 @@
 [submodule "external/xfce4-whiskermenu-plugin"]
 	path = external/xfce4-whiskermenu-plugin
 	url = https://github.com/rasyidrafi/xfce4-whiskermenu-plugin.git
+	branch = main
 [submodule "external/xfce4-docklike-plugin"]
 	path = external/xfce4-docklike-plugin
 	url = https://github.com/rasyidrafi/xfce4-docklike-plugin.git
+	branch = main
 [submodule "external/xfce4-screenshooter"]
 	path = external/xfce4-screenshooter
 	url = https://github.com/rasyidrafi/xfce4-screenshooter.git
+	branch = main
 [submodule "external/xfce4-power-manager"]
 	path = external/xfce4-power-manager
 	url = https://github.com/rasyidrafi/xfce4-power-manager.git
