@@ -162,8 +162,12 @@ start_desktop_audio() {
 }
 
 install_xapp_plugin() {
-  if [ "$(dpkg-query -W -f='${db:Status-Status}' xfce4-xapp-status-plugin 2>/dev/null || :)" != installed ]; then
-    if apt-cache show xfce4-xapp-status-plugin >/dev/null 2>&1; then
+  xapp_version=$(dpkg-query -W -f='${Version}' xfce4-xapp-status-plugin 2>/dev/null || :)
+  if [ "$(dpkg-query -W -f='${db:Status-Status}' xfce4-xapp-status-plugin 2>/dev/null || :)" != installed ] ||
+    ! dpkg --compare-versions "$xapp_version" ge 0.3.7 2>/dev/null; then
+    xapp_candidate=$(apt-cache policy xfce4-xapp-status-plugin | sed -n 's/^[[:space:]]*Candidate: //p')
+    if [ -n "$xapp_candidate" ] && [ "$xapp_candidate" != '(none)' ] &&
+      dpkg --compare-versions "$xapp_candidate" ge 0.3.7; then
       as_root apt-get update
       as_root apt-get install -y --no-install-recommends xfce4-xapp-status-plugin
     else
@@ -174,7 +178,7 @@ install_xapp_plugin() {
       fi
       . /etc/os-release
       case "$ID:$VERSION_ID" in
-        debian:13|ubuntu:24.04) package='xfce4-xapp-status-plugin_0.3.6+wilma_amd64.deb'; hash=73fff87581f22a9897e5bfa03b23a0aaa58384ee9427afcd6b7e9ebc7fa81d21 ;;
+        debian:13|ubuntu:24.04) package='xfce4-xapp-status-plugin_0.4.1+xia_amd64.deb'; hash=1cfeef06cd4ac9ed16b1f9f8c8ee654c197554a03c5a0dea7a585cbb0881c42c ;;
         *) echo 'XApp panel plugin unavailable for this distribution; using XFCE Status Tray.'; return 0 ;;
       esac
       tmp=$(mktemp -d)
