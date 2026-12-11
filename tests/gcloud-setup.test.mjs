@@ -18,7 +18,7 @@ for (const platform of ['linux']) {
     setup(opts);
     const first = calls.length;
     setup(opts);
-    assert.equal(calls.slice(first).filter(call => call[0] === 'apt-get' || (call[0] === 'winget' && call[1] === 'install')).length, 0);
+    assert.deepEqual(calls.slice(first).filter(call => call[0] === 'apt-get'), [['apt-get', 'update'], ['apt-get', 'install', '-y', 'google-cloud-cli', 'kubectl']]);
     if (platform === 'linux') assert.ok(calls.some(call => call.includes('google-cloud-cli') && call.includes('kubectl')));
     else assert.equal(calls.filter(call => call[0] === 'winget' && call[1] === 'install').length, 2);
   });

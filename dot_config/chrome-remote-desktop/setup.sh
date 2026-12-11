@@ -13,16 +13,21 @@ fi
 [ "$(id -u)" != 0 ] || { echo 'Run this task as the desktop user, not root.' >&2; exit 1; }
 
 unit="chrome-remote-desktop@$(id -un).service"
-if [ "$(dpkg-query -W -f='${db:Status-Status}' chrome-remote-desktop 2>/dev/null || :)" != installed ]; then
+{
   command -v curl >/dev/null || { echo 'curl is required to download Chrome Remote Desktop.' >&2; exit 1; }
   tmpdir=$(mktemp -d)
   trap 'rm -f "$tmpdir/chrome-remote-desktop.deb"; rmdir "$tmpdir"' EXIT
   curl -fsSL https://dl.google.com/linux/direct/chrome-remote-desktop_current_amd64.deb -o "$tmpdir/chrome-remote-desktop.deb"
   chmod 755 "$tmpdir"
   chmod 644 "$tmpdir/chrome-remote-desktop.deb"
-  sudo apt-get update
-  sudo apt-get install -y --no-install-recommends --no-upgrade "$tmpdir/chrome-remote-desktop.deb"
-fi
+  installed=$(dpkg-query -W -f='${db:Status-Status}:${Version}' chrome-remote-desktop 2>/dev/null || :)
+  version=$(dpkg-deb -f "$tmpdir/chrome-remote-desktop.deb" Version)
+  if [ "$installed" != "installed:$version" ]; then
+    sudo apt-get update
+    sudo apt-get install -y --no-install-recommends "$tmpdir/chrome-remote-desktop.deb"
+    updated=yes
+  fi
+}
 
 session_file="$HOME/.chrome-remote-desktop-session"
 if { [ ! -e "$session_file" ] && [ ! -e /etc/chrome-remote-desktop-session ]; } ||
@@ -41,7 +46,12 @@ else
 fi
 
 if systemctl is-active --quiet "$unit"; then
-  echo 'Chrome Remote Desktop is already running; leaving the session unchanged.'
+  if [ "${updated:-no}" = yes ]; then
+    sudo systemctl restart "$unit"
+    echo 'Chrome Remote Desktop restarted after the update.'
+  else
+    echo 'Chrome Remote Desktop is already running; leaving the session unchanged.'
+  fi
   exit 0
 fi
 for host in "$HOME"/.config/chrome-remote-desktop/host\#*.json; do

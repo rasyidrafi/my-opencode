@@ -16,7 +16,7 @@ for (const platform of ['linux']) {
     const opts = { platform, env: {}, execute, readFile: () => 'ID=ubuntu\n' };
     setup(opts);
     setup(opts);
-    assert.equal(calls.filter(call => call[0] === (platform === 'linux' ? 'sudo' : 'winget') && (platform === 'linux' || call[1] === 'install')).length, 1);
+    assert.ok(calls.some(call => call.includes('azure-cli') && call.includes('install')));
   });
 }
 

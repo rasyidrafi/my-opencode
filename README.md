@@ -59,9 +59,9 @@ Task definitions, arguments, and platform matrices live in [`.chezmoidata/mise.j
 | Task | Platforms | Purpose |
 | --- | --- | --- |
 | `desktop:setup` | linux | Provision Mint XFCE, fonts, shortcuts, timezone (`Asia/Jakarta`), and audio (`CRD_MINT_THEME=light` on first init) |
-| `crd:setup` / `crd:uninstall` | linux | Install/start or purge Chrome Remote Desktop (Debian/Ubuntu amd64) |
+| `crd:setup` / `crd:uninstall` | linux | Install/update or purge Chrome Remote Desktop (Debian/Ubuntu amd64); updates restart active remote sessions |
 | `selkies:setup` / `selkies:uninstall` | linux | Run browser-accessible XFCE desktop at `http://127.0.0.1:8443` |
-| `mpv:setup` | linux | Install `mpv` and configure ModernZ OSC |
+| `mpv:setup` | linux | Install or update package-managed `mpv` and configure the latest ModernZ OSC |
 | `docker:setup` | linux | Set up native Docker CE (`--role host`) or SSH-backed CLI (`--role guest ...`) |
 | `docker:forward:setup` | linux | Poll remote Docker every 120s and forward published TCP ports to guest localhost |
 | `azure-mnt-cache:setup` | linux | Move host `/var/lib/docker` & `/var/lib/containerd` to `/mnt/docker-storage` and enable `/mnt/cache` |
@@ -92,8 +92,8 @@ Task definitions, arguments, and platform matrices live in [`.chezmoidata/mise.j
 
 ## Operational Notes
 
-- **Azure CLI**: `mise run azcli:setup` installs the native package when missing. Requires Debian or Ubuntu and sudo. Existing native installations are left unchanged. The former Mise installation can be removed with `mise run tools:cleanup -- --apply`.
-- **Google Cloud CLI and kubectl**: `mise run gcloud:setup` installs missing native packages. Requires Debian or Ubuntu and sudo. Package managers control updates and versions. Remove former Mise installations with `mise run tools:cleanup -- --apply` after applying the configuration.
+- **Azure CLI**: `mise run azcli:setup` installs or updates the native package using APT. Requires Debian or Ubuntu and sudo. The former Mise installation can be removed with `mise run tools:cleanup -- --apply`.
+- **Google Cloud CLI and kubectl**: `mise run gcloud:setup` installs or updates the native packages using APT. Requires Debian or Ubuntu and sudo. Remove former Mise installations with `mise run tools:cleanup -- --apply` after applying the configuration.
 - **Secrets**: [`dot_config/secrets/manifest.json`](dot_config/secrets/manifest.json) maps Bitwarden to env vars, restricted files (`~/.config/secrets/generated/`), or `gh-auth`. Set `DEFAULT_RECEIVER_PHONE` to your WhatsApp number in international format (country-code digits without `+`) and `DEFAULT_SENDER_DEVICE_ID` to the GOWA device slot. On Linux, GitHub CLI stores its token in plaintext in its user-only configuration file to avoid keyring dependency. Rerun `mise run secrets:setup` after Bitwarden updates; never run `gh auth setup-git` afterwards (it hardcodes a versioned `gh` path).
 - **SSH & Docker**: [`dot_ssh/modify_config`](dot_ssh/modify_config) manages endpoints for `soy`, `soy-wb`, `bull`, `halotec`, and `ono` (Tailscale) while preserving local `IdentityAgent`/`IdentityFile`. The optional Bitwarden agent fallback applies only to those aliases; `ono` selects the public key in `~/.ssh/ono.pub` with `IdentitiesOnly yes`. Docker endpoints are included from `~/.ssh/config.d/docker-*.conf`.
   - Host setup: `mise run docker:setup -- --role host` (authorize guest keys with `--authorize-key /path/to/key.pub`).

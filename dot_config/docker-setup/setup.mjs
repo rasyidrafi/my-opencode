@@ -98,13 +98,14 @@ function installPackages(role, dryRun) {
   if (role === 'guest' && (installed('docker-ce') || installed('docker.io') || fs.existsSync('/run/docker.sock'))) throw new Error('Guest already has a Docker engine/socket; inspect it before migration.');
   const packages = ['docker-ce-cli', 'docker-compose-plugin', 'docker-buildx-plugin', ...(role === 'host' ? ['docker-ce', 'containerd.io'] : [])];
   const missing = packages.filter(pkg => !installed(pkg));
-  console.log(`Native packages: ${missing.length ? `install ${missing.join(', ')}` : 'already installed; no upgrade or daemon restart'}.`);
-  if (!missing.length || dryRun) return;
+  console.log(`Native packages: ${missing.length ? `install ${missing.join(', ')}` : 'check for updates'}.`);
+  if (dryRun) return;
   for (const pkg of ['docker.io', 'docker-compose', 'docker-compose-v2', 'podman-docker', ...(role === 'host' ? ['containerd', 'runc'] : [])]) {
     if (installed(pkg)) throw new Error(`Conflicting package ${pkg}: migrate it explicitly; no packages were removed.`);
   }
   const script = `set -eu
 export DEBIAN_FRONTEND=noninteractive
+before=$(dpkg-query -W -f='\${Version}' docker-ce 2>/dev/null || :)
 apt-get update
 apt-get install -y --no-install-recommends ca-certificates curl
 if ! grep -rqs 'https://download.docker.com/linux/${id}' /etc/apt/sources.list /etc/apt/sources.list.d 2>/dev/null; then
@@ -116,7 +117,11 @@ if ! grep -rqs 'https://download.docker.com/linux/${id}' /etc/apt/sources.list /
     printf '%s\\n' 'Types: deb' 'URIs: https://download.docker.com/linux/${id}' 'Suites: ${codename}' 'Components: stable' 'Architectures: ${arch}' 'Signed-By: /etc/apt/keyrings/my-opencode-docker.asc' > /etc/apt/sources.list.d/my-opencode-docker.sources
 fi
 apt-get update
-apt-get --no-remove install -y --no-install-recommends ${missing.join(' ')}
+apt-get --no-remove install -y --no-install-recommends ${packages.join(' ')}
+after=$(dpkg-query -W -f='\${Version}' docker-ce 2>/dev/null || :)
+if [ '${role}' = host ] && [ -n "$before" ] && [ "$before" != "$after" ] && systemctl is-active --quiet docker.service; then
+    systemctl restart docker.service
+fi
 `;
   privileged('/bin/sh', ['-s'], { input: script });
   if (packages.some(pkg => !installed(pkg))) throw new Error('Native package verification failed after apt installation.');

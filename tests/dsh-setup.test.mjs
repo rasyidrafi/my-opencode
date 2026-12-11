@@ -72,7 +72,7 @@ test('installs DSH once, skips reinstall when current, and keeps the configured 
       } else {
         const plugin = path.join(profile, 'node_modules', '@openma', 'deepseek-harness-acp');
         fs.mkdirSync(plugin, { recursive: true });
-        fs.writeFileSync(path.join(plugin, 'package.json'), '{}');
+        fs.writeFileSync(path.join(plugin, 'package.json'), JSON.stringify({ version: '0.2.2-rc.5' }));
         fs.writeFileSync(path.join(profile, 'package.json'), JSON.stringify({ dependencies: { '@openma/deepseek-harness-acp': '^1' }, dsh: { profile: { bundles: ['@openma/deepseek-harness-acp'] } } }));
       }
       return { status: 0 };
@@ -282,4 +282,32 @@ test('uninstall fails before deleting state when the npm prefix cannot be determ
     assert.equal(fs.existsSync(dir), true);
     assert.equal(fs.existsSync(path.join(home, '.dsh')), true);
   } finally { fs.rmSync(home, { recursive: true, force: true }); }
+});
+
+test('updates an outdated ACP bridge in its existing profile', t => {
+  const home = fs.mkdtempSync(path.join(os.tmpdir(), 'dsh-update-test-'));
+  t.after(() => fs.rmSync(home, { recursive: true, force: true }));
+  const prefix = path.join(home, 'node');
+  const pkgDir = path.join(prefix, 'lib/node_modules/@deepseek-ai/dsh');
+  const profile = path.join(home, '.dsh/profiles/acp');
+  const bridge = path.join(profile, 'node_modules/@openma/deepseek-harness-acp/package.json');
+  fs.mkdirSync(path.join(pkgDir, 'lib'), { recursive: true });
+  fs.mkdirSync(path.join(prefix, 'bin'), { recursive: true });
+  fs.mkdirSync(path.dirname(bridge), { recursive: true });
+  fs.writeFileSync(path.join(pkgDir, 'lib/bin.js'), '');
+  fs.writeFileSync(path.join(prefix, 'bin/dsh'), '');
+  fs.writeFileSync(path.join(pkgDir, 'package.json'), JSON.stringify({ name: '@deepseek-ai/dsh', version: '1.0.0', bin: { dsh: 'lib/bin.js' } }));
+  fs.writeFileSync(path.join(profile, 'package.json'), JSON.stringify({ dependencies: { '@openma/deepseek-harness-acp': '^1' }, dsh: { profile: { bundles: ['@openma/deepseek-harness-acp'] } } }));
+  fs.writeFileSync(bridge, JSON.stringify({ version: '1.0.0' }));
+  const calls = [];
+  const execute = (command, args) => {
+    calls.push([command, ...args]);
+    if (args.includes('prefix')) return { status: 0, stdout: `${prefix}\n` };
+    if (args.includes('view')) return { status: 0, stdout: args.includes('@deepseek-ai/dsh') ? '1.0.0\n' : '1.1.0\n' };
+    if (args.includes('install')) fs.writeFileSync(bridge, JSON.stringify({ version: '1.1.0' }));
+    return { status: 0 };
+  };
+  setup({ platform: 'linux', home, env: { HOME: home }, execute, log: () => {}, warn: () => {} });
+  assert.ok(calls.some(call => call.includes('--prefix') && call.includes(profile) && call.includes('@openma/deepseek-harness-acp@latest')));
+  assert.equal(JSON.parse(fs.readFileSync(bridge, 'utf8')).version, '1.1.0');
 });

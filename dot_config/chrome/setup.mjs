@@ -176,7 +176,18 @@ export async function setup(dependencies = {}) {
   for (const candidate of candidates) {
     const result = versionResult(candidate.path, spawn);
     if (result.ok) {
-      log(`Using installed ${candidate.family} browser: ${result.version} (${candidate.path}).`);
+      const owner = spawn('dpkg-query', ['-S', candidate.path], { env, encoding: 'utf8' });
+      const packageName = owner.status === 0 && owner.stdout?.match(/^([a-z0-9][a-z0-9+.-]*)(?::[a-z0-9-]+)?: /)?.[1];
+      if (packageName) {
+        const apt = args => getuid() === 0 ? run('apt-get', args, spawn) : run('sudo', ['apt-get', ...args], spawn);
+        apt(['update']);
+        apt(['install', '-y', packageName]);
+      } else {
+        log(`Could not identify a Debian package for ${candidate.path}; update it through its installation source.`);
+      }
+      const verified = packageName ? versionResult(candidate.path, spawn) : result;
+      if (!verified.ok) throw new Error(`Browser failed its version check after update: ${verified.detail}`);
+      log(`Using installed ${candidate.family} browser: ${verified.version} (${candidate.path}).`);
       return;
     }
     candidate.probeFailure = result.detail;

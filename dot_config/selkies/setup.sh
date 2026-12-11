@@ -52,6 +52,7 @@ if [ "$installed" != "installed:$version" ]; then
     verify_package
   fi
   sudo apt-get install -y --no-install-recommends "$tmp/$pkg"
+  updated=yes
 fi
 
 
@@ -60,7 +61,8 @@ mkdir -p "$units"
 if ! cmp -s "$dir/selkies-desktop.service" "$units/selkies-desktop.service"; then
   install -m 644 "$dir/selkies-desktop.service" "$units/selkies-desktop.service"
   systemctl --user daemon-reload
-  systemctl --user try-restart selkies-desktop.service
+  updated=yes
 fi
+if [ "${updated:-no}" = yes ]; then systemctl --user try-restart selkies-desktop.service; fi
 systemctl --user enable --now selkies-desktop.service
 echo 'Selkies: http://127.0.0.1:8443 (localhost only, no login)'

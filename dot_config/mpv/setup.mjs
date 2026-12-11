@@ -13,7 +13,7 @@ const MODERNZ_FILES = [
 const CONFIG_START = '# >>> mise mpv:setup (ModernZ) >>>';
 const CONFIG_END = '# <<< mise mpv:setup (ModernZ) <<<';
 const CONFIG_BLOCK = `${CONFIG_START}\n# Use ModernZ instead of mpv's default on-screen controller.\nosc=no\ntitle-bar=no\n${CONFIG_END}`;
-const MODERNZ_RELEASE = 'https://github.com/Samillion/ModernZ/releases/latest/download';
+const MODERNZ_RELEASE = 'https://github.com/Samillion/ModernZ/releases/download';
 const MODERNZ_ASSETS = [
   ['modernz.lua', 'scripts/modernz.lua'],
   ['modernz-icons.ttf', 'fonts/modernz-icons.ttf'],
@@ -132,8 +132,8 @@ function installPackages(manager, missing, { spawn, uid }) {
   privileged(packageArgs);
 }
 
-async function fetchAsset(asset, destination, fetchImpl, fsImpl) {
-  const response = await fetchImpl(`${MODERNZ_RELEASE}/${asset}`, {
+async function fetchAsset(version, asset, destination, fetchImpl, fsImpl) {
+  const response = await fetchImpl(`${MODERNZ_RELEASE}/${encodeURIComponent(version)}/${asset}`, {
     signal: AbortSignal.timeout(300_000),
   });
   if (!response.ok) throw new Error(`ModernZ download failed for ${asset} (HTTP ${response.status}).`);
@@ -142,17 +142,18 @@ async function fetchAsset(asset, destination, fetchImpl, fsImpl) {
   fsImpl.writeFileSync(destination, data, { mode: 0o600 });
 }
 
-async function installModernZ(configDir, { fetchImpl, fsImpl, tempRoot }) {
+async function installModernZ(configDir, version, { fetchImpl, fsImpl, tempRoot }) {
   const directory = fsImpl.mkdtempSync(path.join(tempRoot, 'mpv-modernz-'));
   try {
+    for (const [asset] of MODERNZ_ASSETS) {
+      await fetchAsset(version, asset, path.join(directory, asset), fetchImpl, fsImpl);
+    }
     for (const [asset, relative] of MODERNZ_ASSETS) {
-      const downloaded = path.join(directory, asset);
-      await fetchAsset(asset, downloaded, fetchImpl, fsImpl);
       const target = path.join(configDir, relative);
       fsImpl.mkdirSync(path.dirname(target), { recursive: true });
       // Preserve user customizations to ModernZ's settings file.
       if (relative === 'script-opts/modernz.conf' && fsImpl.existsSync(target)) continue;
-      fsImpl.copyFileSync(downloaded, target);
+      fsImpl.copyFileSync(path.join(directory, asset), target);
     }
   } finally {
     fsImpl.rmSync(directory, { recursive: true, force: true });
@@ -195,16 +196,26 @@ export async function setup({
   const mpvReady = Boolean(version && !version.error && version.status === 0);
   if (mpv && !mpvReady) throw new Error('mpv is on PATH but failed its version check. Repair that installation, then rerun mise run mpv:setup.');
 
-  if (mpvReady && allFilesExist(mpvConfigDir, fsImpl)
-    && hasManagedConfig(mpvConfig, fsImpl) && !hasOldUosc(mpvConfigDir, fsImpl)) {
-    log('mpv and ModernZ are already set up; no changes made.');
-    return;
-  }
-
   if (!mpvReady) {
     const manager = getPackageManager(env, fsImpl);
     const missing = manager.packages.filter(name => !findExecutable(name, env, fsImpl));
     installPackages(manager, missing, { spawn, uid });
+  } else {
+    let manager;
+    try { manager = getPackageManager(env, fsImpl); } catch { /* mpv may be installed outside a package manager. */ }
+    if (manager) {
+      const queries = {
+        'apt-get': ['dpkg-query', ['-W', '-f=${db:Status-Status}', 'mpv']],
+        dnf: ['rpm', ['-q', 'mpv']],
+        pacman: ['pacman', ['-Q', 'mpv']],
+        zypper: ['rpm', ['-q', 'mpv']],
+      };
+      const [command, args] = queries[manager.name];
+      const query = spawn(command, args, { encoding: 'utf8', env });
+      if (!query.error && query.status === 0 && (manager.name !== 'apt-get' || query.stdout?.trim() === 'installed')) {
+        installPackages(manager, ['mpv'], { spawn, uid });
+      }
+    }
   }
 
   const installedMpv = findExecutable('mpv', env, fsImpl);
@@ -213,7 +224,21 @@ export async function setup({
     encoding: 'utf8', stdio: ['ignore', 'pipe', 'pipe'], timeout: 5000,
   }, spawn);
 
-  await installModernZ(mpvConfigDir, { fetchImpl, fsImpl, tempRoot });
+  const response = await fetchImpl('https://api.github.com/repos/Samillion/ModernZ/releases/latest', {
+    signal: AbortSignal.timeout(30000),
+  });
+  if (!response.ok) throw new Error(`ModernZ release lookup failed (HTTP ${response.status}).`);
+  const versionInfo = await response.json();
+  if (typeof versionInfo.tag_name !== 'string' || !versionInfo.tag_name) throw new Error('Invalid ModernZ release version.');
+  const marker = path.join(env.XDG_STATE_HOME || path.join(home, '.local', 'state'), 'my-opencode', 'modernz-version');
+  let currentVersion;
+  try { currentVersion = fsImpl.readFileSync(marker, 'utf8').trim(); }
+  catch (error) { if (error.code !== 'ENOENT') throw error; }
+  if (currentVersion !== versionInfo.tag_name || !allFilesExist(mpvConfigDir, fsImpl)) {
+    await installModernZ(mpvConfigDir, versionInfo.tag_name, { fetchImpl, fsImpl, tempRoot });
+    fsImpl.mkdirSync(path.dirname(marker), { recursive: true });
+    fsImpl.writeFileSync(marker, `${versionInfo.tag_name}\n`, { mode: 0o600 });
+  }
   removeOldUosc(mpvConfigDir, fsImpl);
   setManagedConfig(mpvConfig, fsImpl);
   if (!allFilesExist(mpvConfigDir, fsImpl) || !hasManagedConfig(mpvConfig, fsImpl)) {

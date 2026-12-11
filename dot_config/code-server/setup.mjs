@@ -73,7 +73,7 @@ export function setup({ env = process.env, platform = process.platform, execute 
   const unitPath = path.join(unitDir, 'code-server.service');
   const configPath = path.join(env.XDG_CONFIG_HOME || path.join(home, '.config'), 'code-server', 'config.yaml');
 
-  if (!fs.existsSync(binary)) {
+  {
     const installDir = fs.mkdtempSync(path.join(os.tmpdir(), 'code-server-install-'));
     const installer = path.join(installDir, 'install.sh');
     try {

@@ -130,11 +130,12 @@ test('a verified installed browser of any supported family skips all installatio
       fetchImpl: () => assert.fail('existing browser should skip network access'),
       log: message => logs.push(message),
     });
-    assert.equal(calls.length, 1);
+    assert.equal(calls.length, 2);
     assert.equal(calls[0].command, candidate);
     assert.deepEqual(calls[0].args, ['--version']);
     assert.equal(calls[0].options.timeout, 3_000);
-    assert.match(logs[0], new RegExp(`Using installed ${family} browser`));
+    assert.equal(calls[1].command, 'dpkg-query');
+    assert.match(logs.at(-1), new RegExp(`Using installed ${family} browser`));
   }
 });
 
@@ -158,8 +159,8 @@ test('tries later launchers after broken, timed-out, or unrecognizable version p
     },
   });
   assert.equal(result, undefined);
-  assert.deepEqual(calls.map(call => call.command), [chrome, chromium]);
-  assert.ok(calls.every(call => call.options.timeout === 3_000));
+  assert.deepEqual(calls.map(call => call.command), [chrome, chromium, 'dpkg-query']);
+  assert.ok(calls.slice(0, 2).every(call => call.options.timeout === 3_000));
 });
 
 test('stops instead of installing when recognized launchers are broken or unverifiable', async t => {

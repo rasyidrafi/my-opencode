@@ -21,6 +21,7 @@ function fixture(t) {
 }
 
 function probe(command, args) {
+  if (command === 'dpkg-query') return { status: 1 };
   assert.equal(path.basename(command), 'mpv');
   assert.deepEqual(args, ['--version']);
   return { status: 0, stdout: 'mpv v0.40.0\n', stderr: '' };
@@ -36,11 +37,14 @@ test('already configured ModernZ is a no-op', async t => {
   }
   fs.mkdirSync(path.dirname(path.join(configDir, 'mpv.conf')), { recursive: true });
   fs.writeFileSync(path.join(configDir, 'mpv.conf'), CONFIG_BLOCK + '\n');
+  const marker = path.join(f.home, '.local/state/my-opencode/modernz-version');
+  fs.mkdirSync(path.dirname(marker), { recursive: true });
+  fs.writeFileSync(marker, 'v1\n');
   let fetches = 0;
   const messages = [];
-  await setup({ ...f, spawn: probe, fetchImpl: async () => { fetches++; throw new Error('unexpected network'); }, log: m => messages.push(m) });
-  assert.equal(fetches, 0);
-  assert.match(messages[0], /no changes made/);
+  await setup({ ...f, spawn: probe, fetchImpl: async () => { fetches++; return { ok: true, json: async () => ({ tag_name: 'v1' }) }; }, log: m => messages.push(m) });
+  assert.equal(fetches, 1);
+  assert.match(messages[0], /ModernZ is ready/);
 });
 
 test('installs ModernZ, migrates the old uosc config, and preserves unrelated settings', async t => {
@@ -57,6 +61,7 @@ test('installs ModernZ, migrates the old uosc config, and preserves unrelated se
   const downloaded = [];
   const fetchImpl = async url => {
     downloaded.push(url);
+    if (url.includes('api.github.com')) return { ok: true, json: async () => ({ tag_name: 'v1' }) };
     return { ok: true, arrayBuffer: async () => Buffer.from(`asset ${path.basename(url)}`) };
   };
   await setup({ ...f, spawn: probe, fetchImpl, log: () => {} });
@@ -73,9 +78,9 @@ test('installs ModernZ, migrates the old uosc config, and preserves unrelated se
   for (const file of ['scripts/uosc/main.lua', 'fonts/uosc_icons.otf', 'fonts/uosc_textures.ttf']) {
     assert.equal(fs.existsSync(path.join(configDir, file)), false);
   }
-  assert.equal(downloaded.length, 3);
+  assert.equal(downloaded.length, 4);
 
-  await setup({ ...f, spawn: probe, fetchImpl: async () => { throw new Error('unexpected repeat download'); }, log: () => {} });
+  await setup({ ...f, spawn: probe, fetchImpl: async () => ({ ok: true, json: async () => ({ tag_name: 'v1' }) }), log: () => {} });
 });
 
 test('keeps the managed OSC options global when mpv.conf contains profiles', async t => {
@@ -83,13 +88,13 @@ test('keeps the managed OSC options global when mpv.conf contains profiles', asy
   const configDir = path.join(f.home, '.config/mpv');
   fs.mkdirSync(configDir, { recursive: true });
   fs.writeFileSync(path.join(configDir, 'mpv.conf'), '[quiet] # quiet playback profile\nvolume=20\n\n' + CONFIG_BLOCK + '\n');
-  const fetchImpl = async () => ({ ok: true, arrayBuffer: async () => Buffer.from('asset') });
+  const fetchImpl = async () => ({ ok: true, json: async () => ({ tag_name: 'v1' }), arrayBuffer: async () => Buffer.from('asset') });
   await setup({ ...f, spawn: probe, fetchImpl, log: () => {} });
 
   const config = fs.readFileSync(path.join(configDir, 'mpv.conf'), 'utf8');
   assert.ok(config.indexOf(CONFIG_BLOCK) < config.indexOf('[quiet] # quiet playback profile'));
   assert.match(config, /\[quiet\] # quiet playback profile\nvolume=20/);
-  await setup({ ...f, spawn: probe, fetchImpl: async () => { throw new Error('unexpected repeat download'); }, log: () => {} });
+  await setup({ ...f, spawn: probe, fetchImpl: async () => ({ ok: true, json: async () => ({ tag_name: 'v1' }) }), log: () => {} });
 });
 
 test('asks for sudo and installs mpv only when the player is missing', async t => {
@@ -115,7 +120,7 @@ test('asks for sudo and installs mpv only when the player is missing', async t =
     ...f,
     uid: 1000,
     spawn,
-    fetchImpl: async () => ({ ok: true, arrayBuffer: async () => Buffer.from('asset') }),
+    fetchImpl: async () => ({ ok: true, json: async () => ({ tag_name: 'v1' }), arrayBuffer: async () => Buffer.from('asset') }),
     log: () => {},
   });
   assert.deepEqual(commands.slice(0, 3), [
@@ -128,4 +133,19 @@ test('asks for sudo and installs mpv only when the player is missing', async t =
 portableTest('ModernZ setup is Linux-only', async () => {
   await assert.rejects(setup({ platform: 'darwin', env: {} }), /not supported/);
   await assert.rejects(setup({ platform: 'linux', env: { PREFIX: '/data/data/com.termux/files/usr' } }), /not supported/);
+});
+
+test('updates ModernZ when its release changes and preserves user settings', async t => {
+  const f = fixture(t);
+  let version = 'v1';
+  const fetchImpl = async url => url.includes('api.github.com')
+    ? { ok: true, json: async () => ({ tag_name: version }) }
+    : { ok: true, arrayBuffer: async () => Buffer.from(version) };
+  await setup({ ...f, spawn: probe, fetchImpl, log: () => {} });
+  const config = path.join(f.home, '.config/mpv/script-opts/modernz.conf');
+  fs.writeFileSync(config, 'user preference');
+  version = 'v2';
+  await setup({ ...f, spawn: probe, fetchImpl, log: () => {} });
+  assert.equal(fs.readFileSync(path.join(f.home, '.config/mpv/scripts/modernz.lua'), 'utf8'), 'v2');
+  assert.equal(fs.readFileSync(config, 'utf8'), 'user preference');
 });

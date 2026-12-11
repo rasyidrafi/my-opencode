@@ -5,7 +5,7 @@ import { spawnSync } from 'node:child_process';
 import { fileURLToPath } from 'node:url';
 import { requireTaskPlatform } from '../my-opencode/platform.mjs';
 
-export function setup({ platform = process.platform, env = process.env, execute = spawnSync, readFile = fs.readFileSync } = {}) {
+export function setup({ platform = process.platform, env = process.env, execute = spawnSync, readFile = fs.readFileSync, getuid = () => process.getuid?.() ?? 1 } = {}) {
   requireTaskPlatform('azcli:setup', ['linux'], platform, env);
   const run = (command, args, options = {}) => execute(command, args, { env, ...options });
   const installed = () => {
@@ -19,14 +19,21 @@ export function setup({ platform = process.platform, env = process.env, execute 
     const values = [...release.matchAll(/^(?:ID|ID_LIKE)=["']?([^"'\n]+)["']?$/gm)].flatMap(match => match[1].split(/\s+/));
     if (!values.some(value => ['debian', 'ubuntu'].includes(value))) throw new Error('azcli:setup currently supports Debian and Ubuntu based Linux distributions.');
   }
-  if (installed()) { console.log('Azure CLI native package is already installed.'); return; }
+  if (installed()) {
+    for (const args of [['apt-get', 'update'], ['apt-get', 'install', '-y', 'azure-cli']]) {
+      const result = getuid() === 0 ? run(args[0], args.slice(1), { stdio: 'inherit' }) : run('sudo', args, { stdio: 'inherit' });
+      if (result.error || result.status !== 0) throw new Error('Azure CLI package update failed.');
+    }
+    console.log('Azure CLI native package is up to date.');
+    return;
+  }
   {
     const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'azcli-setup-'));
     try {
       const installer = path.join(dir, 'install.sh');
       const download = run('curl', ['--fail', '--location', '--silent', '--show-error', 'https://aka.ms/InstallAzureCLIDeb', '--output', installer], { stdio: 'inherit' });
       if (download.error || download.status !== 0) throw new Error('Failed to download the Microsoft Azure CLI installer.');
-      const result = run('sudo', ['bash', installer], { stdio: 'inherit' });
+      const result = getuid() === 0 ? run('bash', [installer], { stdio: 'inherit' }) : run('sudo', ['bash', installer], { stdio: 'inherit' });
       if (result.error || result.status !== 0) throw new Error('Azure CLI installer failed.');
     } finally { fs.rmSync(dir, { recursive: true, force: true }); }
   }

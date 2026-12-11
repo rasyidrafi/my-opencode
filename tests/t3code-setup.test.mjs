@@ -61,7 +61,7 @@ test('migrates an existing service once and retires the deployment test service'
     const options = { platform: 'linux', env: { HOME: home }, execute: mockInstallerExecute(home, calls, true, true) };
     setup(options);
     const showLegacy = ['systemctl', '--user', 'show', 't3-self-host-connect.service', '--property=LoadState', '--value'];
-    assert.deepEqual(calls, [
+    assert.deepEqual(calls.slice(2), [
       [launcher, 'status', '--json'],
       [launcher, 'connect', 'logout'],
       ['systemctl', '--user', 'daemon-reload'],
@@ -71,7 +71,7 @@ test('migrates an existing service once and retires the deployment test service'
     ]);
     calls.length = 0;
     setup({ ...options, execute: mockInstallerExecute(home, calls, true) });
-    assert.deepEqual(calls, [
+    assert.deepEqual(calls.slice(2), [
       [launcher, 'status', '--json'],
       ['systemctl', '--user', 'daemon-reload'],
       [launcher, 'service', 'restart'],
@@ -112,7 +112,7 @@ test('installs a missing service when the CLI is already present', () => {
     fs.writeFileSync(launcher, '');
     const calls = [];
     setup({ platform: 'linux', env: { HOME: home }, execute: mockInstallerExecute(home, calls) });
-    assert.deepEqual(calls, [
+    assert.deepEqual(calls.slice(2), [
       [launcher, 'status', '--json'],
       [launcher, 'service', 'install'],
       ['systemctl', '--user', 'daemon-reload'],

@@ -386,7 +386,9 @@ test('CRD setup preserves active sessions and starts registered hosts without ch
   const put = (name, contents) => fs.writeFileSync(path.join(root, name), `#!/bin/sh\n${contents}\n`, { mode: 0o755 });
   put('id', '[ "$1" = -u ] && echo 1000 || echo test');
   put('dpkg', 'echo amd64');
-  put('dpkg-query', 'printf installed');
+  put('dpkg-query', 'printf installed:1.0');
+  put('dpkg-deb', 'printf 1.0');
+  put('curl', 'while [ "$#" -gt 0 ]; do if [ "$1" = -o ]; then shift; touch "$1"; break; fi; shift; done');
   put('systemctl', '[ -f "$HOME/started" ]');
   put('sudo', 'echo "$*" >> "$HOME/calls"; touch "$HOME/started"');
   const config = path.join(root, '.config/chrome-remote-desktop');

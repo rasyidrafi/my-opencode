@@ -94,9 +94,8 @@ export function setup({ platform = process.platform, env = process.env, execute 
   for (const file of ['service.sh', 'connect-env.sh']) {
     fs.accessSync(path.join(configHome, 't3code', file), fs.constants.R_OK);
   }
-  const existingLauncher = launcherPath(home, env);
   const existingData = fs.existsSync(path.join(env.T3CODE_HOME || path.join(home, '.t3'), 'userdata'));
-  const launcher = fs.existsSync(existingLauncher) ? existingLauncher : installCli({ home, env, execute });
+  const launcher = installCli({ home, env, execute });
   const result = run(launcher, ['status', '--json'], { execute, env, stdio: ['ignore', 'pipe', 'inherit'], encoding: 'utf8' });
   let service;
   try { service = JSON.parse(result.stdout).service; } catch { throw new Error('Could not read T3 service status.'); }

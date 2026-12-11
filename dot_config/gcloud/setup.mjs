@@ -30,7 +30,13 @@ export function setup({ platform = process.platform, env = process.env, execute 
     return result.status === 0 && result.stdout?.trim() === 'install ok installed';
   };
   const missing = packages.filter(spec => !installed(spec));
-  if (!missing.length) { console.log('Google Cloud CLI and kubectl native packages are already installed.'); return; }
+  if (!missing.length) {
+    const privileged = (command, args) => getuid() === 0 ? checked(command, args) : checked('sudo', [command, ...args]);
+    privileged('apt-get', ['update']);
+    privileged('apt-get', ['install', '-y', ...packages.map(spec => spec.linux)]);
+    console.log('Google Cloud CLI and kubectl native packages are up to date.');
+    return;
+  }
   {
     const privileged = (command, args) => getuid() === 0 ? checked(command, args) : checked('sudo', [command, ...args]);
     const temp = fs.mkdtempSync(path.join(os.tmpdir(), 'gcloud-setup-'));
