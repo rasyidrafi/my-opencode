@@ -7,3 +7,7 @@
 [submodule "external/xfce4-screenshooter"]
 	path = external/xfce4-screenshooter
 	url = https://github.com/rasyidrafi/xfce4-screenshooter.git
+[submodule "external/xfce4-power-manager"]
+	path = external/xfce4-power-manager
+	url = https://github.com/rasyidrafi/xfce4-power-manager.git
+	branch = opencode-debian13

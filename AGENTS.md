@@ -28,6 +28,7 @@ This is a **Chezmoi + Mise** source repository. Never edit deployed files in `$H
 | Whisker Menu fork source | [`external/xfce4-whiskermenu-plugin`](external/xfce4-whiskermenu-plugin) submodule; desktop setup installs the pinned release package |
 | Docklike fork source | [`external/xfce4-docklike-plugin`](external/xfce4-docklike-plugin) submodule; desktop setup installs the pinned release package |
 | Screenshooter fork source | [`external/xfce4-screenshooter`](external/xfce4-screenshooter) submodule; desktop setup installs the pinned release package |
+| XFCE Power Manager fork source | [`external/xfce4-power-manager`](external/xfce4-power-manager) submodule (upstream master base); desktop setup installs pinned release packages built from the fork's Meson source with its `debian/` packaging |
 
 ## Editing Conventions & Invariants
 

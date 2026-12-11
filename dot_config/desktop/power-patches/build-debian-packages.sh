@@ -1,11 +1,33 @@
 #!/bin/sh
 set -eu
 
-# Run on a Debian 13 builder with deb-src and both packages' build dependencies.
+# Run on a Debian 13 builder. xfce4-power-manager is built from the fork
+# submodule (Meson source with the debian/ packaging in the fork; install
+# its Build-Depends, including debhelper with Meson support, and check out
+# the wlr-protocols submodule). power-profiles-daemon is built from Debian
+# source, so deb-src and its build dependencies are also required.
 patches=$(CDPATH='' cd -- "$(dirname -- "$0")" && pwd)
+repo=$(CDPATH='' cd -- "$patches/../../.." && pwd)
 output=$(realpath -m "${1:?Provide an output directory for the binary packages}")
 work=$(mktemp -d)
 trap 'rm -rf -- "$work"' EXIT
+
+# Keep in sync with debian/changelog in the xfce4-power-manager fork.
+xfce_version=4.21.1-1+opencode7
+fork="$repo/external/xfce4-power-manager"
+
+if [ ! -f "$fork/protocols/wlr-protocols/unstable/wlr-output-power-management-unstable-v1.xml" ]; then
+  git -C "$fork" submodule update --init protocols/wlr-protocols
+fi
+
+mkdir "$work/xfce4-power-manager-src"
+cp -a "$fork/." "$work/xfce4-power-manager-src/"
+rm -f "$work/xfce4-power-manager-src/.git" \
+      "$work/xfce4-power-manager-src/protocols/wlr-protocols/.git"
+(
+  cd "$work/xfce4-power-manager-src"
+  dpkg-buildpackage -b -us -uc
+)
 
 build_package() (
   package=$1
@@ -21,16 +43,11 @@ build_package() (
   dpkg-buildpackage -b -us -uc
 )
 
-build_package xfce4-power-manager 4.20.0-1 6
 build_package power-profiles-daemon 0.30-1.1 1
 
 mkdir -p "$output"
 arch=$(dpkg --print-architecture)
-for package in xfce4-power-manager xfce4-power-manager-plugins power-profiles-daemon; do
-  case "$package" in
-    power-profiles-daemon) source=$package version=0.30-1.1 revision=1 ;;
-    *) source=xfce4-power-manager version=4.20.0-1 revision=6 ;;
-  esac
-  install -m 644 "$work/$source/${package}_${version}+opencode${revision}_${arch}.deb" "$output/$package.deb"
-done
-install -m 644 "$work/xfce4-power-manager/xfce4-power-manager-data_4.20.0-1+opencode6_all.deb" "$output/xfce4-power-manager-data.deb"
+install -m 644 "$work/xfce4-power-manager_${xfce_version}_${arch}.deb" "$output/xfce4-power-manager.deb"
+install -m 644 "$work/xfce4-power-manager-plugins_${xfce_version}_${arch}.deb" "$output/xfce4-power-manager-plugins.deb"
+install -m 644 "$work/xfce4-power-manager-data_${xfce_version}_all.deb" "$output/xfce4-power-manager-data.deb"
+install -m 644 "$work/power-profiles-daemon/power-profiles-daemon_0.30-1.1+opencode1_${arch}.deb" "$output/power-profiles-daemon.deb"
