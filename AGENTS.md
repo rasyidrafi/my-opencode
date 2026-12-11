@@ -25,6 +25,7 @@ This is a **Chezmoi + Mise** source repository. Never edit deployed files in `$H
 | Secrets reference manifest | [`dot_config/secrets/manifest.json`](dot_config/secrets/manifest.json) |
 | SSH managed endpoints | [`dot_ssh/modify_config`](dot_ssh/modify_config) |
 | Non-deployed repo paths / retired home targets | [`.chezmoiignore`](.chezmoiignore), [`.chezmoiremove`](.chezmoiremove) |
+| Whisker Menu fork source | [`external/xfce4-whiskermenu-plugin`](external/xfce4-whiskermenu-plugin) submodule; desktop setup installs the pinned release package |
 
 ## Editing Conventions & Invariants
 
@@ -35,6 +36,7 @@ This is a **Chezmoi + Mise** source repository. Never edit deployed files in `$H
   - Any repository-only file (`AGENTS.md`, `README.md`, tests, `userscripts/**`, generated/lock markers) must be excluded in [`.chezmoiignore`](.chezmoiignore) so `chezmoi apply` does not copy it into `$HOME`.
   - When retiring previously deployed files from `$HOME`, add their target paths to [`.chezmoiremove`](.chezmoiremove).
   - Manage the DSH home profile only when the `dsh` executable and ACP profile package exist; rerun `chezmoi apply` after DSH setup.
+- **External fork submodules**: Keep `external/` and `.gitmodules` out of the deployed home. Push fork commits before updating their submodule references; when changing a desktop package release, keep its source commit and submodule reference aligned.
 - **OpenCode plugin separation**: `chezmoi apply` generates agent files and `opencode.json` settings from `agent-policy.json`. Do not re-enforce agent prompts/permissions/models inside `dot_config/opencode/plugins/my-opencode/index.js`. Note that edits to transitive ESM imports under `my-opencode/` require an OpenCode server restart due to Bun module caching.
 - **Security & secrets**: Never commit secret values, generated secret files, backups, or tokens. Keep `dot_config/secrets/manifest.json` limited to Bitwarden item references.
 

@@ -10,7 +10,7 @@ fetch() {
   printf '%s  %s\n' "$sha" "$file" | sha256sum -c -
 }
 fetch xfce4-docklike-plugin 0.5.1+fork.c848b9a taskbar-debian13-c848b9a cfa35d5bf414769c33e8db2a0da1ce86d089426a5102e428b4392c1ad2d14e62
-fetch xfce4-whiskermenu-plugin '2.10.0~dev+fork.ad86320' taskbar-debian13-ad86320 4a577301e8990529187fc695e6e56ce2797baf9804940438fcae82cbae5bc670
+fetch xfce4-whiskermenu-plugin '2.10.0~dev+fork.efc332f' taskbar-debian13-efc332f 012702a6f437172de960b396d6de7e965e5a976944e47cfed6fc269b4b624925
 fetch xfce4-screenshooter '1.11.1-1+remember1' desktop-debian13-25e7951b 2bcf4667f03c391ea51bf949c6939528ea9455d7c0856ced0c6cf916d7e25ff5
 set -- "$tmp"/*.deb
 [ -f "$1" ] || exit 0

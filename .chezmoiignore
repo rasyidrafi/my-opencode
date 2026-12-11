@@ -1,5 +1,9 @@
 AGENTS.md
 README.md
+IMPROVEMENT-PROPOSAL.md
+.gitmodules
+external
+external/**
 m4
 m4/**
 {{ if not (and (lookPath "dsh") (stat (joinPath .chezmoi.homeDir ".dsh" "profiles" "acp" "package.json"))) }}
