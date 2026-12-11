@@ -26,6 +26,7 @@ This is a **Chezmoi + Mise** source repository. Never edit deployed files in `$H
 | SSH managed endpoints | [`dot_ssh/modify_config`](dot_ssh/modify_config) |
 | Non-deployed repo paths / retired home targets | [`.chezmoiignore`](.chezmoiignore), [`.chezmoiremove`](.chezmoiremove) |
 | Whisker Menu fork source | [`external/xfce4-whiskermenu-plugin`](external/xfce4-whiskermenu-plugin) submodule; desktop setup installs the pinned release package |
+| Docklike fork source | [`external/xfce4-docklike-plugin`](external/xfce4-docklike-plugin) submodule; desktop setup installs the pinned release package |
 
 ## Editing Conventions & Invariants
 

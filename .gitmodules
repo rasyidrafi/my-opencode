@@ -1,3 +1,6 @@
 [submodule "external/xfce4-whiskermenu-plugin"]
 	path = external/xfce4-whiskermenu-plugin
 	url = https://github.com/rasyidrafi/xfce4-whiskermenu-plugin.git
+[submodule "external/xfce4-docklike-plugin"]
+	path = external/xfce4-docklike-plugin
+	url = https://github.com/rasyidrafi/xfce4-docklike-plugin.git
