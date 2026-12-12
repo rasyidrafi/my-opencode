@@ -41,7 +41,7 @@ Task definitions, arguments, and platform matrices live in [`.chezmoidata/mise.j
 | Task | Platforms | Purpose |
 | --- | --- | --- |
 | `provider:default` / `provider:local` | linux | Switch Codex, OpenCode, and the DSH ACP profile between RawRoute endpoints |
-| `codex:setup` | linux | Install Codex with npm if missing or outdated and start or restart the app-server daemon |
+| `codex:setup` | linux | Install Codex with npm if missing or outdated and update and start the app-server daemon |
 | `opencode:setup` | linux | Install OpenCode globally with npm |
 | `openchamber:setup` / `openchamber:uninstall` | linux | Install OpenCode and OpenChamber and manage startup (port `3563` with an Nginx proxy on `3000`) |
 | `zcode:setup` | linux | Install the latest ZCode Desktop and ACP server versions on Debian-family amd64 or arm64, only when outdated; open ZCode and sign in to use its account |
@@ -70,7 +70,7 @@ Task definitions, arguments, and platform matrices live in [`.chezmoidata/mise.j
 
 ## AI Tools, Providers & Skills
 
-- **Codex**: `mise run codex:setup` installs Codex into the active Node installation’s npm global prefix if missing or outdated and restarts its app-server daemon; when already current, it skips reinstalling. Run it again after changing Node versions, or to pick up a newer Codex version.
+- **Codex**: `mise run codex:setup` installs Codex into the active Node installation’s npm global prefix if missing or outdated and updates and starts its app-server daemon; when already current, it skips reinstalling. Run it again after changing Node versions, or to pick up a newer Codex version.
 
 - **T3 Code**: On each Linux machine, apply the dotfiles and run `mise run t3code:setup`. The first migration signs out the old T3 Connect account and keeps the existing T3 Code data and provider settings. Then run `mise run t3code:connect` and complete the device sign-in with the same account you use at [t3.r45.qzz.io](https://t3.r45.qzz.io). The service loads RawRoute credentials from that machine's managed secrets.
 

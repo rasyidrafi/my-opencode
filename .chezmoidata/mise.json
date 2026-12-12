@@ -404,7 +404,7 @@
       },
       {
         "name": "codex:setup",
-        "description": "Install Codex with npm if missing or outdated and start or restart its app-server daemon",
+        "description": "Install Codex with npm if missing or outdated and update and start its app-server daemon",
         "script": "codex/setup.mjs",
         "args": "",
         "platforms": [

@@ -46,7 +46,7 @@ test('Codex updates the pinned latest version when the installed version differs
   assert.ok(calls.some(([command, args]) => command === 'mise' && args.includes('@openai/codex@1.0.0')));
 });
 
-test('installation failure prevents daemon restart', t => {
+test('installation failure prevents daemon setup', t => {
   const f = fixture(t);
   assert.throws(() => setup({ platform: 'linux', env: {}, log: () => {}, warn: () => {}, execute: (cmd, args) => args.includes('prefix') ? { status: 0, stdout: f.prefix } : { status: 1 }, service: () => assert.fail('service called') }), /Failed to install/);
 });

@@ -23,7 +23,7 @@ const fakeGlobalOpencode = t => {
 test('Linux preserves native startup commands and stops on a failed command', () => {
   const calls = [];
   setup('codex', { platform: 'linux', env: {}, execute: (command, args) => { calls.push([command, args]); return { status: 0 }; } });
-  assert.deepEqual(calls, [['codex', ['app-server', 'daemon', 'restart']]]);
+  assert.deepEqual(calls, [['codex', ['app-server', 'daemon', 'stop']], ['codex', ['app-server', 'daemon', 'update', '--from-cli', '-y']], ['codex', ['app-server', 'daemon', 'start']]]);
   let count = 0;
   assert.throws(() => setup('openchamber', { platform: 'linux', env: {}, execute: command => {
     count++;
@@ -137,8 +137,8 @@ test('Linux reports failure to schedule an existing OpenChamber setup', t => {
   assert.equal(call, 3);
 });
 
-test('Codex restarts through the selected npm executable', () => {
+test('Codex stops, updates the daemon package from the CLI, and starts through the selected npm executable', () => {
   const calls = [];
   setup('codex', { platform: 'linux', env: {}, codexBinary: '/npm/bin/codex', execute: (command, args) => { calls.push([command, args]); return { status: 0 }; } });
-  assert.deepEqual(calls, [['/npm/bin/codex', ['app-server', 'daemon', 'restart']]]);
+  assert.deepEqual(calls, [['/npm/bin/codex', ['app-server', 'daemon', 'stop']], ['/npm/bin/codex', ['app-server', 'daemon', 'update', '--from-cli', '-y']], ['/npm/bin/codex', ['app-server', 'daemon', 'start']]]);
 });

@@ -32,7 +32,14 @@ function globalOpencodeBinary(env, execute) {
 
 export function setup(app, { platform = process.platform, env = process.env, execute = spawnSync, deferred = false, configureProxy = setupProxy, opencodeBinary, codexBinary } = {}) {
   requireTaskPlatform(app + ':setup', ['linux'], platform, env);
-  const commands = app === 'codex' ? [['app-server', 'daemon', 'restart']]
+  // Codex `daemon restart` upgrades the running daemon in place over its
+  // control socket. When the CLI is newer than the installed daemon package
+  // (e.g. CLI 0.177.3 vs daemon 0.176.0) that handshake fails with
+  // "Connection reset by peer (os error 104)" and leaves no daemon running.
+  // Stop is pid-based and works across versions and when not running, so
+  // stop first, pin the daemon package to this CLI, then start matching
+  // versions instead of upgrading over the socket.
+  const commands = app === 'codex' ? [['app-server', 'daemon', 'stop'], ['app-server', 'daemon', 'update', '--from-cli', '-y'], ['app-server', 'daemon', 'start']]
     : app === 'openchamber' ? [['startup', 'disable'], ['stop', '--port', '3000'], ['startup', 'enable', '--port', '3563']]
       : null;
   if (!commands) throw new Error('Usage: services/setup.mjs codex|openchamber');
