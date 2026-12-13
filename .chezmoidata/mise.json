@@ -271,7 +271,7 @@
       },
       {
         "name": "t3code:setup",
-        "description": "Install or migrate the T3 Code service to self-hosted T3 Connect",
+        "description": "Install or update the T3 Code CLI and service to the stable version deployed at t3.r45.qzz.io",
         "script": "t3code/setup.mjs",
         "args": "",
         "platforms": [
@@ -280,7 +280,7 @@
       },
       {
         "name": "t3code:connect",
-        "description": "Sign in and link this machine to self-hosted T3 Connect",
+        "description": "Sync T3 Code to the deployed stable version and link or verify this machine on self-hosted T3 Connect",
         "script": "t3code/setup.mjs",
         "args": " --connect",
         "platforms": [

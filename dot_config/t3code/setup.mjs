@@ -1,50 +1,72 @@
+import { spawnSync } from 'node:child_process';
+import { createHash } from 'node:crypto';
 import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
-import { spawnSync } from 'node:child_process';
 import { setTimeout as delay } from 'node:timers/promises';
 import { fileURLToPath } from 'node:url';
+import { isDeepStrictEqual, parseEnv } from 'node:util';
 import { requireTaskPlatform } from '../my-opencode/platform.mjs';
 
+const DEPLOYMENT = 'https://t3.r45.qzz.io';
 const INSTALLER_URL = 'https://t3.codes/install.sh';
 const INSTALLER_TIMEOUT = 900_000;
 const CONNECT_MIGRATION = '# Managed self-hosted T3 Connect';
 const LEGACY_CONNECT_UNIT = 't3-self-host-connect.service';
+const CAPTURE = { stdio: ['ignore', 'pipe', 'inherit'], encoding: 'utf8' };
+const CURL = ['--disable', '--fail', '--silent', '--show-error', '--proto', '=https', '--connect-timeout', '10'];
 
-function launcherPath(home, env) {
-  return path.resolve(env.T3CODE_INSTALL_BIN_DIR || path.join(home, '.local', 'bin'), 't3');
-}
-
-function run(command, args, { execute = spawnSync, env = process.env, ...options } = {}) {
-  const result = execute(command, args, { stdio: 'inherit', env, ...options });
+function run(command, args, { execute, env, timeout = 35_000, ...options }) {
+  const result = execute(command, args, { stdio: 'inherit', env, timeout, ...options });
+  if (result.error?.code === 'ETIMEDOUT') throw new Error(`${command} ${args.join(' ')} timed out.`);
   if (result.error) throw result.error;
   if (result.status !== 0) throw new Error(`${command} ${args.join(' ')} failed with status ${result.status}.`);
-  return result;
+  return result.stdout;
 }
 
-function installCli({ home, env, execute }) {
-  const launcher = launcherPath(home, env);
-  const installDir = path.dirname(launcher);
+function readOptional(file) {
+  try { return fs.readFileSync(file, 'utf8'); }
+  catch (error) { if (error.code === 'ENOENT') return undefined; throw error; }
+}
+
+function json(text, source) {
+  try { return JSON.parse(text); }
+  catch { throw new Error(`Could not read JSON from ${source}.`); }
+}
+
+function stable(version, source) {
+  if (typeof version !== 'string' || !/^(?:0|[1-9]\d*)(?:\.(?:0|[1-9]\d*)){2}$/.test(version)) {
+    throw new Error(`Expected a stable T3 Code version (X.Y.Z) from ${source}.`);
+  }
+  return version;
+}
+
+function deployedVersion(options) {
+  const url = `${DEPLOYMENT}/version.json`;
+  const stdout = run('curl', [...CURL, '--max-time', '20', '--max-filesize', '16384',
+    '--header', 'Cache-Control: no-cache', url], { ...options, ...CAPTURE, maxBuffer: 16384 });
+  return stable(json(stdout, url)?.version, url);
+}
+
+function checkVersion(version, target, source) {
+  const current = stable(version, source).split('.').map(BigInt);
+  const wanted = target.split('.').map(BigInt);
+  const difference = current.findIndex((part, i) => part !== wanted[i]);
+  if (difference !== -1 && current[difference] > wanted[difference]) {
+    throw new Error(`Refusing to downgrade T3 Code from ${version} (${source}) to deployed ${target}. Wait for the deployment to catch up.`);
+  }
+}
+
+function installCli({ env, execute }) {
   const tempDir = fs.mkdtempSync(path.join(os.tmpdir(), 't3code-install-'));
   const installer = path.join(tempDir, 'install.sh');
-  const installEnv = {
-    ...env,
-    T3CODE_HOME: env.T3CODE_HOME || path.join(home, '.t3'),
-    T3CODE_INSTALL_BIN_DIR: installDir,
-  };
   try {
-    run('curl', [
-      '--fail', '--location', '--silent', '--show-error', '--max-time', '120',
-      INSTALLER_URL, '--output', installer,
-    ], { execute, env });
-    run('sh', [installer], { execute, env: installEnv, timeout: INSTALLER_TIMEOUT });
+    run('curl', [...CURL, '--location', '--max-time', '120', '--max-filesize', '1048576',
+      INSTALLER_URL, '--output', installer], { execute, env, timeout: 125_000 });
+    run('sh', [installer], { execute, env, timeout: INSTALLER_TIMEOUT });
   } finally {
     fs.rmSync(tempDir, { recursive: true, force: true });
   }
-  if (!fs.existsSync(launcher) || !fs.statSync(launcher).isFile()) {
-    throw new Error(`Official installer did not create ${launcher}.`);
-  }
-  return launcher;
 }
 
 function systemdArgument(value) {
@@ -52,90 +74,164 @@ function systemdArgument(value) {
     .replaceAll('%', '%%').replaceAll('$', '$$') + '"';
 }
 
-function installServiceOverride(configHome, launcher) {
-  const wrapper = path.join(configHome, 't3code', 'service.sh');
-  const directory = path.join(configHome, 'systemd', 'user', 't3code.service.d');
+function writeAtomic(file, contents) {
+  const target = fs.existsSync(file) ? fs.realpathSync(file) : file;
+  const directory = path.dirname(target);
   fs.mkdirSync(directory, { recursive: true });
   const temporary = fs.mkdtempSync(path.join(directory, '.setup-'));
   try {
-    const file = path.join(temporary, 'secrets-loader.conf');
-    fs.writeFileSync(file, [
-      CONNECT_MIGRATION,
-      '[Service]',
-      'ExecStart=',
-      `ExecStart=/bin/sh ${systemdArgument(wrapper)} ${systemdArgument(launcher)} __service-launcher`,
-      '',
-    ].join('\n'));
-    fs.renameSync(file, path.join(directory, 'secrets-loader.conf'));
+    const next = path.join(temporary, path.basename(target));
+    fs.writeFileSync(next, contents, { mode: 0o600 });
+    fs.renameSync(next, target);
   } finally {
     fs.rmSync(temporary, { recursive: true, force: true });
   }
 }
 
-function hasMigrated(configHome) {
-  const file = path.join(configHome, 'systemd', 'user', 't3code.service.d', 'secrets-loader.conf');
-  try { return fs.readFileSync(file, 'utf8').startsWith(CONNECT_MIGRATION + '\n'); }
-  catch (error) { if (error.code === 'ENOENT') return false; throw error; }
+// The T3 launcher applies service.env *after* the wrapper. Remove stale client
+// overrides without reserializing unrelated settings, comments or secrets.
+function cleanServiceEnv(base, client) {
+  const file = path.join(base, 'service.env');
+  const previous = readOptional(file);
+  if (!previous) return;
+  const entries = parseEnv(previous);
+  const stale = Object.keys(client).filter(key => Object.hasOwn(entries, key) && entries[key] !== client[key]);
+  if (!stale.length) return;
+  const keyOf = line => /^\s*(?:export\s+)?(\w+)\s*=/.exec(line)?.[1];
+  const lines = previous.split('\n');
+  const removed = lines.filter(line => stale.includes(keyOf(line)));
+  const next = lines.filter(line => !stale.includes(keyOf(line))).join('\n');
+  for (const key of stale) delete entries[key];
+  if (!isDeepStrictEqual(entries, parseEnv(next))) {
+    throw new Error(`Could not safely remove conflicting T3 Connect settings from ${file}.`);
+  }
+  writeAtomic(file, next);
+  return () => {
+    const current = readOptional(file) ?? '';
+    if (current === next) return writeAtomic(file, previous);
+    // T3 can add LAN settings before an install fails. Keep those writes.
+    const present = parseEnv(current);
+    const restore = removed.filter(line => !Object.hasOwn(present, keyOf(line)));
+    if (restore.length) writeAtomic(file, [...restore, current].join('\n'));
+  };
 }
 
 function retireTestService(options) {
-  const result = run('systemctl', ['--user', 'show', LEGACY_CONNECT_UNIT, '--property=LoadState', '--value'], {
-    ...options, stdio: ['ignore', 'pipe', 'inherit'], encoding: 'utf8',
-  });
-  if (result.stdout.trim() === 'loaded') {
+  const state = run('systemctl', ['--user', 'show', LEGACY_CONNECT_UNIT, '--property=LoadState', '--value'],
+    { ...options, ...CAPTURE });
+  if (state.trim() === 'loaded') {
     run('systemctl', ['--user', 'disable', '--now', LEGACY_CONNECT_UNIT], options);
   }
 }
 
-export function setup({ platform = process.platform, env = process.env, execute = spawnSync } = {}) {
-  requireTaskPlatform('t3code:setup', ['linux'], platform, env);
+function prepare(task, { platform = process.platform, env = process.env, execute = spawnSync } = {}) {
+  requireTaskPlatform(task, ['linux'], platform, env);
   const home = env.HOME || os.homedir();
-  const configHome = env.XDG_CONFIG_HOME || path.join(home, '.config');
-  for (const file of ['service.sh', 'connect-env.sh']) {
-    fs.accessSync(path.join(configHome, 't3code', file), fs.constants.R_OK);
+  const config = env.XDG_CONFIG_HOME || path.join(home, '.config');
+  const wrapper = path.join(config, 't3code', 'service.sh');
+  const publicConfig = fs.readFileSync(path.join(config, 't3code', 'connect-env.sh'), 'utf8');
+  const client = parseEnv(publicConfig);
+  if (client.T3CODE_HOSTED_APP_URL !== DEPLOYMENT || !client.T3CODE_RELAY_URL ||
+      !client.T3CODE_CLERK_PUBLISHABLE_KEY?.startsWith('pk_live_') ||
+      !client.T3CODE_CLERK_CLI_OAUTH_CLIENT_ID || !client.T3CODE_CLERK_JWT_TEMPLATE) {
+    throw new Error('Missing production T3 Connect settings. Run chezmoi apply and retry.');
   }
-  const existingData = fs.existsSync(path.join(env.T3CODE_HOME || path.join(home, '.t3'), 'userdata'));
-  const launcher = installCli({ home, env, execute });
-  const result = run(launcher, ['status', '--json'], { execute, env, stdio: ['ignore', 'pipe', 'inherit'], encoding: 'utf8' });
-  let service;
-  try { service = JSON.parse(result.stdout).service; } catch { throw new Error('Could not read T3 service status.'); }
-  if (!service || typeof service.installed !== 'boolean' || service.supported !== true) {
-    throw new Error('Could not determine whether the T3 service is installed.');
-  }
-  if (service.otherBaseDir) throw new Error(`T3 service uses a different data directory: ${service.otherBaseDir}`);
-  if (!hasMigrated(configHome) && (service.installed || existingData)) {
-    // Use the old configuration so T3 can revoke the existing link and clear its local authorization.
-    run(launcher, ['connect', 'logout'], { execute, env });
-  }
-  if (!service.installed) run(launcher, ['service', 'install'], { execute, env });
-  installServiceOverride(configHome, launcher);
-  run('systemctl', ['--user', 'daemon-reload'], { execute, env });
-  run(launcher, ['service', 'restart'], { execute, env });
-  retireTestService({ execute, env });
-  console.log('T3 Code is configured for https://t3.r45.qzz.io. To link this machine, run mise run t3code:connect.');
-}
+  const fingerprint = createHash('sha256').update(publicConfig).update(fs.readFileSync(wrapper)).digest('hex');
+  const base = path.resolve(env.T3CODE_HOME || path.join(home, '.t3'));
+  const bin = path.resolve(env.T3CODE_INSTALL_BIN_DIR || path.join(home, '.local', 'bin'));
+  const launcher = path.join(bin, 't3');
+  const version = deployedVersion({ execute, env });
+  const options = { execute, env: { ...env, HOME: home, T3CODE_HOME: base, T3CODE_INSTALL_BIN_DIR: bin,
+    T3CODE_VERSION: version, T3CODE_CHANNEL: 'stable', NO_COLOR: '1' } };
+  delete options.env.T3CODE_RELEASE_BASE_URL;
+  const cli = (args, extra) => run('/bin/sh', [wrapper, launcher, ...args], { ...options, ...extra });
 
-export async function connect({ platform = process.platform, env = process.env, execute = spawnSync } = {}) {
-  requireTaskPlatform('t3code:connect', ['linux'], platform, env);
-  const home = env.HOME || os.homedir();
-  const configHome = env.XDG_CONFIG_HOME || path.join(home, '.config');
-  if (!hasMigrated(configHome)) throw new Error('Run mise run t3code:setup first.');
-  const wrapper = path.join(configHome, 't3code', 'service.sh');
-  const launcher = launcherPath(home, env);
-  const cli = (args, options = {}) =>
-    run('/bin/sh', [wrapper, launcher, 'connect', ...args], { execute, env, ...options });
+  // A launcher can be missing or behind a service updated from another device.
+  const stateFile = path.join(base, 'runtime', 'service-state.json');
+  const runtimeFile = path.join(base, 'userdata', 'server-runtime.json');
+  const selection = readOptional(stateFile);
+  const state = selection === undefined ? {} : json(selection, stateFile);
+  const runtime = json(readOptional(runtimeFile) ?? '{}', runtimeFile);
+  if (state?.update?.status === 'pending') throw new Error('A T3 service update is pending. Retry when it finishes.');
+  if (selection !== undefined) checkVersion(state?.activeVersion, version, stateFile);
+  if (runtime.serverVersion !== undefined) checkVersion(runtime.serverVersion, version, runtimeFile);
+
+  const cliVersion = () => stable(cli(['--version'], CAPTURE).trim().replace(/^t3 v/, ''), launcher);
+  const current = fs.existsSync(launcher) ? cliVersion() : undefined;
+  if (current) checkVersion(current, version, launcher);
+  if (current !== version) {
+    installCli(options);
+    if (!fs.existsSync(launcher)) throw new Error(`Official installer did not create ${launcher}.`);
+    if (cliVersion() !== version) throw new Error(`Official installer did not select T3 Code ${version}.`);
+  }
+
+  const override = path.join(config, 'systemd', 'user', 't3code.service.d', 'secrets-loader.conf');
+  const previous = readOptional(override);
+  const desired = [
+    CONNECT_MIGRATION,
+    `# Client configuration ${fingerprint}`,
+    '[Service]',
+    'ExecStart=',
+    `ExecStart=/bin/sh ${systemdArgument(wrapper)} ${systemdArgument(launcher)} __service-launcher`,
+    '',
+  ].join('\n');
+  const changed = previous !== desired;
+  const existingData = fs.existsSync(path.join(base, 'userdata'));
+  const restart = () => cli(['service', 'restart'], { timeout: 180_000 });
+  const restoreEnv = cleanServiceEnv(base, { ...client, T3CODE_CHANNEL: 'stable', T3CODE_VERSION: version });
+  const clientChanged = changed || Boolean(restoreEnv);
+  const refreshed = clientChanged || state.activeVersion !== version ||
+    (runtime.serverVersion !== undefined && runtime.serverVersion !== version);
+  try {
+    if (changed) writeAtomic(override, desired);
+    // This command reconciles the selected runtime, refuses another T3 home
+    // and starts the unit only when needed. It does not open SQLite. Status
+    // queries with a new CLI must wait until the old server has let go.
+    cli(['service', 'install'], { timeout: INSTALLER_TIMEOUT });
+    if (state.activeVersion === version && refreshed) restart();
+    const service = json(cli(['status', '--json'], CAPTURE), 'T3 service status')?.service;
+    if (service?.otherBaseDir) throw new Error(`T3 service uses a different data directory: ${service.otherBaseDir}`);
+    if (service?.supported !== true || service.installed !== true || service.installedVersion !== version) {
+      throw new Error(`Could not confirm the T3 Code ${version} service. Check t3 service status and retry.`);
+    }
+  } catch (error) {
+    restoreEnv?.();
+    if (changed && readOptional(override) === desired) {
+      if (previous === undefined) fs.rmSync(override, { force: true });
+      else writeAtomic(override, previous);
+    }
+    throw error;
+  }
+  retireTestService(options);
   const status = () => {
-    const { stdout } = cli(['status', '--json'], {
-      stdio: ['ignore', 'pipe', 'inherit'], encoding: 'utf8', timeout: 35_000,
-    });
-    let state;
-    try { state = JSON.parse(stdout); } catch { throw new Error('Could not read T3 Connect status.'); }
-    if (typeof state?.linked !== 'boolean' || typeof state.revoked !== 'boolean' ||
-        typeof state.desired !== 'boolean') {
+    const result = json(cli(['connect', 'status', '--json'], CAPTURE), 'T3 Connect status');
+    if (typeof result?.linked !== 'boolean' || typeof result.revoked !== 'boolean' ||
+        typeof result.desired !== 'boolean' || (result.relayUrl != null && typeof result.relayUrl !== 'string')) {
       throw new Error('Could not determine whether T3 Connect is linked.');
     }
-    return state;
+    return result;
   };
+  let link;
+  if (task === 't3code:connect' || (existingData && clientChanged)) {
+    link = status();
+    const foreign = link.relayUrl && new URL(link.relayUrl).origin !== new URL(client.T3CODE_RELAY_URL).origin;
+    if (foreign || (!link.linked && link.authenticated === true && clientChanged)) {
+      console.log('Migrating the previous T3 Connect sign-in to the self-hosted deployment.');
+      cli(['connect', 'logout']);
+      link = status();
+    }
+  }
+  console.log(`T3 Code ${version} is configured for ${DEPLOYMENT}.`);
+  return { cli, link, status, restart, refreshed };
+}
+
+export function setup(options) {
+  prepare('t3code:setup', options);
+  console.log('To link this machine, run mise run t3code:connect.');
+}
+
+export async function connect(options) {
+  const { cli, link, status, restart, refreshed } = prepare('t3code:connect', options);
   const reachable = state => state.linked && !state.revoked && state.reachability?.status === 'reachable';
   const waitForLink = async () => {
     const deadline = Date.now() + 60_000;
@@ -148,18 +244,19 @@ export async function connect({ platform = process.platform, env = process.env, 
     return state;
   };
 
-  let state = status();
+  let state = link;
   if (!reachable(state)) {
     if (!state.revoked) {
-      if (!state.desired || !state.linked) cli(['link', '--headless']);
-      run(launcher, ['service', 'restart'], { execute, env });
+      const needsLink = !state.desired || !state.linked;
+      if (needsLink) cli(['connect', 'link', '--headless'], { timeout: INSTALLER_TIMEOUT });
+      if (needsLink || !refreshed) restart();
       state = await waitForLink();
     }
     if (state.revoked) {
       console.log('This machine was removed from T3 Connect. Sign in again to register it.');
-      cli(['logout']);
-      cli(['link', '--headless']);
-      run(launcher, ['service', 'restart'], { execute, env });
+      cli(['connect', 'logout']);
+      cli(['connect', 'link', '--headless'], { timeout: INSTALLER_TIMEOUT });
+      restart();
       state = await waitForLink();
     }
   }
@@ -167,7 +264,7 @@ export async function connect({ platform = process.platform, env = process.env, 
     const reason = state.revoked ? 'The relay revoked the link.' : state.reachability?.reason;
     throw new Error(`T3 Connect could not verify that this machine is reachable. ${reason || 'Check the T3 Code service and retry.'}`);
   }
-  console.log('This machine is reachable through https://t3.r45.qzz.io.');
+  console.log(`This machine is reachable through ${DEPLOYMENT}.`);
 }
 
 if (process.argv[1] && path.resolve(process.argv[1]) === fileURLToPath(import.meta.url)) {

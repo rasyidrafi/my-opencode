@@ -45,7 +45,7 @@ Task definitions, arguments, and platform matrices live in [`.chezmoidata/mise.j
 | `opencode:setup` | linux | Install OpenCode globally with npm |
 | `openchamber:setup` / `openchamber:uninstall` | linux | Install OpenCode and OpenChamber and manage startup (port `3563` with an Nginx proxy on `3000`) |
 | `zcode:setup` | linux | Install the latest ZCode Desktop and ACP server versions on Debian-family amd64 or arm64, only when outdated; open ZCode and sign in to use its account |
-| `t3code:setup` / `t3code:connect` / `t3code:uninstall` | linux | Configure the T3 Code service for self-hosted Connect, link the machine, or remove the service |
+| `t3code:setup` / `t3code:connect` / `t3code:uninstall` | linux | Sync T3 Code with the self-hosted stable release, link or verify the machine, or remove the service |
 | `muse:setup` | linux | Install or update Meta's Muse Code CLI natively into `~/.local/bin` |
 | `agy:setup` | linux | Install or update Google's Antigravity CLI natively into `~/.local/bin` |
 | `dsh:setup` / `dsh:uninstall` | linux | Install DeepSeek harness globally with npm and its ACP bridge into the `acp` profile; offer to add DeepSeek to a detected T3 Code installation on Linux (`--yes` accepts). Rerun after changing Node versions. Uninstall removes the npm package, all `~/.dsh` state, and the T3 Code registration. |
@@ -72,7 +72,7 @@ Task definitions, arguments, and platform matrices live in [`.chezmoidata/mise.j
 
 - **Codex**: `mise run codex:setup` installs Codex into the active Node installation’s npm global prefix if missing or outdated and updates and starts its app-server daemon; when already current, it skips reinstalling. Run it again after changing Node versions, or to pick up a newer Codex version.
 
-- **T3 Code**: On each Linux machine, apply the dotfiles and run `mise run t3code:setup`. The first migration signs out the old T3 Connect account and keeps the existing T3 Code data and provider settings. Then run `mise run t3code:connect` and complete the device sign-in with the same account you use at [t3.r45.qzz.io](https://t3.r45.qzz.io). The service loads RawRoute credentials from that machine's managed secrets.
+- **T3 Code**: On each Linux machine, apply the dotfiles and run `mise run t3code:setup` for the service or `mise run t3code:connect` to also link or verify the machine. If prompted, sign in with the account you use at [t3.r45.qzz.io](https://t3.r45.qzz.io). Rerun either task to pick up the exact stable release in [version.json](https://t3.r45.qzz.io/version.json). Both stop if the release is unavailable, invalid or older than the local version. Updates keep the machine identity, data, provider settings and working self-hosted link. The service loads RawRoute credentials from managed secrets.
 
 - **OpenCode & OpenChamber**: Run `mise run opencode:setup` for the CLI only, or `mise run openchamber:setup` for both. Both install the latest npm packages into the active Node installation's global prefix only when missing or outdated; rerun setup after a Node upgrade or to check for a newer version. On Linux, OpenChamber requires Nginx and exposes a loopback proxy on port `3000` (upstream `3563`); passwordless access through Tailscale relies on tailnet access controls.
   - Agent profiles (`build` default, `general`, `explore`, `reviewer`; `plan` disabled) are generated from [`dot_config/opencode/plugins/my-opencode/agent-policy.json`](dot_config/opencode/plugins/my-opencode/agent-policy.json).
