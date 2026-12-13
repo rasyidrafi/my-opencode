@@ -76,7 +76,7 @@ function machine(t, { customPaths = false } = {}) {
     assert.equal(options.env.T3CODE_VERSION, m.release);
     assert.equal(options.env.T3CODE_CHANNEL, 'stable');
     assert.equal(options.env.T3CODE_HOME, base);
-    assert.equal(options.env.T3CODE_INSTALL_BIN_DIR, path.dirname(launcher));
+    assert.equal(options.env.T3CODE_INSTALL_BIN_DIR, customPaths ? path.dirname(launcher) : undefined);
     assert.ok(!Object.hasOwn(options.env, 'T3CODE_RELEASE_BASE_URL'));
     if (command === 'sh') {
       calls.push('install CLI');
@@ -142,6 +142,17 @@ test('setup installs exactly the deployed stable CLI and service and skips chang
   assert.equal(fs.statSync(m.override).ino, before.ino);
   assert.equal(m.activations, 1);
   assert.equal(m.env.T3CODE_CHANNEL, 'nightly');
+});
+
+test('the default install path does not change a current systemd unit on repeated runs', async t => {
+  const m = machine(t);
+  setup(m.options);
+  m.env.T3CODE_INSTALL_BIN_DIR = path.dirname(m.launcher);
+  m.links.push(reachable);
+  m.calls.length = 0;
+  await connect(m.options);
+  assert.equal(m.activations, 1);
+  assert.deepEqual(m.calls, ['version.json', '--version', 'service install', 'status --json', 'connect status --json']);
 });
 
 test('both tasks follow later deployments before SQLite queries and preserve machine state and links', async t => {

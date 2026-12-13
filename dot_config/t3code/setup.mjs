@@ -138,11 +138,15 @@ function prepare(task, { platform = process.platform, env = process.env, execute
   }
   const fingerprint = createHash('sha256').update(publicConfig).update(fs.readFileSync(wrapper)).digest('hex');
   const base = path.resolve(env.T3CODE_HOME || path.join(home, '.t3'));
-  const bin = path.resolve(env.T3CODE_INSTALL_BIN_DIR || path.join(home, '.local', 'bin'));
+  const defaultBin = path.resolve(home, '.local', 'bin');
+  const bin = path.resolve(env.T3CODE_INSTALL_BIN_DIR || defaultBin);
   const launcher = path.join(bin, 't3');
   const version = deployedVersion({ execute, env });
   const options = { execute, env: { ...env, HOME: home, T3CODE_HOME: base, T3CODE_INSTALL_BIN_DIR: bin,
     T3CODE_VERSION: version, T3CODE_CHANNEL: 'stable', NO_COLOR: '1' } };
+  // T3 compares the rendered systemd unit byte for byte. Injecting the implicit
+  // default adds an Environment line and queues a service update on every run.
+  if (bin === defaultBin) delete options.env.T3CODE_INSTALL_BIN_DIR;
   delete options.env.T3CODE_RELEASE_BASE_URL;
   const cli = (args, extra) => run('/bin/sh', [wrapper, launcher, ...args], { ...options, ...extra });
 
