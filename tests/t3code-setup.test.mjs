@@ -133,7 +133,7 @@ test('launches the service and link command with the self-hosted config and mana
 [ "$T3CODE_HOSTED_APP_URL" = https://t3.r45.qzz.io ] &&
 [ "$T3CODE_RELAY_URL" = https://relay.r45.qzz.io ] &&
 [ "$T3CODE_CLERK_JWT_TEMPLATE" = t3-relay ] &&
-[ -n "$T3CODE_CLERK_PUBLISHABLE_KEY" ] &&
+case "$T3CODE_CLERK_PUBLISHABLE_KEY" in pk_live_*) true ;; *) false ;; esac &&
 [ -n "$T3CODE_CLERK_CLI_OAUTH_CLIENT_ID" ] || exit 1
 printf '%s\\n' "$@"
 `, { mode: 0o755 });
