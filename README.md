@@ -41,6 +41,7 @@ Task definitions, arguments, and platform matrices live in [`.chezmoidata/mise.j
 | Task | Platforms | Purpose |
 | --- | --- | --- |
 | `provider:default` / `provider:local` | linux | Switch Codex, OpenCode, and the DSH ACP profile between RawRoute endpoints |
+| `capy:setup` | linux | Install or update the Capy Dock CLI, pair this machine, and run it as a systemd user service |
 | `codex:setup` | linux | Install Codex with npm if missing or outdated and update and start the app-server daemon |
 | `opencode:setup` | linux | Install OpenCode globally with npm |
 | `openchamber:setup` / `openchamber:uninstall` | linux | Install OpenCode and OpenChamber and manage startup (port `3563` with an Nginx proxy on `3000`) |
@@ -69,6 +70,8 @@ Task definitions, arguments, and platform matrices live in [`.chezmoidata/mise.j
 | `tailscale:setup` | linux | Connect/switch existing Tailscale client to `qilin-elver.ts.net` |
 
 ## AI Tools, Providers & Skills
+
+- **Capy Dock**: `mise run capy:setup` installs or updates the [Capy Dock CLI](https://docs.capy.ai/dock) when its release differs from [the published version](https://downloads.capy.ai/stable/dock/latest), runs `capy dock` once so you can approve the pairing code, then installs the `capy-dock.service` systemd user unit and restarts it when it was already running. It never touches your shell profiles: `~/.capy/bin` joins `PATH` through `shell:setup`. Apply the dotfiles first, because the unit runs through [`dot_config/capy/executable_service.sh`](dot_config/capy/executable_service.sh), deployed as `~/.config/capy/service.sh`, which sources `~/.config/shell/env.sh` so the dock inherits the managed `PATH` and secrets instead of the systemd user manager's bare environment; the [`10-my-opencode-env.conf`](dot_config/systemd/user/capy-dock.service.d/10-my-opencode-env.conf) drop-in points the unit at that wrapper.
 
 - **Codex**: `mise run codex:setup` installs Codex into the active Node installation’s npm global prefix if missing or outdated and updates and starts its app-server daemon; when already current, it skips reinstalling. Run it again after changing Node versions, or to pick up a newer Codex version.
 

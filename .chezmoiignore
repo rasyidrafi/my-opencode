@@ -1,6 +1,5 @@
 AGENTS.md
 README.md
-IMPROVEMENT-PROPOSAL.md
 .gitmodules
 external
 external/**
@@ -48,5 +47,6 @@ userscripts/**
 .config/rawroute/local-enabled
 .config/rawroute/.switch.lock
 
+.config/capy/*.test.mjs
 .config/codex/*.test.mjs
 .config/my-opencode/*.test.mjs

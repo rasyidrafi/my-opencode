@@ -5,11 +5,13 @@ _my_shell_data=${MISE_DATA_DIR:-${XDG_DATA_HOME:-$HOME/.local/share}/mise}
 _my_shell_bin=
 _my_shell_local=
 _my_shell_shims=
+_my_shell_capy=
 _my_shell_managed=
 if [ -d "$HOME/bin" ]; then _my_shell_bin=$HOME/bin; fi
 if [ -d "$HOME/.local/bin" ]; then _my_shell_local=$HOME/.local/bin; fi
 if [ -d "$_my_shell_data/shims" ]; then _my_shell_shims=$_my_shell_data/shims; fi
-for _my_shell_dir in "$_my_shell_bin" "$_my_shell_local" "$_my_shell_shims"; do
+if [ -d "$HOME/.capy/bin" ]; then _my_shell_capy=$HOME/.capy/bin; fi
+for _my_shell_dir in "$_my_shell_bin" "$_my_shell_local" "$_my_shell_shims" "$_my_shell_capy"; do
     if [ -n "$_my_shell_dir" ]; then
         _my_shell_managed=${_my_shell_managed:+$_my_shell_managed:}$_my_shell_dir
     fi
@@ -39,6 +41,7 @@ if [ -n "$_my_shell_managed" ]; then
             if [ -n "$_my_shell_bin" ] && [ "$_my_shell_entry" = "$_my_shell_bin" ]; then _my_shell_is_managed=yes; fi
             if [ -n "$_my_shell_local" ] && [ "$_my_shell_entry" = "$_my_shell_local" ]; then _my_shell_is_managed=yes; fi
             if [ -n "$_my_shell_shims" ] && [ "$_my_shell_entry" = "$_my_shell_shims" ]; then _my_shell_is_managed=yes; fi
+            if [ -n "$_my_shell_capy" ] && [ "$_my_shell_entry" = "$_my_shell_capy" ]; then _my_shell_is_managed=yes; fi
             if [ "$_my_shell_is_managed" = yes ]; then
                 _my_shell_found=yes
             elif [ "$_my_shell_found" = yes ]; then
@@ -60,6 +63,6 @@ if [ -n "$_my_shell_managed" ]; then
     export PATH
 fi
 
-unset _my_shell_data _my_shell_bin _my_shell_local _my_shell_shims _my_shell_managed
+unset _my_shell_data _my_shell_bin _my_shell_local _my_shell_shims _my_shell_capy _my_shell_managed
 unset _my_shell_rest _my_shell_before _my_shell_before_set _my_shell_after _my_shell_after_set
 unset _my_shell_found _my_shell_more _my_shell_entry _my_shell_is_managed _my_shell_dir

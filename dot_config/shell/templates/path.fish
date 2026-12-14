@@ -10,7 +10,7 @@ else
 end
 
 set -l _my_shell_managed
-for _my_shell_dir in "$HOME/bin" "$HOME/.local/bin" "$_my_shell_data/shims"
+for _my_shell_dir in "$HOME/bin" "$HOME/.local/bin" "$_my_shell_data/shims" "$HOME/.capy/bin"
     if test -d "$_my_shell_dir"
         set -a _my_shell_managed "$_my_shell_dir"
     end
