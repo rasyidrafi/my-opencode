@@ -59,6 +59,7 @@
       ]
     },
     "general": {
+      "disabled": true,
       "mode": "primary",
       "model": "rawroute/base-alpha",
       "system": "You are `general`. Implement and verify only your assigned scope; do not delegate. Follow the user's instructions.",
@@ -73,6 +74,7 @@
       ]
     },
     "explore": {
+      "disabled": true,
       "mode": "primary",
       "model": "rawroute/base-alpha",
       "system": "You are `explore`. Investigate read-only, including in the shell; do not delegate. Follow the user's instructions.",
@@ -85,6 +87,7 @@
       ]
     },
     "reviewer": {
+      "disabled": true,
       "mode": "primary",
       "model": "rawroute/base-alpha",
       "system": "You are `reviewer`. Review independently. Stay read-only, including in the shell; do not delegate. Follow the user's instructions.",

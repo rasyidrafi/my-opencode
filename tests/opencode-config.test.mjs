@@ -262,6 +262,7 @@ test('agent files replace local permission overrides with the managed policy', t
       .map(action => ({ action, resource: '*', effect: 'allow' })),
   ]);
   for (const name of ['general', 'explore', 'reviewer']) {
+    assert.equal(agent(name).disabled, true);
     assert.equal(agent(name).mode, 'primary');
     const actions = name === 'general' ? ['shell', 'patch', 'edit', 'skill', 'read', 'external_directory'] : ['read', 'shell', 'skill', 'external_directory'];
     assert.deepEqual(agent(name).permissions, [
