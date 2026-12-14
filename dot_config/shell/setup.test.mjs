@@ -487,6 +487,21 @@ test('recognizes the legacy inline file guard in interactive Bash login delegati
   assert.equal(fs.readFileSync(path.join(home, 'rc-count'), 'utf8'), 'x');
 }));
 
+test('preserves interactive readable-file delegation after an empty legacy loader', () => fixture((home, write) => {
+  const block = 'if [ -n "${BASH_VERSION-}" ]; then\n    :\n    case $- in\n        *i*) [ -r "$HOME/.bashrc" ] && . "$HOME/.bashrc" ;;\n    esac\nfi\n';
+  write('.profile', block);
+  write('.bashrc', 'printf x >> "$HOME/rc-count"\n');
+  setup({ home, env: {} });
+  assert.ok(fs.readFileSync(path.join(home, '.profile'), 'utf8').includes(block));
+  assert.deepEqual(setup({ home, env: {} }).changed, []);
+  for (const interactive of [false, true]) {
+    const r = runBash(home, ['--noprofile', '--norc', ...(interactive ? ['-i'] : []), '-c'], '. "$HOME/.profile"');
+    assert.equal(r.status, 0, r.stderr);
+    if (!interactive) assert.equal(fs.existsSync(path.join(home, 'rc-count')), false);
+  }
+  assert.equal(fs.readFileSync(path.join(home, 'rc-count'), 'utf8'), 'x');
+}));
+
 test('compatibility profile with a custom condition is still refused before writes', () => fixture((home, write) => {
   const profile = previousInteractiveProfile.replace('case $- in', 'case $CUSTOM in');
   write('.profile', profile);
