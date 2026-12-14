@@ -332,13 +332,16 @@ test('RawRoute includes managed models with configured names and limits, without
   const { apply, read } = fixture(t);
   apply();
   const models = JSON.parse(read('opencode.json')).providers.rawroute.models;
-  assert.deepEqual(Object.keys(models).sort(), ['base-alpha', 'base-beta', 'base-charlie', 'base-flash', 'base-pro']);
+  assert.deepEqual(Object.keys(models).sort(), ['base-alpha', 'base-beta', 'base-charlie', 'base-flash', 'base-pro', 'gpt-base', 'gpt-core', 'gpt-peak']);
   for (const [id, name, context, output, input] of [
     ['base-alpha', 'Base Alpha', 512000, 128000, ['text', 'image', 'pdf']],
     ['base-beta', 'Base Beta', 272000, 128000, ['text', 'image', 'pdf']],
     ['base-charlie', 'Base Charlie', 272000, 128000, ['text', 'image', 'pdf']],
     ['base-flash', 'Base Flash', 512000, 128000, ['text', 'image', 'pdf']],
     ['base-pro', 'Base Pro', 272000, 128000, ['text', 'image', 'pdf']],
+    ['gpt-base', 'GPT Base', 512000, 128000, ['text', 'image', 'pdf']],
+    ['gpt-core', 'GPT Core', 272000, 128000, ['text', 'image', 'pdf']],
+    ['gpt-peak', 'GPT Peak', 272000, 128000, ['text', 'image', 'pdf']],
   ]) {
     assert.equal(models[id].name, name);
     assert.deepEqual(models[id].limit, { context, output });
@@ -366,9 +369,9 @@ test('applying removes retired RawRoute and OAI alias models without removing ot
       spark: { name: 'Retired model' },
       cipher: { name: 'Retired model' },
       'base-dawn': { name: 'Retired Base Dawn', limit: { context: 512000, output: 65536 } },
-      'gpt-base': { name: 'Retired GPT Base' },
-      'gpt-core': { name: 'Retired GPT Core' },
-      'gpt-peak': { name: 'Retired GPT Peak' },
+      'gpt-base': { name: 'Stale GPT Base', limit: { context: 1000000, output: 131072 } },
+      'gpt-core': { name: 'Stale GPT Core' },
+      'gpt-peak': { name: 'Stale GPT Peak' },
       'base-flash': { name: 'Retired Base Flash', limit: { context: 1000000, output: 131072 } },
       'base-cat': { name: 'Retired Base Cat', limit: { context: 1048576, output: 262144 } },
       'base-half': { name: 'Retired Base Half', limit: { context: 500000, output: 128000 } },
@@ -387,13 +390,17 @@ test('applying removes retired RawRoute and OAI alias models without removing ot
   assert.ok(!Object.hasOwn(models, 'spark'));
   assert.ok(!Object.hasOwn(models, 'cipher'));
   assert.ok(!Object.hasOwn(models, 'base-dawn'));
-  assert.ok(!Object.hasOwn(models, 'gpt-base'));
-  assert.ok(!Object.hasOwn(models, 'gpt-core'));
-  assert.ok(!Object.hasOwn(models, 'gpt-peak'));
-  // Base Flash is managed for OpenCode now, so the stale local entry is
-  // replaced with the managed name and limits instead of being removed.
+  // Base Flash and the GPT models are managed for OpenCode now, so stale
+  // local entries are replaced with the managed names and limits instead
+  // of being removed.
   assert.equal(models['base-flash'].name, 'Base Flash');
   assert.deepEqual(models['base-flash'].limit, { context: 512000, output: 128000 });
+  assert.equal(models['gpt-base'].name, 'GPT Base');
+  assert.deepEqual(models['gpt-base'].limit, { context: 512000, output: 128000 });
+  assert.equal(models['gpt-core'].name, 'GPT Core');
+  assert.deepEqual(models['gpt-core'].limit, { context: 272000, output: 128000 });
+  assert.equal(models['gpt-peak'].name, 'GPT Peak');
+  assert.deepEqual(models['gpt-peak'].limit, { context: 272000, output: 128000 });
   assert.ok(!Object.hasOwn(models, 'base-cat'));
   assert.ok(!Object.hasOwn(models, 'base-half'));
   assert.ok(!Object.hasOwn(models, 'base-lite'));
@@ -411,7 +418,7 @@ test('applying migrates retired RawRoute OAI selections without changing unrelat
     small_model: 'rawroute/oai-core',
     agents: {
       customRawroute: { model: 'rawroute/oai-peak#low', description: 'rawroute/oai-core is mentioned here' },
-      retiredCore: { model: 'rawroute/gpt-core#high' },
+      restoredCore: { model: 'rawroute/gpt-core#high' },
       custom: { model: 'custom/provider-model' },
       unrelated: { model: 'custom/rawroute/oai-core' },
     },
@@ -423,14 +430,14 @@ test('applying migrates retired RawRoute OAI selections without changing unrelat
 
   const first = apply();
   const config = JSON.parse(read('opencode.json'));
-  assert.equal(config.model, 'rawroute/base-alpha#high');
-  assert.equal(config.small_model, 'rawroute/base-alpha');
-  assert.equal(config.agents.customRawroute.model, 'rawroute/base-alpha#low');
-  assert.equal(config.agents.retiredCore.model, 'rawroute/base-alpha#high');
+  assert.equal(config.model, 'rawroute/gpt-base#high');
+  assert.equal(config.small_model, 'rawroute/gpt-core');
+  assert.equal(config.agents.customRawroute.model, 'rawroute/gpt-peak#low');
+  assert.equal(config.agents.restoredCore.model, 'rawroute/gpt-core#high');
   assert.equal(config.agents.customRawroute.description, local.agents.customRawroute.description);
   assert.equal(config.agents.custom.model, 'custom/provider-model');
   assert.equal(config.agents.unrelated.model, 'custom/rawroute/oai-core');
-  assert.equal(config.agent.legacy.model, 'rawroute/base-alpha#medium');
+  assert.equal(config.agent.legacy.model, 'rawroute/gpt-core#medium');
   assert.equal(config.prompt, 'rawroute/oai-base');
   assert.equal(config.extra.selection, 'rawroute/oai-peak');
   assert.deepEqual(apply(), first);

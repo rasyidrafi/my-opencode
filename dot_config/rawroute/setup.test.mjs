@@ -46,8 +46,8 @@ test('Base Flash matches Base Alpha and is shared by DSH and OpenCode', () => {
   assert.deepEqual(harnesses, ['dsh', 'opencode']);
   assert.deepEqual(capabilities, alphaCapabilities);
   assert.deepEqual(catalog['base-pro'], { ...catalog['base-flash'], name: 'Base Pro', context: 272000 });
-  assert.deepEqual(Object.keys(modelsFor('dsh')).sort(), ['base-flash', 'base-pro']);
-  assert.deepEqual(Object.keys(modelsFor('opencode')).sort(), ['base-alpha', 'base-beta', 'base-charlie', 'base-flash', 'base-pro']);
+  assert.deepEqual(Object.keys(modelsFor('dsh')).sort(), ['base-flash', 'base-pro', 'gpt-base', 'gpt-core', 'gpt-peak']);
+  assert.deepEqual(Object.keys(modelsFor('opencode')).sort(), ['base-alpha', 'base-beta', 'base-charlie', 'base-flash', 'base-pro', 'gpt-base', 'gpt-core', 'gpt-peak']);
 });
 
 test('dry-run validates ownership but writes no configs, marker or lock', () => fixture(args => {

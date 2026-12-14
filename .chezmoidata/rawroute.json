@@ -97,6 +97,66 @@
           "dsh",
           "opencode"
         ]
+      },
+      "gpt-base": {
+        "name": "GPT Base",
+        "input": [
+          "text",
+          "image",
+          "pdf"
+        ],
+        "output": [
+          "text"
+        ],
+        "tools": true,
+        "temperature": true,
+        "reasoning": true,
+        "context": 512000,
+        "maxOutput": 128000,
+        "harnesses": [
+          "dsh",
+          "opencode"
+        ]
+      },
+      "gpt-core": {
+        "name": "GPT Core",
+        "input": [
+          "text",
+          "image",
+          "pdf"
+        ],
+        "output": [
+          "text"
+        ],
+        "tools": true,
+        "temperature": true,
+        "reasoning": true,
+        "context": 272000,
+        "maxOutput": 128000,
+        "harnesses": [
+          "dsh",
+          "opencode"
+        ]
+      },
+      "gpt-peak": {
+        "name": "GPT Peak",
+        "input": [
+          "text",
+          "image",
+          "pdf"
+        ],
+        "output": [
+          "text"
+        ],
+        "tools": true,
+        "temperature": true,
+        "reasoning": true,
+        "context": 272000,
+        "maxOutput": 128000,
+        "harnesses": [
+          "dsh",
+          "opencode"
+        ]
       }
     }
   }
