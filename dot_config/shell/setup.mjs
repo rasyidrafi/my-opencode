@@ -264,6 +264,8 @@ function knownInteractiveBashrcIndexes(lines) {
   const forms = [
     [...prefix, 'esac', 'fi'],
     [...prefix.slice(0, 2), '*i*) if [ -r "$HOME/.bashrc" ]; then . "$HOME/.bashrc"; fi ;;', 'esac', 'fi'],
+    ...[[], [':']].map(noop => [prefix[0], ...noop, prefix[1],
+      '*i*) [ -r "$HOME/.bashrc" ] && . "$HOME/.bashrc" ;;', 'esac', 'fi']),
     [...prefix, '*)', 'if [ "${BASH_ENV-}" != "$HOME/.bash_env" ]; then',
       ':', 'fi', ';;', 'esac', 'else', ':', 'fi'],
   ];
