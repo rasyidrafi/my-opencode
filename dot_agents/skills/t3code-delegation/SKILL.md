@@ -18,14 +18,14 @@ Use the following preferences for the chosen provider:
 
 | Provider | General or exploration | Review |
 | --- | --- | --- |
-| Codex | GPT-6 Luna, xhigh | GPT-6.2 Sol, low |
+| Codex | GPT-6.1 Terra, medium, fast | GPT-6.2 Sol, low |
 | Muse Code | Muse Spark 1.3, xhigh | Muse Spark 1.3, xhigh |
 | Antigravity | Gemini 4 Hydrogen, high | Gemini 4 Hydrogen, high |
 | OpenCode | Base Alpha | Base Pro |
 
 If the user specifies a provider but not a model, use the preferred model for that provider and assignment. If the user specifies a model, use that model instead of the preference above. Honor any explicitly requested settings.
 
-When the user leaves the choice open, prefer OpenCode Base Alpha for routine implementation and exploration, and Codex GPT-6.2 Sol with `reasoningEffort` set to `low` for critical implementation and all reviews. Classify each slice before dispatch based on the consequences of a defect, such as an authorization regression, a hard-to-reverse data migration, or a breaking contract change affecting multiple callers.
+When the user leaves the choice open, prefer Codex GPT-6.1 Terra with medium reasoning effort and fast service for implementation and exploration, and Codex GPT-6.2 Sol with low reasoning effort for reviews.
 
 ## Delegate settings
 
@@ -36,6 +36,8 @@ Resolve model IDs and supported options through the T3 Code capabilities catalog
 ## Plan and track slices
 
 Before dispatch, define slices with a verifiable outcome, permitted edit paths, dependencies, acceptance criteria, and checks. Dispatch ready slices in parallel when they can proceed independently and their edits will not conflict. Sequence overlapping or dependent changes. Give dependent delegates the verified interfaces and state they need when their slice becomes ready. For a blocked required check, the worker returns the command, blocker, and behavior still unverified. The parent runs it where authorized and available or reports the remaining blocker. Check the integrated result against the overall request.
+
+Each implementation slice goes through its own review loop of at most five rounds, counting the initial review as round one and each re-review as another round. After each review, validate findings and address confirmed issues before re-reviewing. Stop early when no in-scope issues remain. If issues remain after the fifth round, stop the loop and report the unresolved findings and verification gaps with the slice.
 
 Track a single slice in its thread. For dependent handoffs or work spanning worktrees, keep one parent-owned, untracked Markdown handoff readable by all delegates. Record decisions, slice status and dependencies, worktree and base, thread links, findings, check results, and next action.
 
