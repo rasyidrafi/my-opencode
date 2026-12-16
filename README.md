@@ -47,8 +47,8 @@ Task definitions, arguments, and platform matrices live in [`.chezmoidata/mise.j
 | `openchamber:setup` / `openchamber:uninstall` | linux | Install OpenCode and OpenChamber and manage startup (port `3563` with an Nginx proxy on `3000`) |
 | `zcode:setup` | linux | Install the latest ZCode Desktop and ACP server versions on Debian-family amd64 or arm64, only when outdated; open ZCode and sign in to use its account |
 | `t3code:setup` / `t3code:connect` / `t3code:uninstall` | linux | Install the official T3 Code CLI for the deployment's release train, link or verify the machine on the self-hosted relay, or remove the service |
-| `muse:setup` | linux | Install or update Meta's Muse Code CLI natively into `~/.local/bin` |
 | `agy:setup` | linux | Install or update Google's Antigravity CLI natively into `~/.local/bin` |
+| `muse:uninstall` | linux | Remove Muse Code from `~/.local/bin` and delete its local settings, credentials, and sessions (no sudo) |
 | `dsh:setup` / `dsh:uninstall` | linux | Install DeepSeek harness globally with npm and its ACP bridge into the `acp` profile; offer to add DeepSeek to a detected T3 Code installation on Linux (`--yes` accepts). Rerun after changing Node versions. Uninstall removes the npm package, all `~/.dsh` state, and the T3 Code registration. |
 | `playwriter:setup` / `playwriter:uninstall` | linux | Start or restart the Playwriter relay daemon, or stop it |
 | `cua:setup` | linux | Install or update Cua Driver and enable its graphical systemd user service |
@@ -86,9 +86,8 @@ Task definitions, arguments, and platform matrices live in [`.chezmoidata/mise.j
   - `provider:default` uses `RAWROUTE_BASE_URL` / `RAWROUTE_API_KEY`; `provider:local` uses `RAWROUTE_LOCAL_BASE_URL` / `RAWROUTE_LOCAL_API_KEY`.
   - Both tasks use the source checkout from the machine's Chezmoi configuration.
   - DSH's `acp` profile receives its allowed models from the catalog. Launch it with `node ~/.config/dsh/acp.mjs` to open sessions on RawRoute. The launcher forwards ACP MCP server registrations (such as T3 Code's) to the bridge unchanged, and DSH's MCP resource tools stay enabled. The initial model is `base-flash` unless `DSH_MODEL` is set. Restart an existing DSH process after switching endpoints. DSH stored credentials take precedence over environment variables. The pi-ai adapter supports text and image input.
-- **Muse Code**: Chezmoi sets `agents.execution_capacity` to `1` in `~/.config/muse/settings.json`, seeding the required `schema_version` when missing and preserving other settings.
 - **Skills & Userscripts**:
-  - Shared skills are deployed under `~/.agents/skills/` (`whatsapp`, `filen-s3`, `you-search`, `computer-use`, `browser-use`, `t3code-delegation`, `opensrc`, `classification`). When `~/workspace` exists, `chezmoi apply` also symlinks each of them into `~/workspace/custom-skills/` so Meta's Muse personal agent can list them; the originals stay in `~/.agents/skills/`.
+  - Shared skills are deployed under `~/.agents/skills/` (`whatsapp`, `filen-s3`, `you-search`, `computer-use`, `browser-use`, `t3code-delegation`, `opensrc`, `classification`). When `~/workspace` exists, `chezmoi apply` also symlinks them into `~/workspace/custom-skills/`.
   - The WhatsApp skill reads ingested history from Turso using `WHATSAPP_DB_URL` and a read-only `WHATSAPP_DB_AUTH_TOKEN`; Bun downloads its pinned client on first use. It uses GOWA for messaging and account operations.
   - Opt-in skills (`ask-bun`, `ask-docker`) live in [`dot_local/share/my-opencode/optional-skills/`](dot_local/share/my-opencode/optional-skills): install via `mise run skills:install -- ask-bun --global` or `--project /abs/path`.
   - [`userscripts/popup-guard.user.js`](userscripts/popup-guard.user.js) is an opt-in Violentmonkey script with per-host `Off` / `Balanced` / `Strict` / `Allow` popup controls.

@@ -234,9 +234,9 @@
         ]
       },
       {
-        "name": "muse:setup",
-        "description": "Install or update Meta's Muse Code CLI natively via its official installer",
-        "script": "muse/setup.mjs",
+        "name": "muse:uninstall",
+        "description": "Remove Muse Code and its local data",
+        "script": "muse/uninstall.mjs",
         "args": "",
         "platforms": [
           "linux"

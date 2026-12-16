@@ -51,3 +51,5 @@ xfce4
 .config/tools-cleanup/windows-scan.mjs
 .config/tools-cleanup/scan.ps1
 .config/services/openchamber-uninstall.ps1
+.config/muse/setup.mjs
+.config/muse/settings.json
