@@ -41,13 +41,12 @@ Task definitions, arguments, and platform matrices live in [`.chezmoidata/mise.j
 | Task | Platforms | Purpose |
 | --- | --- | --- |
 | `provider:default` / `provider:local` | linux | Switch Codex and OpenCode between RawRoute endpoints, including the DSH ACP profile when installed |
-| `capy:setup` | linux | Install or update the Capy Dock CLI, pair this machine, and run it as a systemd user service |
 | `codex:setup` | linux | Install Codex with npm if missing or outdated and update and start the app-server daemon |
 | `opencode:setup` | linux | Install OpenCode globally with npm |
 | `openchamber:setup` / `openchamber:uninstall` | linux | Install OpenCode and OpenChamber and manage startup (port `3563` with an Nginx proxy on `3000`) |
 | `zcode:setup` | linux | Install the latest ZCode Desktop and ACP server versions on Debian-family amd64 or arm64, only when outdated; open ZCode and sign in to use its account |
 | `t3code:setup` / `t3code:connect` / `t3code:uninstall` | linux | Install the official T3 Code CLI for the deployment's release train and restart its service when already installed, link or verify the machine on the self-hosted relay, or remove the service |
-| `agy:setup` | linux | Install or update Google's Antigravity CLI natively into `~/.local/bin` |
+| `agy:setup` / `agy:uninstall` | linux | Install or update Google's Antigravity CLI, or remove it and its local data, including shared Antigravity configuration and backend data under `~/.gemini` |
 | `muse:uninstall` | linux | Remove Muse Code from `~/.local/bin` and delete its local settings, credentials, and sessions (no sudo) |
 | `dsh:setup` / `dsh:uninstall` | linux | Install DeepSeek harness globally with npm and its ACP bridge into the `acp` profile; offer to add DeepSeek to a detected T3 Code installation on Linux (`--yes` accepts). Rerun after changing Node versions. Uninstall removes the npm package, all `~/.dsh` state, and the T3 Code registration. |
 | `playwriter:setup` / `playwriter:uninstall` | linux | Start or restart the Playwriter relay daemon, or stop it |
@@ -71,7 +70,6 @@ Task definitions, arguments, and platform matrices live in [`.chezmoidata/mise.j
 
 ## AI Tools, Providers & Skills
 
-- **Capy Dock**: `mise run capy:setup` installs or updates the [Capy Dock CLI](https://docs.capy.ai/dock) when its release differs from [the published version](https://downloads.capy.ai/stable/dock/latest), runs `capy dock` once so you can approve the pairing code, then installs the `capy-dock.service` systemd user unit and restarts it when it was already running. It never touches your shell profiles: `~/.capy/bin` joins `PATH` through `shell:setup`. Apply the dotfiles first, because the unit runs through [`dot_config/capy/executable_service.sh`](dot_config/capy/executable_service.sh), deployed as `~/.config/capy/service.sh`, which sources `~/.config/shell/env.sh` so the dock inherits the managed `PATH` and secrets instead of the systemd user manager's bare environment; the [`10-my-opencode-env.conf`](dot_config/systemd/user/capy-dock.service.d/10-my-opencode-env.conf) drop-in points the unit at that wrapper.
 
 - **Codex**: `mise run codex:setup` installs Codex into the active Node installation’s npm global prefix if missing or outdated and updates and starts its app-server daemon; when already current, it skips reinstalling. Run it again after changing Node versions, or to pick up a newer Codex version.
 
