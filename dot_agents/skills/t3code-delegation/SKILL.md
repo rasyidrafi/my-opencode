@@ -18,14 +18,14 @@ Use the following preferences for the chosen provider:
 
 | Provider | General or exploration | Review |
 | --- | --- | --- |
-| Codex | GPT-6.1 Terra, medium, fast | GPT-6.2 Sol, low |
+| Codex | GPT-6.1 Terra, medium, fast | GPT-6.1 Terra, max |
 | Muse Code | Muse Spark 1.3, xhigh | Muse Spark 1.3, xhigh |
 | Antigravity | Gemini 4 Hydrogen, high | Gemini 4 Hydrogen, high |
 | OpenCode | Base Alpha | Base Pro |
 
 If the user specifies a provider but not a model, use the preferred model for that provider and assignment. If the user specifies a model, use that model instead of the preference above. Honor any explicitly requested settings.
 
-When the user leaves the choice open, prefer Codex GPT-6.1 Terra with medium reasoning effort and fast service for implementation and exploration, and Codex GPT-6.2 Sol with low reasoning effort for reviews.
+When the user leaves the choice open, prefer Codex GPT-6.1 Terra with medium reasoning effort and fast service for implementation and exploration, and Codex GPT-6.1 Terra with max reasoning effort for reviews.
 
 ## Delegate settings
 
