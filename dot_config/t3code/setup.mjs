@@ -225,15 +225,17 @@ function prepare(task, { platform = process.platform, env = process.env, execute
   const restart = () => cli(['service', 'restart'], { timeout: 180_000 });
   const restoreEnv = cleanServiceEnv(base, { ...client, T3CODE_CHANNEL: 'stable', T3CODE_VERSION: version });
   const clientChanged = changed || Boolean(restoreEnv);
-  const refreshed = clientChanged || state.activeVersion !== version ||
-    (runtime.serverVersion !== undefined && runtime.serverVersion !== version);
   try {
     if (changed) writeAtomic(override, desired);
     // This command reconciles the selected runtime, refuses another T3 home
     // and starts the unit only when needed. It does not open SQLite. Status
     // queries with a new CLI must wait until the old server has let go.
     cli(['service', 'install'], { timeout: INSTALLER_TIMEOUT });
-    if (state.activeVersion === version && refreshed) restart();
+    // Like the other *:setup tasks, an already-installed service is restarted:
+    // `service install` is a no-op on a current, healthy service, so it cannot
+    // apply settings reloaded since it started. A fresh install or upgrade is
+    // already (re)started by `service install` and needs no second restart.
+    if (existingData && state.activeVersion === version) restart();
     const service = json(cli(['status', '--json'], CAPTURE), 'T3 service status')?.service;
     if (service?.otherBaseDir) throw new Error(`T3 service uses a different data directory: ${service.otherBaseDir}`);
     if (service?.supported !== true || service.installed !== true || service.installedVersion !== version) {
@@ -267,7 +269,7 @@ function prepare(task, { platform = process.platform, env = process.env, execute
     }
   }
   console.log(`T3 Code ${version} (official) is configured for ${DEPLOYMENT}.`);
-  return { cli, link, status, restart, refreshed };
+  return { cli, link, status, restart };
 }
 
 export function setup(options) {
@@ -276,7 +278,7 @@ export function setup(options) {
 }
 
 export async function connect(options) {
-  const { cli, link, status, restart, refreshed } = prepare('t3code:connect', options);
+  const { cli, link, status, restart } = prepare('t3code:connect', options);
   const reachable = state => state.linked && !state.revoked && state.reachability?.status === 'reachable';
   const waitForLink = async () => {
     const deadline = Date.now() + 60_000;
@@ -294,7 +296,9 @@ export async function connect(options) {
     if (!state.revoked) {
       const needsLink = !state.desired || !state.linked;
       if (needsLink) cli(['connect', 'link', '--headless'], { timeout: INSTALLER_TIMEOUT });
-      if (needsLink || !refreshed) restart();
+      // prepare() already restarted an existing service on the target version;
+      // only a fresh link still needs a restart to pick it up.
+      if (needsLink) restart();
       state = await waitForLink();
     }
     if (state.revoked) {

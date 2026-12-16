@@ -137,7 +137,7 @@ function machine(t, { customPaths = false } = {}) {
   return m;
 }
 
-test('setup installs exactly the official CLI for the deployment train and skips changes when current', t => {
+test('setup installs exactly the official CLI for the deployment train, then restarts the installed service on rerun without rewriting the unit', t => {
   const m = machine(t, { customPaths: true });
   setup(m.options);
   assert.deepEqual(m.calls, ['version.json', 'latest', 'install.sh', 'install CLI', '--version', 'service install', 'status --json']);
@@ -145,21 +145,21 @@ test('setup installs exactly the official CLI for the deployment train and skips
   const before = fs.statSync(m.override);
   m.calls.length = 0;
   setup(m.options);
-  assert.deepEqual(m.calls, ['version.json', 'latest', '--version', 'service install', 'status --json']);
+  assert.deepEqual(m.calls, ['version.json', 'latest', '--version', 'service install', 'service restart', 'status --json']);
   assert.equal(fs.statSync(m.override).ino, before.ino);
-  assert.equal(m.activations, 1);
+  assert.equal(m.activations, 2);
   assert.equal(m.env.T3CODE_CHANNEL, 'nightly');
 });
 
-test('the default install path does not change a current systemd unit on repeated runs', async t => {
+test('the default install path does not change a current systemd unit on repeated runs, but still restarts the service', async t => {
   const m = machine(t);
   setup(m.options);
   m.env.T3CODE_INSTALL_BIN_DIR = path.dirname(m.launcher);
   m.links.push(reachable);
   m.calls.length = 0;
   await connect(m.options);
-  assert.equal(m.activations, 1);
-  assert.deepEqual(m.calls, ['version.json', 'latest', '--version', 'service install', 'status --json', 'connect status --json']);
+  assert.equal(m.activations, 2);
+  assert.deepEqual(m.calls, ['version.json', 'latest', '--version', 'service install', 'service restart', 'status --json', 'connect status --json']);
 });
 
 test('both tasks follow later deployments before SQLite queries and preserve machine state and links', async t => {
@@ -189,8 +189,8 @@ test('both tasks follow later deployments before SQLite queries and preserve mac
   m.calls.length = 0;
   m.links.push({ ...reachable, authenticated: false });
   await connect(m.options);
-  assert.deepEqual(m.calls, ['version.json', 'latest', '--version', 'service install', 'status --json', 'connect status --json']);
-  assert.equal(m.activations, 4);
+  assert.deepEqual(m.calls, ['version.json', 'latest', '--version', 'service install', 'service restart', 'status --json', 'connect status --json']);
+  assert.equal(m.activations, 5);
 });
 
 test('refuses missing, malformed and noncanonical metadata without falling back', async t => {
@@ -302,12 +302,12 @@ test('migrates the previous managed client once, removes only conflicting servic
   assert.ok(m.calls.includes('retire legacy'));
   assert.equal(m.activations, 2);
   await connect(m.options);
-  assert.equal(m.activations, 2);
+  assert.equal(m.activations, 3);
   assert.ok(!m.calls.includes('connect logout') && !m.calls.includes('connect link --headless'));
   fs.appendFileSync(m.client, '\n# Updated production configuration\n');
   m.links.push(reachable);
   await connect(m.options);
-  assert.equal(m.activations, 3);
+  assert.equal(m.activations, 4);
   assert.ok(!m.calls.includes('connect logout'));
 });
 

@@ -271,7 +271,7 @@
       },
       {
         "name": "t3code:setup",
-        "description": "Install or update the official T3 Code CLI and service; version follows the deployment release train at t3.r45.qzz.io",
+        "description": "Install or update the official T3 Code CLI and service, restarting it when already installed; version follows the deployment release train at t3.r45.qzz.io",
         "script": "t3code/setup.mjs",
         "args": "",
         "platforms": [
