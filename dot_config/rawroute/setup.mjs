@@ -62,7 +62,11 @@ export function configure({ mode, home = os.homedir(), env = process.env, source
   }
   if (typeof source !== 'string' || !path.isAbsolute(source)) throw new Error('The chezmoi source must be an absolute path.');
   source = path.resolve(source);
-  const paths = targets.map(name => path.join(home, name));
+  const dshAvailable = fs.existsSync(path.join(home, '.dsh/profiles/acp/package.json')) &&
+    (env.PATH || '').split(path.delimiter).some(dir => {
+      try { fs.accessSync(path.resolve(home, dir || '.', 'dsh'), fs.constants.X_OK); return true; } catch { return false; }
+    });
+  const paths = targets.slice(0, dshAvailable ? 3 : 2).map(name => path.join(home, name));
   const marker = path.join(home, '.config/rawroute/local-enabled');
   const legacyMarker = path.join(home, '.config/rawroute/rawroute-local-enabled');
   const managedPaths = [...paths, marker, legacyMarker];
@@ -100,10 +104,10 @@ export function configure({ mode, home = os.homedir(), env = process.env, source
       const codex = JSON.parse(cm(['execute-template', '--with-stdin', query], fs.readFileSync(codexPath, 'utf8')));
       const provider = JSON.parse(fs.readFileSync(openCodePath, 'utf8')).providers.rawroute;
       const dshQuery = '{{ range (fromYaml .chezmoi.stdin) }}{{ if eq .id "llm-pi-ai" }}{{ index .config.providers "rawroute" | toJson }}{{ end }}{{ end }}';
-      const dsh = JSON.parse(cm(['execute-template', '--with-stdin', dshQuery], fs.readFileSync(dshPath, 'utf8')));
+      const dsh = dshPath && JSON.parse(cm(['execute-template', '--with-stdin', dshQuery], fs.readFileSync(dshPath, 'utf8')));
       if (codex.baseURL !== baseURL || codex.envKey !== envKey ||
           provider.settings.baseURL !== reference || provider.env.length !== 1 || provider.env[0] !== envKey ||
-          dsh.baseURL !== baseURL || dsh.apiKeyEnv !== envKey) {
+          (dsh && (dsh.baseURL !== baseURL || dsh.apiKeyEnv !== envKey))) {
         throw new Error('Rendered provider settings do not match the requested mode.');
       }
     } catch {
@@ -119,7 +123,7 @@ export function configure({ mode, home = os.homedir(), env = process.env, source
       }
       throw new Error(`Rawroute switch failed; ${rollbackFailed ? 'rollback incomplete—restore from private backup' : 'previous configs and marker restored'}. Backup: ${backup}. Sensitive output withheld.`);
     }
-    return { mode, urlEnv, envKey, warning, dryRun: false, backup };
+    return { mode, urlEnv, envKey, warning, dryRun: false, backup, dshAvailable };
   } finally {
     fs.closeSync(fd);
     fs.unlinkSync(lock);
@@ -129,7 +133,7 @@ export function configure({ mode, home = os.homedir(), env = process.env, source
 if (process.argv[1] && path.resolve(process.argv[1]) === fileURLToPath(import.meta.url)) {
   try {
     const result = configure(options(process.argv.slice(2)));
-    console.log(`${result.dryRun ? 'Dry run; no changes' : 'Updated Codex, OpenCode and DSH'}: ${result.mode}, ${result.urlEnv}, ${result.envKey}.`);
+    console.log(`${result.dryRun ? 'Dry run; no changes' : `Updated Codex, OpenCode${result.dshAvailable ? ' and DSH' : ''}`}: ${result.mode}, ${result.urlEnv}, ${result.envKey}.`);
     if (result.warning) console.warn(`Warning: ${result.warning}`);
     if (result.backup) console.log(`Private backup: ${result.backup}. Restart existing applications/services separately if needed.`);
   } catch (error) { console.error(error.message); process.exitCode = 1; }

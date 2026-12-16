@@ -40,7 +40,7 @@ Task definitions, arguments, and platform matrices live in [`.chezmoidata/mise.j
 
 | Task | Platforms | Purpose |
 | --- | --- | --- |
-| `provider:default` / `provider:local` | linux | Switch Codex, OpenCode, and the DSH ACP profile between RawRoute endpoints |
+| `provider:default` / `provider:local` | linux | Switch Codex and OpenCode between RawRoute endpoints, including the DSH ACP profile when installed |
 | `capy:setup` | linux | Install or update the Capy Dock CLI, pair this machine, and run it as a systemd user service |
 | `codex:setup` | linux | Install Codex with npm if missing or outdated and update and start the app-server daemon |
 | `opencode:setup` | linux | Install OpenCode globally with npm |

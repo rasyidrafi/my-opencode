@@ -34,6 +34,13 @@ function fakeRunner(home, apply) {
   };
 }
 
+function enableDsh({ home, put, env }) {
+  put('.dsh/profiles/acp/package.json', '{}');
+  put('bin/dsh', '#!/bin/sh\n');
+  fs.chmodSync(path.join(home, 'bin/dsh'), 0o755);
+  env.PATH = `${path.join(home, 'bin')}${path.delimiter}${env.PATH}`;
+}
+
 test('mode and CLI options are explicit', () => {
   assert.deepEqual(options(['local', '--dry-run', '--source', '/repo']), { mode: 'local', dryRun: true, source: '/repo' });
   for (const args of [[], ['other'], ['local', '--rawroute'], ['local', '--force'], ['local', '--source']]) assert.throws(() => options(args));
@@ -102,6 +109,7 @@ test('partial apply failure restores configs and marker byte-for-byte', () => fi
 }));
 
 test('unsupported DSH YAML tags fail the switch and restore all files', { skip: !chezmoi && 'chezmoi is required' }, () => fixture(({ put, ...args }) => {
+  enableDsh({ ...args, put });
   put('.codex/config.toml', 'local = "keep"\n');
   put('.config/opencode/opencode.json', '{"local":true}\n');
   const patch = '- id: other\n  config: !!js "example"\n';
@@ -133,6 +141,7 @@ test('symlink targets and concurrent switches are refused', () => fixture(({ put
 }));
 
 test('real chezmoi renders both modes, survives reapply and preserves local Codex/OpenCode choices', { skip: !chezmoi && 'Set CHEZMOI_TEST_BINARY to a real chezmoi executable.' }, () => fixture(({ put, ...args }) => {
+  enableDsh({ ...args, put });
   put('.codex/config.toml', 'custom_setting = "keep-me"\n[projects."/example"]\ntrust_level = "trusted"\n');
   put('.config/opencode/opencode.json', JSON.stringify({ model: 'custom/main', agents: { custom: { model: 'custom/general#high' } } }));
   put('.dsh/profiles/acp/cordis.patch.yml', '- id: unrelated\n  config:\n    keep: true\n- id: llm-pi-ai\n  config:\n    providers:\n      custom:\n        api: openai-completions\n        baseURL: https://custom.example/v1\n        models:\n          - id: custom-model\n');
@@ -220,6 +229,17 @@ test('real chezmoi renders both modes, survives reapply and preserves local Code
       assert.equal(fs.statSync(path.join(backups, entry)).mode & 0o777, 0o700);
       assert.equal(fs.statSync(path.join(backups, entry, 'manifest.json')).mode & 0o777, 0o600);
     }
+  }
+}));
+
+test('switches both modes without an installed DSH profile', { skip: !chezmoi && 'chezmoi is required' }, () => fixture(({ put, ...args }) => {
+  put('.dsh/profiles/acp/cordis.patch.yml', 'unmanaged\n');
+  for (const mode of ['local', 'default']) {
+    const result = configure({ ...args, mode });
+    assert.equal(result.dshAvailable, false);
+    const provider = JSON.parse(fs.readFileSync(path.join(args.home, '.config/opencode/opencode.json'), 'utf8')).providers.rawroute;
+    assert.deepEqual(provider.env, [modes[mode].envKey]);
+    assert.equal(fs.readFileSync(path.join(args.home, '.dsh/profiles/acp/cordis.patch.yml'), 'utf8'), 'unmanaged\n');
   }
 }));
 
