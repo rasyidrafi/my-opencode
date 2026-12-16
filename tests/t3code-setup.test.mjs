@@ -9,6 +9,7 @@ import { connect, setup } from '../dot_config/t3code/setup.mjs';
 
 const release = '0.1.16';
 const deployed = 'https://t3.r45.qzz.io/version.json';
+const latest = 'https://github.com/pingdotgg/t3code/releases/latest';
 const relay = 'https://relay.r45.qzz.io';
 const unlinked = { desired: false, linked: false, authenticated: false, revoked: false, relayUrl: null };
 const linked = { desired: true, linked: true, authenticated: true, revoked: false, relayUrl: relay };
@@ -49,7 +50,7 @@ function machine(t, { customPaths = false } = {}) {
   const calls = [];
   const m = {
     home, env, launcher, wrapper, override, serviceState, serviceEnv, runtime, client, base, calls,
-    release, links: [], activations: 0, legacy: false,
+    release, target: release, links: [], activations: 0, legacy: false,
     setCli(version) { write(launcher, version); },
     activate(version) {
       write(serviceState, JSON.stringify({ protocol: 4, activeVersion: version }));
@@ -65,7 +66,13 @@ function machine(t, { customPaths = false } = {}) {
         calls.push('version.json');
         assert.ok(args.includes('--max-filesize') && options.maxBuffer <= 16384);
         assert.ok(args.includes('Cache-Control: no-cache'));
-        return m.metadata ?? success(JSON.stringify({ revision: 'a'.repeat(40), version: m.release }));
+        return m.metadata ?? success(JSON.stringify({ revision: 'a'.repeat(40), version: m.hasDeployed ? m.deployed : m.release }));
+      }
+      if (args.includes(latest)) {
+        calls.push('latest');
+        assert.ok(args.includes('--location'));
+        assert.ok(args.join(' ').includes('Accept: application/json'));
+        return m.latestMetadata ?? success(JSON.stringify({ tag_name: 'v' + (m.latest ?? m.release) }));
       }
       assert.ok(args.includes('https://t3.codes/install.sh'));
       calls.push('install.sh');
@@ -73,7 +80,7 @@ function machine(t, { customPaths = false } = {}) {
       write(m.installer, '#!/bin/sh\n');
       return success();
     }
-    assert.equal(options.env.T3CODE_VERSION, m.release);
+    assert.equal(options.env.T3CODE_VERSION, m.target);
     assert.equal(options.env.T3CODE_CHANNEL, 'stable');
     assert.equal(options.env.T3CODE_HOME, base);
     assert.equal(options.env.T3CODE_INSTALL_BIN_DIR, customPaths ? path.dirname(launcher) : undefined);
@@ -82,7 +89,7 @@ function machine(t, { customPaths = false } = {}) {
       calls.push('install CLI');
       assert.deepEqual(args, [m.installer]);
       if (m.install) return m.install();
-      m.setCli(m.release);
+      m.setCli(m.target);
       return success();
     }
     if (command === 'systemctl') {
@@ -130,15 +137,15 @@ function machine(t, { customPaths = false } = {}) {
   return m;
 }
 
-test('setup installs exactly the deployed stable CLI and service and skips changes when current', t => {
+test('setup installs exactly the official CLI for the deployment train and skips changes when current', t => {
   const m = machine(t, { customPaths: true });
   setup(m.options);
-  assert.deepEqual(m.calls, ['version.json', 'install.sh', 'install CLI', '--version', 'service install', 'status --json']);
+  assert.deepEqual(m.calls, ['version.json', 'latest', 'install.sh', 'install CLI', '--version', 'service install', 'status --json']);
   assert.equal(fs.existsSync(m.installer), false);
   const before = fs.statSync(m.override);
   m.calls.length = 0;
   setup(m.options);
-  assert.deepEqual(m.calls, ['version.json', '--version', 'service install', 'status --json']);
+  assert.deepEqual(m.calls, ['version.json', 'latest', '--version', 'service install', 'status --json']);
   assert.equal(fs.statSync(m.override).ino, before.ino);
   assert.equal(m.activations, 1);
   assert.equal(m.env.T3CODE_CHANNEL, 'nightly');
@@ -152,12 +159,13 @@ test('the default install path does not change a current systemd unit on repeate
   m.calls.length = 0;
   await connect(m.options);
   assert.equal(m.activations, 1);
-  assert.deepEqual(m.calls, ['version.json', '--version', 'service install', 'status --json', 'connect status --json']);
+  assert.deepEqual(m.calls, ['version.json', 'latest', '--version', 'service install', 'status --json', 'connect status --json']);
 });
 
 test('both tasks follow later deployments before SQLite queries and preserve machine state and links', async t => {
   const m = machine(t);
   m.release = '0.1.9';
+  m.target = '0.1.9';
   setup(m.options);
   const identity = path.join(m.base, 'userdata/environment-id');
   const settings = path.join(m.base, 'userdata/settings.json');
@@ -165,6 +173,7 @@ test('both tasks follow later deployments before SQLite queries and preserve mac
   write(settings, '{"providerInstances":{}}');
   for (const [task, version] of [[setup, '0.1.10'], [connect, '0.1.16'], [connect, '0.2.0']]) {
     m.release = version;
+    m.target = version;
     m.calls.length = 0;
     const before = m.activations;
     if (task === connect) m.links.push(linked, reachable);
@@ -180,18 +189,20 @@ test('both tasks follow later deployments before SQLite queries and preserve mac
   m.calls.length = 0;
   m.links.push({ ...reachable, authenticated: false });
   await connect(m.options);
-  assert.deepEqual(m.calls, ['version.json', '--version', 'service install', 'status --json', 'connect status --json']);
+  assert.deepEqual(m.calls, ['version.json', 'latest', '--version', 'service install', 'status --json', 'connect status --json']);
   assert.equal(m.activations, 4);
 });
 
-test('refuses missing, malformed, noncanonical and non-stable metadata without falling back', async t => {
+test('refuses missing, malformed and noncanonical metadata without falling back', async t => {
   const m = machine(t);
   for (const version of [undefined, null, 1, ['0.1.16'], '', 'v0.1.16', '0.1', '1.2.3.4', '0.01.16',
-    '0.1.16-nightly.1.2', '0.1.16-preview.1.2', '0.1.16-source.g79a907358466', '0.1.16+build',
+    '0.1.16-nightly.1.2', '0.1.16-preview.1.2', '0.1.16-source.gXYZ', '0.1.16-source', '0.1.16+build',
     ' 0.1.16', '0.1.16\n', 'latest', '../1.2.3']) {
-    m.release = version;
+    m.hasDeployed = true;
+    m.deployed = version;
     assert.throws(() => setup(m.options), /stable T3 Code version.*version\.json/);
   }
+  m.hasDeployed = false;
   m.metadata = success('<html>error</html>');
   await assert.rejects(connect(m.options), /JSON.*version\.json/);
   m.metadata = fail;
@@ -200,6 +211,35 @@ test('refuses missing, malformed, noncanonical and non-stable metadata without f
   await assert.rejects(connect(m.options), /version\.json.*timed out/);
   assert.ok(m.calls.every(op => op === 'version.json'));
   assert.ok(!fs.existsSync(m.launcher) && !fs.existsSync(m.override));
+});
+
+test('decoupled deployment suffixes resolve to an official train without downgrading', t => {
+  const m = machine(t);
+  m.hasDeployed = true;
+  m.deployed = '0.1.16-source.gfd416074f43c22503c93fc08da2a51d50dc2e42e';
+  setup(m.options);
+  assert.equal(m.target, '0.1.16');
+  assert.ok(m.calls.includes('install CLI'));
+  m.calls.length = 0;
+  m.setCli('0.1.16-deployment.17');
+  setup(m.options);
+  assert.ok(m.calls.includes('install CLI'), 'patched CLI on the same train is replaced');
+  m.calls.length = 0;
+  fs.rmSync(m.launcher);
+  m.deployed = '0.2.0-source.gabcdef1234567';
+  m.latest = '0.1.16';
+  m.target = '0.1.16';
+  setup(m.options);
+  assert.ok(m.calls.includes('install CLI'), 'train ahead of latest falls back to latest official');
+  m.calls.length = 0;
+  m.latestMetadata = success(JSON.stringify({ tag_name: 'latest' }));
+  assert.throws(() => setup(m.options), /stable T3 Code version.*releases\/latest/);
+});
+
+test('a newer official CLI blocks the older deployment train', t => {
+  const m = machine(t);
+  m.setCli('0.1.17');
+  assert.throws(() => setup(m.options), /Refusing to downgrade.*0\.1\.17.*0\.1\.16/);
 });
 
 test('blocks downgrades from the launcher, selected runtime or data directory even without a CLI', async t => {
@@ -218,7 +258,7 @@ test('blocks downgrades from the launcher, selected runtime or data directory ev
   await assert.rejects(connect(m.options), /Refusing to downgrade.*1\.0\.0/);
   write(m.runtime, JSON.stringify({ serverVersion: '0.1.17-preview.1.1' }));
   assert.throws(() => setup(m.options), /stable T3 Code version/);
-  assert.ok(m.calls.every(op => ['version.json', '--version'].includes(op)));
+  assert.ok(m.calls.every(op => ['version.json', 'latest', '--version'].includes(op)));
 });
 
 test('installer failure, missing launcher and version mismatch all stop before service changes', t => {

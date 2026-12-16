@@ -41,19 +41,54 @@ function stable(version, source) {
   return version;
 }
 
+// The patched deployment version is e.g. `0.1.16-source.g<sha>` or
+// `0.1.16-deployment.<n>`; neither has an official release archive. Strip that
+// known suffix to its X.Y.Z release train, then resolve it upstream.
+function releaseTrain(version, source) {
+  if (typeof version !== 'string') return stable(version, source);
+  const match = /^(0|[1-9]\d*)\.(0|[1-9]\d*)\.(0|[1-9]\d*)(?:-(?:source\.g[0-9a-f]{7,40}|deployment\.\d+))?$/.exec(version);
+  return match ? match.slice(1).join('.') : stable(version, source);
+}
+
+const LATEST_RELEASE_URL = 'https://github.com/pingdotgg/t3code/releases/latest';
+
+function latestTag(options) {
+  const stdout = run('curl', [...CURL, '--location', '--max-time', '20', '--max-filesize', '65536',
+    '--header', 'Accept: application/json', LATEST_RELEASE_URL],
+    { ...options, ...CAPTURE, maxBuffer: 65536 });
+  const tag = json(stdout, LATEST_RELEASE_URL)?.tag_name;
+  if (typeof tag !== 'string') {
+    throw new Error(`Could not determine the latest T3 Code release from ${LATEST_RELEASE_URL}.`);
+  }
+  return stable(tag.replace(/^v/, ''), LATEST_RELEASE_URL);
+}
+
 function deployedVersion(options) {
   const url = `${DEPLOYMENT}/version.json`;
   const stdout = run('curl', [...CURL, '--max-time', '20', '--max-filesize', '16384',
     '--header', 'Cache-Control: no-cache', url], { ...options, ...CAPTURE, maxBuffer: 16384 });
-  return stable(json(stdout, url)?.version, url);
+  const train = releaseTrain(json(stdout, url)?.version, url);
+  const latest = latestTag(options);
+  // Exact train when upstream has published it; otherwise fall back to the
+  // latest official stable so a deployment pin ahead of the last release
+  // (e.g. `-source.g<sha>` on main) still installs a real official CLI.
+  return compareVersions(latest, train) >= 0 ? train : latest;
+}
+
+function compareVersions(a, b) {
+  const left = a.split('.').map(BigInt);
+  const right = b.split('.').map(BigInt);
+  const difference = left.findIndex((part, i) => part !== right[i]);
+  return difference === -1 ? 0 : (left[difference] > right[difference] ? 1 : -1);
 }
 
 function checkVersion(version, target, source) {
-  const current = stable(version, source).split('.').map(BigInt);
-  const wanted = target.split('.').map(BigInt);
-  const difference = current.findIndex((part, i) => part !== wanted[i]);
-  if (difference !== -1 && current[difference] > wanted[difference]) {
-    throw new Error(`Refusing to downgrade T3 Code from ${version} (${source}) to deployed ${target}. Wait for the deployment to catch up.`);
+  // Patched servers report `X.Y.Z-deployment.<n>` / `-source.g<sha>`; compare
+  // by release train so the official CLI can replace them (never a downgrade
+  // below the resolved official target).
+  const current = releaseTrain(version, source);
+  if (compareVersions(current, target) > 0) {
+    throw new Error(`Refusing to downgrade T3 Code from ${version} (${source}) to official ${target}. Wait for a newer official release or update $HOME/.t3 manually.`);
   }
 }
 
@@ -160,13 +195,19 @@ function prepare(task, { platform = process.platform, env = process.env, execute
   if (selection !== undefined) checkVersion(state?.activeVersion, version, stateFile);
   if (runtime.serverVersion !== undefined) checkVersion(runtime.serverVersion, version, runtimeFile);
 
-  const cliVersion = () => stable(cli(['--version'], CAPTURE).trim().replace(/^t3 v/, ''), launcher);
-  const current = fs.existsSync(launcher) ? cliVersion() : undefined;
+  const readCliVersion = () => cli(['--version'], CAPTURE).trim().replace(/^t3 v/, '');
+  const rawCurrent = fs.existsSync(launcher) ? readCliVersion() : undefined;
+  const current = rawCurrent === undefined ? undefined : releaseTrain(rawCurrent, launcher);
   if (current) checkVersion(current, version, launcher);
-  if (current !== version) {
+  // Compare the raw string, not the train: a patched `X.Y.Z-deployment.<n>`
+  // CLI shares the official train but must still be replaced by the
+  // official build.
+  if (rawCurrent !== version) {
     installCli(options);
     if (!fs.existsSync(launcher)) throw new Error(`Official installer did not create ${launcher}.`);
-    if (cliVersion() !== version) throw new Error(`Official installer did not select T3 Code ${version}.`);
+    if (releaseTrain(readCliVersion(), launcher) !== version) {
+      throw new Error(`Official installer did not select T3 Code ${version}.`);
+    }
   }
 
   const override = path.join(config, 'systemd', 'user', 't3code.service.d', 'secrets-loader.conf');
@@ -225,7 +266,7 @@ function prepare(task, { platform = process.platform, env = process.env, execute
       link = status();
     }
   }
-  console.log(`T3 Code ${version} is configured for ${DEPLOYMENT}.`);
+  console.log(`T3 Code ${version} (official) is configured for ${DEPLOYMENT}.`);
   return { cli, link, status, restart, refreshed };
 }
 
