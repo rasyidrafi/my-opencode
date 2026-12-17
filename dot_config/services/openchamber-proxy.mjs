@@ -1,7 +1,7 @@
 import { mkdirSync, writeFileSync } from 'node:fs';
 import path from 'node:path';
 
-// This private user service owns only its own configuration and loopback port.
+// Restrict the network-facing proxy to local and Tailscale address ranges.
 export function setupProxy(env, execute) {
   const home = env.HOME;
   if (!home || !path.isAbsolute(home) || /[\r\n"\\]/.test(home)) throw new Error('HOME must be an absolute path without quotes or newlines');
@@ -23,7 +23,17 @@ http {
   scgi_temp_path "${directory}/scgi";
   map $http_upgrade $connection_upgrade { default upgrade; '' close; }
   server {
-    listen 127.0.0.1:3000;
+    listen 0.0.0.0:3000;
+    listen [::]:3000;
+    allow 127.0.0.0/8;
+    allow 10.0.0.0/8;
+    allow 172.16.0.0/12;
+    allow 192.168.0.0/16;
+    allow 100.64.0.0/10;
+    allow ::1;
+    allow fc00::/7;
+    allow fe80::/10;
+    deny all;
     location / {
       proxy_pass http://127.0.0.1:3563;
       proxy_http_version 1.1;
@@ -46,7 +56,7 @@ http {
   if (/[\r\n"\\]/.test(nginx)) throw new Error('Invalid nginx executable path');
   const check = execute(nginx, ['-t', '-p', directory, '-c', configPath], { stdio: 'inherit', env });
   if (check.error || check.status !== 0) throw new Error('OpenChamber nginx configuration check failed.');
-  writeFileSync(path.join(units, 'openchamber-proxy.service'), `[Unit]\nDescription=OpenChamber loopback proxy\nAfter=network.target\n\n[Service]\nExecStart="${nginx}" -p "${directory}" -c "${configPath}" -g "daemon off;"\nRestart=on-failure\n\n[Install]\nWantedBy=default.target\n`);
+  writeFileSync(path.join(units, 'openchamber-proxy.service'), `[Unit]\nDescription=OpenChamber network proxy\nAfter=network.target\n\n[Service]\nExecStart="${nginx}" -p "${directory}" -c "${configPath}" -g "daemon off;"\nRestart=on-failure\n\n[Install]\nWantedBy=default.target\n`);
   for (const args of [['--user', 'daemon-reload'], ['--user', 'enable', '--now', 'openchamber-proxy.service'], ['--user', 'restart', 'openchamber-proxy.service']]) {
     const result = execute('systemctl', args, { stdio: 'inherit', env });
     if (result.error || result.status !== 0) throw new Error('Could not start OpenChamber nginx proxy. Check port 3000 and the user service logs.');

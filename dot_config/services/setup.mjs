@@ -6,6 +6,27 @@ import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { setupProxy } from './openchamber-proxy.mjs';
 
+export function openchamberAddresses(interfaces = os.networkInterfaces()) {
+  const addresses = new Set(['http://127.0.0.1:3000']);
+  for (const [name, entries] of Object.entries(interfaces)) for (const entry of entries || []) {
+    if (/^(docker\d*|br-|veth)/.test(name)) continue;
+    if (entry.internal || entry.family !== 'IPv4') continue;
+    const octets = entry.address.split('.').map(Number);
+    const [a, b] = octets;
+    if (octets.length === 4 && (a === 10 || (a === 172 && b >= 16 && b <= 31) ||
+      (a === 192 && b === 168) || (a === 100 && b >= 64 && b <= 127))) {
+      addresses.add(`http://${entry.address}:3000`);
+    }
+  }
+  return [...addresses];
+}
+
+function showOpenchamberAddresses() {
+  console.log('OpenChamber addresses for local and Tailscale devices:');
+  for (const address of openchamberAddresses()) console.log(`  ${address}`);
+  console.log('Enter an address in OpenChamber; configure a UI password for network access.');
+}
+
 // A running OpenChamber instance injects the OpenCode binary it manages into
 // this shell. Snapshotting that value would pin every future restart to the
 // version that happened to be running. Resolve the global Mise OpenCode
@@ -72,6 +93,7 @@ export function setup(app, { platform = process.platform, env = process.env, exe
         throw new Error('Could not schedule OpenChamber setup/update. Check systemd user service availability and the output above.');
       }
       console.log(`OpenChamber setup/update scheduled independently as ${unit}.service; reconnect after it restarts.`);
+      showOpenchamberAddresses();
       console.log(`If it fails, inspect: journalctl --user -u ${unit}.service -n 100 --no-pager`);
       return;
     }
@@ -81,7 +103,10 @@ export function setup(app, { platform = process.platform, env = process.env, exe
     if (result.error?.code === 'ENOENT') throw new Error(`${app} is not installed or not on PATH. Run its setup task, then retry.`);
     if (result.error || result.status !== 0) throw new Error(`${app}:setup failed. Check the command output above.`);
   }
-  if (app === 'openchamber') configureProxy(serviceEnv, execute);
+  if (app === 'openchamber') {
+    configureProxy(serviceEnv, execute);
+    showOpenchamberAddresses();
+  }
 }
 
 if (process.argv[1] && path.resolve(process.argv[1]) === fileURLToPath(import.meta.url)) {

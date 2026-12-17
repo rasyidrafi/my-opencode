@@ -4,7 +4,14 @@ import os from 'node:os';
 import path from 'node:path';
 import { spawnSync } from 'node:child_process';
 import { test } from 'node:test';
-import { setup } from './setup.mjs';
+import { setup, openchamberAddresses } from './setup.mjs';
+
+test('OpenChamber reports local and Tailscale addresses, excluding public addresses', () => {
+  const interfaces = { lan: [{ family: 'IPv4', address: '192.168.1.20', internal: false }],
+    tail: [{ family: 'IPv4', address: '100.119.104.16', internal: false }],
+    public: [{ family: 'IPv4', address: '8.8.8.8', internal: false }] };
+  assert.deepEqual(openchamberAddresses(interfaces), ['http://127.0.0.1:3000', 'http://192.168.1.20:3000', 'http://100.119.104.16:3000']);
+});
 import { fileURLToPath } from 'node:url';
 
 const fakeGlobalOpencode = t => {
