@@ -335,12 +335,12 @@ test('RawRoute includes managed models with configured names and limits, without
   const models = JSON.parse(read('opencode.json')).providers.rawroute.models;
   assert.deepEqual(Object.keys(models).sort(), ['base-alpha', 'base-beta', 'base-charlie', 'base-flash', 'base-pro', 'gpt-base', 'gpt-core', 'gpt-peak']);
   for (const [id, name, context, output, input] of [
-    ['base-alpha', 'Base Alpha', 512000, 128000, ['text', 'image', 'pdf']],
+    ['base-alpha', 'Base Alpha', 400000, 128000, ['text', 'image', 'pdf']],
     ['base-beta', 'Base Beta', 272000, 128000, ['text', 'image', 'pdf']],
     ['base-charlie', 'Base Charlie', 272000, 128000, ['text', 'image', 'pdf']],
-    ['base-flash', 'Base Flash', 512000, 128000, ['text', 'image', 'pdf']],
+    ['base-flash', 'Base Flash', 400000, 128000, ['text', 'image', 'pdf']],
     ['base-pro', 'Base Pro', 272000, 128000, ['text', 'image', 'pdf']],
-    ['gpt-base', 'GPT Base', 512000, 128000, ['text', 'image', 'pdf']],
+    ['gpt-base', 'GPT Base', 400000, 128000, ['text', 'image', 'pdf']],
     ['gpt-core', 'GPT Core', 272000, 128000, ['text', 'image', 'pdf']],
     ['gpt-peak', 'GPT Peak', 272000, 128000, ['text', 'image', 'pdf']],
   ]) {
@@ -395,9 +395,9 @@ test('applying removes retired RawRoute and OAI alias models without removing ot
   // local entries are replaced with the managed names and limits instead
   // of being removed.
   assert.equal(models['base-flash'].name, 'Base Flash');
-  assert.deepEqual(models['base-flash'].limit, { context: 512000, output: 128000 });
+  assert.deepEqual(models['base-flash'].limit, { context: 400000, output: 128000 });
   assert.equal(models['gpt-base'].name, 'GPT Base');
-  assert.deepEqual(models['gpt-base'].limit, { context: 512000, output: 128000 });
+  assert.deepEqual(models['gpt-base'].limit, { context: 400000, output: 128000 });
   assert.equal(models['gpt-core'].name, 'GPT Core');
   assert.deepEqual(models['gpt-core'].limit, { context: 272000, output: 128000 });
   assert.equal(models['gpt-peak'].name, 'GPT Peak');
