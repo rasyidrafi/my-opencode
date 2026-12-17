@@ -14,7 +14,7 @@
         "tools": true,
         "temperature": true,
         "reasoning": true,
-        "context": 512000,
+        "context": 300000,
         "maxOutput": 128000,
         "harnesses": [
           "opencode"
@@ -71,7 +71,7 @@
         "tools": true,
         "temperature": true,
         "reasoning": true,
-        "context": 512000,
+        "context": 300000,
         "maxOutput": 128000,
         "harnesses": [
           "dsh",
@@ -111,7 +111,7 @@
         "tools": true,
         "temperature": true,
         "reasoning": true,
-        "context": 512000,
+        "context": 300000,
         "maxOutput": 128000,
         "harnesses": [
           "dsh",
