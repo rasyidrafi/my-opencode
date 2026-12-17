@@ -99,14 +99,12 @@ export function configure({ mode, home = os.homedir(), env = process.env, source
       if (fs.existsSync(legacyMarker)) fs.unlinkSync(legacyMarker);
       for (const target of paths) fs.mkdirSync(path.dirname(target), { recursive: true, mode: 0o700 });
       cm(['apply', '--force', ...paths]);
-      const [codexPath, openCodePath, dshPath] = paths;
+      const [codexPath, , dshPath] = paths;
       const query = '{{ $p := index (fromToml .chezmoi.stdin) "model_providers" "rawroute" }}{{ dict "baseURL" $p.base_url "envKey" $p.env_key | toJson }}';
       const codex = JSON.parse(cm(['execute-template', '--with-stdin', query], fs.readFileSync(codexPath, 'utf8')));
-      const provider = JSON.parse(fs.readFileSync(openCodePath, 'utf8')).providers.rawroute;
       const dshQuery = '{{ range (fromYaml .chezmoi.stdin) }}{{ if eq .id "llm-pi-ai" }}{{ index .config.providers "rawroute" | toJson }}{{ end }}{{ end }}';
       const dsh = dshPath && JSON.parse(cm(['execute-template', '--with-stdin', dshQuery], fs.readFileSync(dshPath, 'utf8')));
       if (codex.baseURL !== baseURL || codex.envKey !== envKey ||
-          provider.settings.baseURL !== reference || provider.env.length !== 1 || provider.env[0] !== envKey ||
           (dsh && (dsh.baseURL !== baseURL || dsh.apiKeyEnv !== envKey))) {
         throw new Error('Rendered provider settings do not match the requested mode.');
       }

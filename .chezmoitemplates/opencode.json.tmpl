@@ -1,29 +1,6 @@
-{{- $models := dict -}}
-{{- range $id, $model := .rawroute.models -}}
-  {{- if or (not (hasKey $model "harnesses")) (has "opencode" $model.harnesses) -}}
-  {{- $_ := set $models $id (dict "name" $model.name "capabilities" (dict "tools" $model.tools "input" $model.input "output" $model.output "temperature" $model.temperature "reasoning" (dict "supported" $model.reasoning)) "limit" (dict "context" $model.context "output" $model.maxOutput)) -}}
-  {{- end -}}
-{{- end -}}
-{{- $route := includeTemplate "rawroute-endpoint" . | fromJson -}}
 {{- $agentPolicy := includeTemplate "dot_config/opencode/plugins/my-opencode/agent-policy.json" . | mustFromJson -}}
 {
   "websearch": false,
   "plugins": ["-opencode.tool.subagent"],
-  "agents": {
-    "title": {
-      "model": "{{ $agentPolicy.titleModel }}"
-    }
-  },
-  "default_agent": "{{ $agentPolicy.defaultAgent }}",
-  "providers": {
-    "rawroute": {
-      "name": "RawRoute",
-      "package": "@opencode/ai/providers/openai-compatible",
-      "env": [{{ $route.envKey | toJson }}],
-      "settings": {
-        "baseURL": {{ $route.baseURL | toJson }}
-      },
-      "models": {{ $models | toJson }}
-    }
-  }
+  "default_agent": "{{ $agentPolicy.defaultAgent }}"
 }

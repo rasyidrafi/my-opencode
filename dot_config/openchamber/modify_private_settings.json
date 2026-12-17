@@ -7,6 +7,8 @@
 {{- if not (kindIs "map" $config) -}}
   {{- fail "OpenChamber settings.json must be a JSON object" -}}
 {{- end -}}
+{{- /* Clear the formerly managed default so the application can choose a model. */ -}}
+{{- $_ := unset $config "defaultModel" -}}
 {{- /* Remove retired catalog/agent/variant overrides; GPT Core has no variant. */ -}}
 {{- /* Catalog filtering is now handled by the OpenCode allowlist plugin. */ -}}
 {{- $_ := unset $config "hiddenModels" -}}

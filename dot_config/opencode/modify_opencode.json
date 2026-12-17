@@ -95,16 +95,14 @@
 {{- end -}}
 {{- $config = mustMergeOverwrite $config $managed -}}
 {{- $config = setValueAtPath "plugins" $plugins $config -}}
-{{- /* Migrate retired RawRoute model selections in OpenCode's model-selection fields.
-      Keep variants and all custom/provider selections untouched. */ -}}
-{{- $modelAliases := dict "rawroute/oai-base" "rawroute/gpt-base" "rawroute/oai-core" "rawroute/gpt-core" "rawroute/oai-peak" "rawroute/gpt-peak" -}}
+{{- /* Clear selections pointing to models previously managed by this repository. */ -}}
+{{- $retired := concat (keys .rawroute.models) (list "base-alpha" "base-beta" "base-charlie" "step-5-preview" "atria-dawn" "deepseek-v4.1-flash-1017" "spark" "cipher" "oai-base" "oai-core" "oai-peak" "base-dawn" "base-cat" "base-half" "base-lite") -}}
 {{- range $key := list "model" "small_model" -}}
   {{- $selection := get $config $key -}}
   {{- if kindIs "string" $selection -}}
-    {{- range $old, $new := $modelAliases -}}
-      {{- if or (eq $selection $old) (hasPrefix (printf "%s#" $old) $selection) -}}
-        {{- $_ := set $config $key (printf "%s%s" $new (trimPrefix $old $selection)) -}}
-      {{- end -}}
+    {{- range $id := $retired -}}
+      {{- $model := printf "rawroute/%s" $id -}}
+      {{- if or (eq $selection $model) (hasPrefix (printf "%s#" $model) $selection) -}}{{- $_ := unset $config $key -}}{{- end -}}
     {{- end -}}
   {{- end -}}
 {{- end -}}
@@ -115,14 +113,15 @@
       {{- if kindIs "map" $agent -}}
         {{- $selection := get $agent "model" -}}
         {{- if kindIs "string" $selection -}}
-          {{- range $old, $new := $modelAliases -}}
-            {{- if or (eq $selection $old) (hasPrefix (printf "%s#" $old) $selection) -}}
-              {{- $_ := set $agent "model" (printf "%s%s" $new (trimPrefix $old $selection)) -}}
-            {{- end -}}
+          {{- range $id := $retired -}}
+            {{- $model := printf "rawroute/%s" $id -}}
+            {{- if or (eq $selection $model) (hasPrefix (printf "%s#" $model) $selection) -}}{{- $_ := unset $agent "model" -}}{{- end -}}
           {{- end -}}
         {{- end -}}
       {{- end -}}
     {{- end -}}
+    {{- if and (hasKey $agents "title") (kindIs "map" (get $agents "title")) (eq (len (get $agents "title")) 0) -}}{{- $_ := unset $agents "title" -}}{{- end -}}
+    {{- if eq (len $agents) 0 -}}{{- $_ := unset $config $scope -}}{{- end -}}
   {{- end -}}
 {{- end -}}
 {{- /* The managed agent files carry the disable flags. Drop older JSON overrides
@@ -136,29 +135,15 @@
     {{- if eq (len $agents) 0 -}}{{- $_ := unset $config $scope -}}{{- end -}}
   {{- end -}}
 {{- end -}}
-{{- /* Retired RawRoute models must be removed: a merge alone retains old entries. */ -}}
-{{- range $retired := list "step-5-preview" "atria-dawn" "deepseek-v4.1-flash-1017" "spark" "cipher" "oai-base" "oai-core" "oai-peak" "base-dawn" "base-cat" "base-half" "base-lite" -}}
-  {{- $_ := unset $config.providers.rawroute.models $retired -}}
-{{- end -}}
-{{- /* Remove managed models excluded from OpenCode, including stale entries. */ -}}
-{{- range $id, $model := .rawroute.models -}}
-  {{- if and (hasKey $model "harnesses") (not (has "opencode" $model.harnesses)) -}}
-    {{- $_ := unset $config.providers.rawroute.models $id -}}
+{{- /* Remove the previously managed provider when it has no local models. */ -}}
+{{- if and (hasKey $config "providers") (hasKey $config.providers "rawroute") -}}
+  {{- $provider := $config.providers.rawroute -}}
+  {{- if hasKey $provider "models" -}}
+    {{- range $id := $retired -}}{{- $_ := unset $provider.models $id -}}{{- end -}}
   {{- end -}}
-{{- end -}}
-{{- /* RawRoute input limits are intentionally omitted; remove legacy values,
-      including from locally-added models under this provider. */ -}}
-{{- range $model := $config.providers.rawroute.models -}}
-  {{- if hasKey $model "limit" -}}
-    {{- $_ := unset $model.limit "input" -}}
+  {{- if or (not (hasKey $provider "models")) (eq (len $provider.models) 0) -}}
+    {{- $_ := unset $config.providers "rawroute" -}}
   {{- end -}}
-{{- end -}}
-{{- /* These models support reasoning without selectable effort variants. Replace
-      nested metadata so stale toggle/effort keys do not survive deep merging. */ -}}
-{{- range $id, $_ := .rawroute.models -}}
-  {{- $model := index $config.providers.rawroute.models $id -}}
-  {{- if and $model (hasKey $model "capabilities") -}}
-    {{- $_ := set $model.capabilities "reasoning" (dict "supported" (index $.rawroute.models $id).reasoning) -}}
-  {{- end -}}
+  {{- if eq (len $config.providers) 0 -}}{{- $_ := unset $config "providers" -}}{{- end -}}
 {{- end -}}
 {{- $config | toPrettyJson }}

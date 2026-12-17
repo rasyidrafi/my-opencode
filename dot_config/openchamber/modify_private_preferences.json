@@ -11,6 +11,8 @@
   {{- fail "OpenChamber preferences.json must be a version-1 preferences document" -}}
 {{- end -}}
 {{- $fields := $config.fields -}}
+{{- /* Clear the formerly managed default so the application can choose a model. */ -}}
+{{- $_ := unset $fields "defaultModel" -}}
 {{- /* Catalog filtering is now handled by the OpenCode allowlist plugin. */ -}}
 {{- $_ := unset $fields "hiddenModels" -}}
 {{- /* The repo intentionally leaves the default agent unset. */ -}}

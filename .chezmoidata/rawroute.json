@@ -1,63 +1,6 @@
 {
   "rawroute": {
     "models": {
-      "base-alpha": {
-        "name": "Base Alpha",
-        "input": [
-          "text",
-          "image",
-          "pdf"
-        ],
-        "output": [
-          "text"
-        ],
-        "tools": true,
-        "temperature": true,
-        "reasoning": true,
-        "context": 400000,
-        "maxOutput": 128000,
-        "harnesses": [
-          "opencode"
-        ]
-      },
-      "base-beta": {
-        "name": "Base Beta",
-        "input": [
-          "text",
-          "image",
-          "pdf"
-        ],
-        "output": [
-          "text"
-        ],
-        "tools": true,
-        "temperature": true,
-        "reasoning": true,
-        "context": 272000,
-        "maxOutput": 128000,
-        "harnesses": [
-          "opencode"
-        ]
-      },
-      "base-charlie": {
-        "name": "Base Charlie",
-        "input": [
-          "text",
-          "image",
-          "pdf"
-        ],
-        "output": [
-          "text"
-        ],
-        "tools": true,
-        "temperature": true,
-        "reasoning": true,
-        "context": 272000,
-        "maxOutput": 128000,
-        "harnesses": [
-          "opencode"
-        ]
-      },
       "base-flash": {
         "name": "Base Flash",
         "input": [
@@ -74,8 +17,7 @@
         "context": 400000,
         "maxOutput": 128000,
         "harnesses": [
-          "dsh",
-          "opencode"
+          "dsh"
         ]
       },
       "base-pro": {
@@ -94,8 +36,7 @@
         "context": 272000,
         "maxOutput": 128000,
         "harnesses": [
-          "dsh",
-          "opencode"
+          "dsh"
         ]
       },
       "gpt-base": {
@@ -114,8 +55,7 @@
         "context": 400000,
         "maxOutput": 128000,
         "harnesses": [
-          "dsh",
-          "opencode"
+          "dsh"
         ]
       },
       "gpt-core": {
@@ -134,8 +74,7 @@
         "context": 272000,
         "maxOutput": 128000,
         "harnesses": [
-          "dsh",
-          "opencode"
+          "dsh"
         ]
       },
       "gpt-peak": {
@@ -154,8 +93,7 @@
         "context": 272000,
         "maxOutput": 128000,
         "harnesses": [
-          "dsh",
-          "opencode"
+          "dsh"
         ]
       }
     }

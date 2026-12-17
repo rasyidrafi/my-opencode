@@ -13,10 +13,10 @@ const managed = name => JSON.parse(fs.readFileSync(path.join(repository, '.chezm
 const preferences = managed('preferences.json');
 const settings = managed('settings.json');
 
-test('OpenChamber defaults to Base Alpha without a variant in both profile and legacy copy', () => {
-  assert.equal(preferences.defaultModel, 'rawroute/base-alpha');
+test('OpenChamber leaves the model and variant unset', () => {
+  assert.ok(!Object.hasOwn(preferences, 'defaultModel'));
   assert.ok(!Object.hasOwn(preferences, 'defaultVariant'));
-  assert.equal(settings.defaultModel, 'rawroute/base-alpha');
+  assert.ok(!Object.hasOwn(settings, 'defaultModel'));
   assert.ok(!Object.hasOwn(settings, 'defaultVariant'));
   assert.ok(!Object.hasOwn(preferences, 'defaultAgent'));
   assert.ok(!Object.hasOwn(settings, 'defaultAgent'));
@@ -111,7 +111,6 @@ test('managed preferences replace only their values, retain unchanged timestamps
     fields: {
       reportUsage: { value: true, updatedAt: 1 },
       showReasoningTraces: { value: false, updatedAt: 1 },
-      defaultModel: { value: preferences.defaultModel, updatedAt: 2, extra: 'keep' },
       hiddenModels: { value: [{ providerID: 'custom', modelID: 'old' }], updatedAt: 3 },
       recentModels: { value: [{ providerID: 'custom', modelID: 'recent' }], updatedAt: 4 },
       notificationTemplates: untouched,
@@ -123,7 +122,6 @@ test('managed preferences replace only their values, retain unchanged timestamps
     projects: [{ id: 'local', path: '/local/project' }],
     permissionAutoAccept: { sessions: { local: 'ask' }, revision: 1 },
     desktopUiPassword: 'synthetic-local-secret',
-    defaultModel: 'legacy/profile-copy',
     unknownFutureSetting: { keep: true },
     agentSecretToolEnabled: false,
     permissionDefaultMode: 'ask',
@@ -136,7 +134,6 @@ test('managed preferences replace only their values, retain unchanged timestamps
   assert.ok(config.fields.reportUsage.updatedAt > 1);
   assert.equal(config.fields.showReasoningTraces.value, true);
   assert.ok(config.fields.showReasoningTraces.updatedAt > 1);
-  assert.deepEqual(config.fields.defaultModel, { value: preferences.defaultModel, updatedAt: 2, extra: 'keep' });
   assert.ok(!Object.hasOwn(config.fields, 'hiddenModels'));
   assert.deepEqual(config.fields.recentModels, { value: [{ providerID: 'custom', modelID: 'recent' }], updatedAt: 4 });
   assert.deepEqual(config.fields.notificationTemplates, untouched);
@@ -253,7 +250,7 @@ test('retired small-model overrides and legacy copies are removed so the default
   assert.deepEqual(apply(), first);
 });
 
-test('repo-managed model overrides old local values and clears retired variants in both documents', t => {
+test('old default models and variants are cleared in both documents', t => {
   const { put, read, apply } = fixture(t);
   put('preferences.json', { version: 1, fields: {
     defaultModel: { value: 'rawroute/oai-core', updatedAt: 1 },
@@ -263,9 +260,9 @@ test('repo-managed model overrides old local values and clears retired variants 
   const first = apply();
   const fields = JSON.parse(read('preferences.json')).fields;
   const config = JSON.parse(read('settings.json'));
-  assert.equal(fields.defaultModel.value, 'rawroute/base-alpha');
+  assert.ok(!Object.hasOwn(fields, 'defaultModel'));
   assert.ok(!Object.hasOwn(fields, 'defaultVariant'));
-  assert.equal(config.defaultModel, 'rawroute/base-alpha');
+  assert.ok(!Object.hasOwn(config, 'defaultModel'));
   assert.ok(!Object.hasOwn(config, 'defaultVariant'));
   assert.equal(config.keepLocal, true);
   assert.deepEqual(apply(), first);
@@ -302,7 +299,7 @@ test('existing theme choices and timestamps are left entirely unmanaged', t => {
 
 test('malformed or future preferences are refused without overwriting them', t => {
   const { directory, put, read, run } = fixture(t);
-  for (const value of [{ version: 2, fields: {} }, { version: 1, fields: [] }, null, [], { version: 1, fields: { defaultModel: 'invalid' } }]) {
+  for (const value of [{ version: 2, fields: {} }, { version: 1, fields: [] }, null, []]) {
     put('preferences.json', value);
     const before = read('preferences.json');
     assert.notEqual(run(['preferences.json']).status, 0);

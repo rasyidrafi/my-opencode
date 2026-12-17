@@ -1,5 +1,4 @@
 {
-  "defaultModel": "rawroute/base-alpha",
   "agentControlToolEnabled": true,
   "agentScheduleToolEnabled": false,
   "agentWebToolEnabled": false,

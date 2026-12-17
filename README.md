@@ -40,7 +40,7 @@ Task definitions, arguments, and platform matrices live in [`.chezmoidata/mise.j
 
 | Task | Platforms | Purpose |
 | --- | --- | --- |
-| `provider:default` / `provider:local` | linux | Switch Codex and OpenCode between RawRoute endpoints, including the DSH ACP profile when installed |
+| `provider:default` / `provider:local` | linux | Switch Codex between RawRoute endpoints, including the DSH ACP profile when installed |
 | `codex:setup` | linux | Install Codex with npm if missing or outdated and update and start the app-server daemon |
 | `opencode:setup` | linux | Install OpenCode globally with npm |
 | `openchamber:setup` / `openchamber:uninstall` | linux | Install OpenCode and OpenChamber and manage startup (port `3563` with an Nginx proxy on `3000`) |
@@ -79,7 +79,7 @@ Task definitions, arguments, and platform matrices live in [`.chezmoidata/mise.j
   - Agent profiles (`build` default, `general`, `explore`, `reviewer`; `plan` disabled) are generated from [`dot_config/opencode/plugins/my-opencode/agent-policy.json`](dot_config/opencode/plugins/my-opencode/agent-policy.json).
   - The built-in subagent plugin is disabled globally, including when OpenCode runs through T3 Code; MCP delegation remains available.
   - The local plugin `local.my-opencode` ([`dot_config/opencode/plugins/my-opencode/`](dot_config/opencode/plugins/my-opencode)) removes `opencode_worktree_remove`. Restart the OpenCode server after editing imported plugin modules.
-- **RawRoute**: Model metadata lives in [`.chezmoidata/rawroute.json`](.chezmoidata/rawroute.json). Models are shared by DSH and OpenCode unless their `harnesses` list limits them; `base-flash`, `base-pro`, `gpt-base`, `gpt-core`, and `gpt-peak` are shared by both harnesses; `base-alpha`, `base-beta`, and `base-charlie` are available only in OpenCode. Codex defaults (`gpt-6-luna`, `xhigh`) are managed by [`dot_codex/modify_config.toml`](dot_codex/modify_config.toml).
+- **RawRoute**: DSH model metadata lives in [`.chezmoidata/rawroute.json`](.chezmoidata/rawroute.json). Codex defaults (`gpt-6-luna`, `xhigh`) are managed by [`dot_codex/modify_config.toml`](dot_codex/modify_config.toml).
   - DSH is opt-in: `mise run dsh:setup` installs the latest harness into the active Node installation's npm global prefix only when missing or outdated. Rerun setup after a Node upgrade or to check for a newer version; cleanup of the old Node version also removes packages installed under its prefix.
   - `provider:default` uses `RAWROUTE_BASE_URL` / `RAWROUTE_API_KEY`; `provider:local` uses `RAWROUTE_LOCAL_BASE_URL` / `RAWROUTE_LOCAL_API_KEY`.
   - Both tasks use the source checkout from the machine's Chezmoi configuration.

@@ -46,15 +46,10 @@ test('mode and CLI options are explicit', () => {
   for (const args of [[], ['other'], ['local', '--rawroute'], ['local', '--force'], ['local', '--source']]) assert.throws(() => options(args));
 });
 
-test('Base Flash matches Base Alpha and is shared by DSH and OpenCode', () => {
-  const { name, harnesses, ...capabilities } = catalog['base-flash'];
-  const { name: alphaName, harnesses: alphaHarnesses, ...alphaCapabilities } = catalog['base-alpha'];
-  assert.equal(name, 'Base Flash');
-  assert.deepEqual(harnesses, ['dsh', 'opencode']);
-  assert.deepEqual(capabilities, alphaCapabilities);
-  assert.deepEqual(catalog['base-pro'], { ...catalog['base-flash'], name: 'Base Pro', context: 272000 });
+test('RawRoute catalog supplies only DSH models', () => {
   assert.deepEqual(Object.keys(modelsFor('dsh')).sort(), ['base-flash', 'base-pro', 'gpt-base', 'gpt-core', 'gpt-peak']);
-  assert.deepEqual(Object.keys(modelsFor('opencode')).sort(), ['base-alpha', 'base-beta', 'base-charlie', 'base-flash', 'base-pro', 'gpt-base', 'gpt-core', 'gpt-peak']);
+  assert.deepEqual(Object.keys(modelsFor('opencode')), []);
+  assert.deepEqual(catalog['base-pro'], { ...catalog['base-flash'], name: 'Base Pro', context: 272000 });
 });
 
 test('dry-run validates ownership but writes no configs, marker or lock', () => fixture(args => {
@@ -173,19 +168,11 @@ test('real chezmoi renders both modes, survives reapply and preserves local Code
       assert.deepEqual(model.input, catalog[model.id].input.filter(item => ['text', 'image'].includes(item)));
     }
     assert.ok(!patch.includes(args.env[envKey]));
-    assert.deepEqual(Object.keys(json.providers.rawroute.models).sort(), Object.keys(modelsFor('opencode')).sort());
-    for (const [id, source] of Object.entries(modelsFor('opencode'))) {
-      const openCode = json.providers.rawroute.models[id];
-      assert.equal(openCode.name, source.name);
-      assert.deepEqual(openCode.limit, { context: source.context, output: source.maxOutput });
-      assert.deepEqual(openCode.capabilities, { input: source.input, output: source.output, tools: source.tools, temperature: source.temperature, reasoning: { supported: source.reasoning } });
-    }
+    assert.ok(!Object.hasOwn(json.providers ?? {}, 'rawroute'));
     const reference = `{env:${urlEnv}}`;
     assert.ok(toml.includes(args.env[urlEnv]));
     assert.ok(!toml.includes(reference));
     assert.ok(toml.includes(envKey));
-    assert.equal(json.providers.rawroute.settings.baseURL, reference);
-    assert.deepEqual(json.providers.rawroute.env, [envKey]);
     assert.ok(toml.includes('keep-me')); assert.ok(toml.includes('trusted'));
     for (const { envKey } of Object.values(modes)) {
       assert.ok(!toml.includes(args.env[envKey]));
@@ -237,8 +224,8 @@ test('switches both modes without an installed DSH profile', { skip: !chezmoi &&
   for (const mode of ['local', 'default']) {
     const result = configure({ ...args, mode });
     assert.equal(result.dshAvailable, false);
-    const provider = JSON.parse(fs.readFileSync(path.join(args.home, '.config/opencode/opencode.json'), 'utf8')).providers.rawroute;
-    assert.deepEqual(provider.env, [modes[mode].envKey]);
+    const config = JSON.parse(fs.readFileSync(path.join(args.home, '.config/opencode/opencode.json'), 'utf8'));
+    assert.ok(!Object.hasOwn(config.providers ?? {}, 'rawroute'));
     assert.equal(fs.readFileSync(path.join(args.home, '.dsh/profiles/acp/cordis.patch.yml'), 'utf8'), 'unmanaged\n');
   }
 }));
@@ -261,9 +248,8 @@ test('full apply and switches write references without any Rawroute env', { skip
     const codex = read('.codex/config.toml');
     assert.ok(codex.includes(reference));
     assert.ok(codex.includes(envKey));
-    const provider = JSON.parse(read('.config/opencode/opencode.json')).providers.rawroute;
-    assert.equal(provider.settings.baseURL, reference);
-    assert.deepEqual(provider.env, [envKey]);
+    const config = JSON.parse(read('.config/opencode/opencode.json'));
+    assert.ok(!Object.hasOwn(config.providers ?? {}, 'rawroute'));
   };
 
   apply(modes.default.urlEnv);

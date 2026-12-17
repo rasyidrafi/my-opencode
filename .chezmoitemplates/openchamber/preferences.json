@@ -1,6 +1,7 @@
 {
-  "defaultModel": "rawroute/base-alpha",
-  "favoriteAgents": ["build"],
+  "favoriteAgents": [
+    "build"
+  ],
   "sessionTabsEnabled": true,
   "showReasoningTraces": true,
   "activityRenderMode": "collapsed",
