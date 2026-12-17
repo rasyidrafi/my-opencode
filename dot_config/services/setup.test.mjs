@@ -50,6 +50,7 @@ test('Linux first-time OpenChamber setup resolves global OpenCode and runs the e
   ]);
   assert.equal(calls.at(-1).options.env.OPENCODE_BINARY, fixture.binary);
   assert.equal(calls.at(-1).options.env.PATH, '/usr/bin');
+  assert.equal(calls.at(-1).options.env.OPENCHAMBER_ALLOW_REMOTE_OPENAI_COMPAT_URLS, 'true');
 });
 
 test('Linux OpenChamber setup resolves the current Mise npm bin layout', t => {
@@ -120,8 +121,10 @@ test('Linux existing OpenChamber setup schedules the update asynchronously with 
   const environmentFile = scheduled.args.at(-1);
   assert.equal(environmentFile.startsWith('/run/user/1000/openchamber-setup-'), true);
   assert.equal(scheduled.options.env.OPENCODE_BINARY, fixture.binary);
+  assert.equal(scheduled.options.env.OPENCHAMBER_ALLOW_REMOTE_OPENAI_COMPAT_URLS, 'true');
   const written = JSON.parse(fs.readFileSync(environmentFile, 'utf8'));
   assert.equal(written.OPENCODE_BINARY, fixture.binary);
+  assert.equal(written.OPENCHAMBER_ALLOW_REMOTE_OPENAI_COMPAT_URLS, 'true');
   assert.notEqual(written.OPENCODE_BINARY, env.OPENCODE_BINARY);
   t.after(() => fs.rmSync(path.dirname(environmentFile), { recursive: true, force: true }));
 });
