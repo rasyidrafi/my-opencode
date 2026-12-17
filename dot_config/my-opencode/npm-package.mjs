@@ -2,7 +2,7 @@ import fs from 'node:fs';
 import path from 'node:path';
 import { spawnSync } from 'node:child_process';
 
-function npmGlobalPrefix({ env, execute }) {
+export function npmGlobalPrefix({ env, execute }) {
   const result = execute('mise', ['exec', '--', 'npm', 'prefix', '-g'], { env, encoding: 'utf8' });
   if (result.error || result.status !== 0 || !result.stdout?.trim()) throw new Error('Unable to determine npm global prefix through Mise.');
   return result.stdout.trim();
@@ -10,7 +10,7 @@ function npmGlobalPrefix({ env, execute }) {
 
 // A package counts as installed only when its manifest, bin entry, and the
 // global shim all exist; a version match alone is not enough to skip repair.
-function readInstalled({ prefix, name, bin }) {
+export function readInstalled({ prefix, name, bin }) {
   const directory = path.join(prefix, 'lib', 'node_modules', ...name.split('/'));
   const binary = path.join(prefix, 'bin', bin);
   try {
