@@ -298,13 +298,12 @@
       },
       {
         "name": "t3code:uninstall",
-        "description": "Stop and remove the T3 Code systemd user service",
-        "script": "t3code/uninstall.sh",
+        "description": "Stop and remove T3 Code: service, CLI launcher, downloaded versions, data, caches, live releases, and Tailscale route",
+        "script": "t3code/uninstall.mjs",
         "args": "",
         "platforms": [
           "linux"
-        ],
-        "runner": "sh"
+        ]
       },
       {
         "name": "chrome:setup",
