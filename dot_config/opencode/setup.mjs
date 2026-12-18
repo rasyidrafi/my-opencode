@@ -12,15 +12,18 @@ import {
   stripCredentialsKey,
 } from './credentials.mjs';
 
-const OPENCHAMBER_RELEASE_REPO = 'rasyidrafi/openchamber-deployment';
+// Community OpenChamber releases live in this repository alongside upstream
+// v* tags; only v*-c.* tags are selected (see releaseTagPattern below).
+const OPENCHAMBER_RELEASE_REPO = 'rasyidrafi/openchamber';
+const OPENCHAMBER_COMMUNITY_TAG = /^v([0-9]+\.[0-9]+\.[0-9]+)-c\.([0-9]+)$/;
 const packages = {
   opencode: { name: '@opencode/cli', bin: 'opencode' },
   openchamber: { name: '@openchamber/web', bin: 'openchamber' },
 };
 
 export function openchamberReleaseVersion(tag) {
-  const match = /^v([0-9]+\.[0-9]+\.[0-9]+)-oc\.([0-9]+)$/.exec(tag);
-  return match ? `${match[1]}+oc.${match[2]}` : null;
+  const match = OPENCHAMBER_COMMUNITY_TAG.exec(tag);
+  return match ? `${match[1]}+c.${match[2]}` : null;
 }
 
 function requireCredentialsKey(env) {
@@ -66,6 +69,7 @@ export async function setup(app, {
       repo: OPENCHAMBER_RELEASE_REPO,
       asset: 'openchamber-web.tgz',
       versionFromTag: openchamberReleaseVersion,
+      releaseTagPattern: OPENCHAMBER_COMMUNITY_TAG,
       env: runtimeEnv, execute, fetchImpl, log, warn,
     });
     const serviceEnv = { ...runtimeEnv };

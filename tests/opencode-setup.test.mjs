@@ -41,7 +41,7 @@ function installedPrefix(t) {
   fs.mkdirSync(bin, { recursive: true });
   for (const pkg of [
     { name: '@opencode/cli', version: '1.0.0', bin: 'opencode' },
-    { name: '@openchamber/web', version: '1.0.0+oc.1', bin: 'openchamber' },
+    { name: '@openchamber/web', version: '1.0.0+c.1', bin: 'openchamber' },
   ]) {
     const directory = path.join(prefix, 'lib', 'node_modules', ...pkg.name.split('/'));
     fs.mkdirSync(directory, { recursive: true });
@@ -60,8 +60,8 @@ for (const platform of ['linux']) {
     const bin = path.join(prefix, 'bin');
     const tarball = 'openchamber release tarball';
     const checksum = createHash('sha256').update(tarball).digest('hex');
-    const releaseTag = 'v1.0.0-oc.1';
-    const releaseVersion = '1.0.0+oc.1';
+    const releaseTag = 'v1.0.0-c.1';
+    const releaseVersion = '1.0.0+c.1';
     const requests = [], calls = [], services = [];
     const execute = (command, args) => {
       calls.push([command, ...args]);
@@ -90,13 +90,20 @@ for (const platform of ['linux']) {
     };
     const fetchImpl = async url => {
       requests.push(url);
-      if (url === 'https://api.github.com/repos/rasyidrafi/openchamber-deployment/releases/latest') {
-        return Response.json({ tag_name: releaseTag });
+      if (url === 'https://api.github.com/repos/rasyidrafi/openchamber/releases?per_page=100') {
+        // Newest first: a draft community tag and a newer upstream tag must
+        // both be skipped in favour of the newest community release.
+        return Response.json([
+          { tag_name: 'v9.9.9-c.2', draft: true },
+          { tag_name: 'v9.9.9' },
+          { tag_name: releaseTag },
+          { tag_name: 'v0.9.0-c.1' },
+        ]);
       }
-      if (url === `https://github.com/rasyidrafi/openchamber-deployment/releases/download/${releaseTag}/SHA256SUMS`) {
+      if (url === `https://github.com/rasyidrafi/openchamber/releases/download/${releaseTag}/SHA256SUMS`) {
         return new Response(`${checksum}  openchamber-web.tgz\n`);
       }
-      if (url === `https://github.com/rasyidrafi/openchamber-deployment/releases/download/${releaseTag}/openchamber-web.tgz`) {
+      if (url === `https://github.com/rasyidrafi/openchamber/releases/download/${releaseTag}/openchamber-web.tgz`) {
         return new Response(tarball);
       }
       throw new Error(`unexpected request ${url}`);
@@ -119,7 +126,8 @@ for (const platform of ['linux']) {
     assert.equal(calls.filter(c => c.includes('install')).length, 2);
     assert.ok(calls.some(c => c.at(-1).endsWith('openchamber-web.tgz')));
     assert.equal(requests.filter(url => url.endsWith('/openchamber-web.tgz')).length, 1);
-    assert.equal(requests.filter(url => url.endsWith('/releases/latest')).length, 2);
+    assert.equal(requests.filter(url => url.endsWith('/releases?per_page=100')).length, 2);
+    assert.equal(requests.filter(url => url.includes('/releases/latest')).length, 0);
     assert.equal(services.length, 2);
     assert.equal(services[0].options.opencodeBinary, path.join(bin, 'opencode'));
     assert.ok(services[0].options.env.PATH.startsWith(bin + ':'));
@@ -128,10 +136,12 @@ for (const platform of ['linux']) {
   });
 }
 
-test('maps deployment release tags to package versions', () => {
-  assert.equal(openchamberReleaseVersion('v2.10.2-oc.1'), '2.10.2+oc.1');
+test('maps community release tags to package versions', () => {
+  assert.equal(openchamberReleaseVersion('v2.10.2-c.1'), '2.10.2+c.1');
+  assert.equal(openchamberReleaseVersion('v2.10.2-c.10'), '2.10.2+c.10');
   assert.equal(openchamberReleaseVersion('v2.10.2'), null);
-  assert.equal(openchamberReleaseVersion('2.10.2-oc.1'), null);
+  assert.equal(openchamberReleaseVersion('v2.10.2-oc.1'), null);
+  assert.equal(openchamberReleaseVersion('2.10.2-c.1'), null);
 });
 
 test('failed installation does not start the service', async () => {
@@ -208,8 +218,8 @@ test('openchamber:setup decrypts and imports credentials into an empty OpenCode 
     env,
     execute,
     fetchImpl: async url => {
-      if (url === 'https://api.github.com/repos/rasyidrafi/openchamber-deployment/releases/latest') {
-        return Response.json({ tag_name: 'v1.0.0-oc.1' });
+      if (url === 'https://api.github.com/repos/rasyidrafi/openchamber/releases?per_page=100') {
+        return Response.json([{ tag_name: 'v1.0.0-c.1' }]);
       }
       throw new Error(`Unexpected request: ${url}`);
     },

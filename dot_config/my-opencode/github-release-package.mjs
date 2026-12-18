@@ -7,10 +7,28 @@ import { Readable, Transform } from 'node:stream';
 import { pipeline } from 'node:stream/promises';
 import { npmGlobalPrefix, readInstalled } from './npm-package.mjs';
 
-async function latestReleaseTag({ repo, fetchImpl }) {
+async function latestReleaseTag({ repo, fetchImpl, releaseTagPattern }) {
   try {
+    const headers = { Accept: 'application/vnd.github+json', 'User-Agent': 'my-opencode-setup' };
+    if (releaseTagPattern) {
+      // Repositories can carry several release trains (e.g. upstream tags
+      // alongside community tags). The list endpoint is newest-first, so the
+      // first tag matching the caller's pattern wins.
+      const response = await fetchImpl(`https://api.github.com/repos/${repo}/releases?per_page=100`, {
+        headers,
+        signal: AbortSignal.timeout(20000),
+      });
+      if (!response.ok) return null;
+      const releases = await response.json();
+      if (!Array.isArray(releases)) return null;
+      for (const release of releases) {
+        const tag = typeof release?.tag_name === 'string' ? release.tag_name.trim() : '';
+        if (tag && !release?.draft && releaseTagPattern.test(tag)) return tag;
+      }
+      return null;
+    }
     const response = await fetchImpl(`https://api.github.com/repos/${repo}/releases/latest`, {
-      headers: { Accept: 'application/vnd.github+json', 'User-Agent': 'my-opencode-setup' },
+      headers,
       signal: AbortSignal.timeout(20000),
     });
     if (!response.ok) return null;
@@ -45,13 +63,15 @@ async function downloadFile({ url, destination, fetchImpl, timeoutMs }) {
 
 // Installs an npm package from a checksum-verified GitHub Release tarball only
 // when it is missing, invalid, or its installed version differs from the
-// latest release.
+// latest release. Pass releaseTagPattern when a repository carries more than
+// one release train, to select the newest matching tag instead of /latest.
 export async function ensureGithubReleasePackage({
   name,
   bin,
   repo,
   asset = 'openchamber-web.tgz',
   versionFromTag,
+  releaseTagPattern,
   env = process.env,
   execute = spawnSync,
   fetchImpl = fetch,
@@ -60,7 +80,7 @@ export async function ensureGithubReleasePackage({
 }) {
   const prefix = npmGlobalPrefix({ env, execute });
   const current = readInstalled({ prefix, name, bin });
-  const tag = await latestReleaseTag({ repo, fetchImpl });
+  const tag = await latestReleaseTag({ repo, fetchImpl, releaseTagPattern });
   const latest = tag ? versionFromTag(tag) : null;
   if (tag && !latest) throw new Error(`Unsupported release tag ${tag} from ${repo}.`);
   if (current && latest && current.version === latest) {

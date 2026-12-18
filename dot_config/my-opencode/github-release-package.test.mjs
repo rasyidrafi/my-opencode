@@ -8,10 +8,11 @@ import { ensureGithubReleasePackage } from './github-release-package.mjs';
 
 const REPO = 'owner/repo';
 const ASSET = 'openchamber-web.tgz';
-const TAG = 'v2.10.2-oc.1';
-const VERSION = '2.10.2+oc.1';
+const TAG = 'v2.10.2-c.1';
+const VERSION = '2.10.2+c.1';
+const TAG_PATTERN = /^v([0-9]+\.[0-9]+\.[0-9]+)-c\.([0-9]+)$/;
 
-function fixture(t, { installedVersion = null, tarball = 'tarball contents', checksum, tag = TAG, releaseStatus = 200, sumsStatus = 200 } = {}) {
+function fixture(t, { installedVersion = null, tarball = 'tarball contents', checksum, tag = TAG, releaseStatus = 200, sumsStatus = 200, releases, tagPattern } = {}) {
   const prefix = fs.mkdtempSync(path.join(os.tmpdir(), 'github-release-package-test-'));
   t.after(() => fs.rmSync(prefix, { recursive: true, force: true }));
   const directory = path.join(prefix, 'lib/node_modules/@scope/demo');
@@ -37,6 +38,9 @@ function fixture(t, { installedVersion = null, tarball = 'tarball contents', che
   };
   const fetchImpl = async url => {
     requests.push(url);
+    if (releases && url === `https://api.github.com/repos/${REPO}/releases?per_page=100`) {
+      return releaseStatus === 200 ? Response.json(releases) : new Response(null, { status: releaseStatus });
+    }
     if (url === `https://api.github.com/repos/${REPO}/releases/latest`) {
       return releaseStatus === 200 ? Response.json({ tag_name: tag }) : new Response(null, { status: releaseStatus });
     }
@@ -48,8 +52,8 @@ function fixture(t, { installedVersion = null, tarball = 'tarball contents', che
   };
   return {
     prefix, requests, installs, warnings,
-    run: ({ versionFromTag = value => value === TAG ? VERSION : null } = {}) => ensureGithubReleasePackage({
-      name: '@scope/demo', bin: 'demo', repo: REPO, asset: ASSET, versionFromTag,
+    run: ({ versionFromTag = value => value === TAG ? VERSION : null, releaseTagPattern = tagPattern } = {}) => ensureGithubReleasePackage({
+      name: '@scope/demo', bin: 'demo', repo: REPO, asset: ASSET, versionFromTag, releaseTagPattern,
       env: {}, execute, fetchImpl, log: () => {}, warn: message => warnings.push(message),
     }),
   };
@@ -91,6 +95,22 @@ test('rejects when the release lookup fails and nothing is installed', async t =
   const f = fixture(t, { releaseStatus: 503 });
   await assert.rejects(f.run(), /Could not determine the latest @scope\/demo release from owner\/repo/);
   assert.equal(f.installs.length, 0);
+});
+
+test('with a tag pattern, selects the newest matching non-draft release and skips other trains', async t => {
+  const f = fixture(t, {
+    tagPattern: TAG_PATTERN,
+    releases: [
+      { tag_name: 'v9.9.9-c.2', draft: true },
+      { tag_name: 'v9.9.9' },
+      { tag_name: TAG },
+      { tag_name: 'v2.9.0-c.3' },
+    ],
+  });
+  assert.equal((await f.run()).version, VERSION);
+  assert.equal(f.installs.length, 1);
+  assert.ok(f.requests.some(url => url === `https://github.com/${REPO}/releases/download/${TAG}/${ASSET}`));
+  assert.ok(!f.requests.some(url => url.includes('/releases/latest')));
 });
 
 test('rejects an unsupported release tag before downloading', async t => {

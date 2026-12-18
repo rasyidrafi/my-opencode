@@ -448,7 +448,7 @@
       },
       {
         "name": "openchamber:setup",
-        "description": "Install OpenCode and the patched OpenChamber release, and set up OpenChamber startup",
+        "description": "Install OpenCode and the community OpenChamber release, and set up OpenChamber startup",
         "script": "opencode/setup.mjs",
         "args": " openchamber",
         "platforms": [
