@@ -5,6 +5,12 @@ import { requireTaskPlatform } from '../my-opencode/platform.mjs';
 import { ensureNpmPackage } from '../my-opencode/npm-package.mjs';
 import { ensureGithubReleasePackage } from '../my-opencode/github-release-package.mjs';
 import { setup as setupService } from '../services/setup.mjs';
+import {
+  CREDENTIALS_KEY_ENV,
+  ENCRYPTED_CREDENTIALS_FILE,
+  restoreOpenCodeCredentials,
+  stripCredentialsKey,
+} from './credentials.mjs';
 
 const OPENCHAMBER_RELEASE_REPO = 'rasyidrafi/openchamber-deployment';
 const packages = {
@@ -17,20 +23,53 @@ export function openchamberReleaseVersion(tag) {
   return match ? `${match[1]}+oc.${match[2]}` : null;
 }
 
-export async function setup(app, { platform = process.platform, env = process.env, execute = spawnSync, fetchImpl = fetch, service = setupService, log = console.log, warn = console.warn } = {}) {
+function requireCredentialsKey(env) {
+  const key = env?.[CREDENTIALS_KEY_ENV];
+  if (typeof key !== 'string' || key.trim().length === 0) {
+    throw new Error(`${CREDENTIALS_KEY_ENV} is not set. Run "mise run secrets:setup", then start a new shell or source ~/.config/secrets/generated/env.sh before openchamber:setup.`);
+  }
+  return key;
+}
+
+export async function setup(app, {
+  platform = process.platform,
+  env = process.env,
+  execute = spawnSync,
+  fetchImpl = fetch,
+  service = setupService,
+  log = console.log,
+  warn = console.warn,
+  credentialsFile = ENCRYPTED_CREDENTIALS_FILE,
+  databaseFile,
+} = {}) {
   requireTaskPlatform(`${app}:setup`, ['linux'], platform, env);
   if (!['opencode', 'openchamber'].includes(app)) throw new Error('Usage: opencode/setup.mjs opencode|openchamber');
-  const opencode = ensureNpmPackage({ ...packages.opencode, env, execute, log, warn });
+  let runtimeEnv = env;
+  let credentialsKey;
   if (app === 'openchamber') {
+    credentialsKey = requireCredentialsKey(env);
+    runtimeEnv = stripCredentialsKey(env);
+  }
+  const opencode = ensureNpmPackage({ ...packages.opencode, env: runtimeEnv, execute, log, warn });
+  if (app === 'openchamber') {
+    restoreOpenCodeCredentials({
+      binary: opencode.binary,
+      env: runtimeEnv,
+      key: credentialsKey,
+      execute,
+      log,
+      credentialsFile,
+      databaseFile,
+    });
     await ensureGithubReleasePackage({
       ...packages.openchamber,
       repo: OPENCHAMBER_RELEASE_REPO,
       asset: 'openchamber-web.tgz',
       versionFromTag: openchamberReleaseVersion,
-      env, execute, fetchImpl, log, warn,
+      env: runtimeEnv, execute, fetchImpl, log, warn,
     });
-    const serviceEnv = { ...env };
-    const existingPath = Object.entries(env).find(([key]) => key.toLowerCase() === 'path')?.[1] || '';
+    const serviceEnv = { ...runtimeEnv };
+    const existingPath = Object.entries(runtimeEnv).find(([key]) => key.toLowerCase() === 'path')?.[1] || '';
     for (const key of Object.keys(serviceEnv)) if (key.toLowerCase() === 'path') delete serviceEnv[key];
     serviceEnv.PATH = `${path.dirname(opencode.binary)}:${existingPath}`;
     service('openchamber', { platform, env: serviceEnv, execute, opencodeBinary: opencode.binary });

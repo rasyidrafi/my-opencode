@@ -28,8 +28,9 @@ test('OpenChamber no longer manages a redundant model denylist', () => {
   assert.ok(!Object.hasOwn(settings, 'hiddenModels'));
 });
 
-test('OpenChamber saves pasted images as files', () => {
-  assert.equal(preferences.savePastedImagesAsFiles, true);
+test('OpenChamber saves all attachments as files', () => {
+  assert.equal(preferences.attachmentSaveMode, 'all');
+  assert.ok(!Object.hasOwn(preferences, 'savePastedImagesAsFiles'));
 });
 
 test('OpenChamber favorites the build agent', () => {
@@ -59,7 +60,7 @@ test('OpenChamber control, secret and render tools are enabled while workflow is
 
 test('OpenChamber manages custom provider icons and logos with matching files', () => {
   assert.deepEqual(preferences.customProviderIcons, {});
-  assert.deepEqual(Object.keys(preferences.customProviderLogos).sort(), ['kenari-personal', 'nara', 'opendesign', 'tokenharbor-personal']);
+  assert.deepEqual(Object.keys(preferences.customProviderLogos).sort(), ['halotec', 'kenari-personal', 'nara', 'opendesign', 'tokenharbor-personal']);
   for (const [providerId, logo] of Object.entries(preferences.customProviderLogos)) {
     assert.equal(logo.mime, 'image/svg+xml');
     const name = `provider-${createHash('sha1').update(providerId).digest('hex')}-${logo.updatedAt}.svg`;

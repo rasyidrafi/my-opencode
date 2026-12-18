@@ -107,6 +107,7 @@ test('Linux existing OpenChamber setup schedules the update asynchronously with 
   const env = {
     HOME: '/home/user', XDG_RUNTIME_DIR: '/run/user/1000', PATH: '/home/user/.local/bin',
     OPENCODE_BINARY: '/old/opencode/2.2.6/node_modules/.bin/opencode',
+    OPENCODE_CREDENTIALS_KEY: 'test-credentials-key',
   };
   setup('openchamber', { platform: 'linux', configureProxy: () => {}, env, execute: (command, args, options) => {
     calls.push({ command, args, options });
@@ -129,9 +130,11 @@ test('Linux existing OpenChamber setup schedules the update asynchronously with 
   assert.equal(environmentFile.startsWith('/run/user/1000/openchamber-setup-'), true);
   assert.equal(scheduled.options.env.OPENCODE_BINARY, fixture.binary);
   assert.equal(scheduled.options.env.OPENCHAMBER_ALLOW_REMOTE_OPENAI_COMPAT_URLS, 'true');
+  assert.ok(!Object.hasOwn(scheduled.options.env, 'OPENCODE_CREDENTIALS_KEY'));
   const written = JSON.parse(fs.readFileSync(environmentFile, 'utf8'));
   assert.equal(written.OPENCODE_BINARY, fixture.binary);
   assert.equal(written.OPENCHAMBER_ALLOW_REMOTE_OPENAI_COMPAT_URLS, 'true');
+  assert.ok(!Object.hasOwn(written, 'OPENCODE_CREDENTIALS_KEY'));
   assert.notEqual(written.OPENCODE_BINARY, env.OPENCODE_BINARY);
   t.after(() => fs.rmSync(path.dirname(environmentFile), { recursive: true, force: true }));
 });

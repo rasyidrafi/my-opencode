@@ -31,6 +31,13 @@ test('registers Simulator Hub values from matching Bitwarden items', () => {
   }
 });
 
+test('registers the OpenCode credentials encryption key from its matching Bitwarden item', () => {
+  const manifest = JSON.parse(readFileSync(new URL('./manifest.json', import.meta.url), 'utf8'));
+  assert.deepEqual(manifest.secrets.find(entry => entry.name === 'OPENCODE_CREDENTIALS_KEY'), {
+    name: 'OPENCODE_CREDENTIALS_KEY', item: 'OPENCODE_CREDENTIALS_KEY', field: 'login.password', output: 'env',
+  });
+});
+
 test('registers GOWA values from matching Bitwarden items', () => {
   const manifest = JSON.parse(readFileSync(new URL('./manifest.json', import.meta.url), 'utf8'));
   for (const name of ['GOWA_BASE_URL', 'GOWA_USERNAME', 'GOWA_PASSWORD', 'GOWA_WEBHOOK_SECRET']) {

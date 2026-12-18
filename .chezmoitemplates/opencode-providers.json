@@ -1,4 +1,58 @@
 {
+  "halotec": {
+    "name": "Halotec",
+    "package": "aisdk:@ai-sdk/openai",
+    "settings": {
+      "baseURL": "https://api.ccs.halotec.my.id/v1"
+    },
+    "models": {
+      "gpt-base": {
+        "modelID": "gpt-base",
+        "name": "GPT Base",
+        "capabilities": {
+          "input": [
+            "text",
+            "image",
+            "pdf"
+          ]
+        },
+        "limit": {
+          "context": 400000,
+          "output": 128000
+        }
+      },
+      "gpt-core": {
+        "modelID": "gpt-core",
+        "name": "GPT Core",
+        "capabilities": {
+          "input": [
+            "text",
+            "image",
+            "pdf"
+          ]
+        },
+        "limit": {
+          "context": 272000,
+          "output": 128000
+        }
+      },
+      "gpt-peak": {
+        "modelID": "gpt-peak",
+        "name": "GPT Peak",
+        "capabilities": {
+          "input": [
+            "text",
+            "image",
+            "pdf"
+          ]
+        },
+        "limit": {
+          "context": 272000,
+          "output": 128000
+        }
+      }
+    }
+  },
   "kenari-personal": {
     "models": {
       "deepseek-v4-1-flash-1214": {

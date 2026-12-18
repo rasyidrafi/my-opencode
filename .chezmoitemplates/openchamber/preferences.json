@@ -19,6 +19,10 @@
     "tokenharbor-personal": {
       "mime": "image/svg+xml",
       "updatedAt": 1797556862260
+    },
+    "halotec": {
+      "mime": "image/svg+xml",
+      "updatedAt": 1797558524299
     }
   },
   "sessionTabsEnabled": true,
@@ -35,7 +39,7 @@
   "sidebarProjectDisplayMode": "all",
   "reportUsage": false,
   "largeTextPasteBehavior": "inline",
-  "savePastedImagesAsFiles": true,
+  "attachmentSaveMode": "all",
   "sessionSuggestionEnabled": false,
   "sessionRecapEnabled": false,
   "draftStartersVisible": false,

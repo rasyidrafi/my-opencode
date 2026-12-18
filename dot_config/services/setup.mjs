@@ -65,7 +65,10 @@ export function setup(app, { platform = process.platform, env = process.env, exe
       : null;
   if (!commands) throw new Error('Usage: services/setup.mjs codex|openchamber');
   const serviceEnv = { ...env };
-  if (app === 'openchamber') serviceEnv.OPENCHAMBER_ALLOW_REMOTE_OPENAI_COMPAT_URLS = 'true';
+  if (app === 'openchamber') {
+    delete serviceEnv.OPENCODE_CREDENTIALS_KEY;
+    serviceEnv.OPENCHAMBER_ALLOW_REMOTE_OPENAI_COMPAT_URLS = 'true';
+  }
   if (app === 'openchamber' && opencodeBinary) serviceEnv.OPENCODE_BINARY = opencodeBinary;
   if (app === 'openchamber' && platform === 'linux') {
     const binary = opencodeBinary || (deferred ? serviceEnv.OPENCODE_BINARY : globalOpencodeBinary(serviceEnv, execute));

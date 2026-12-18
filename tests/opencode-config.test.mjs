@@ -237,6 +237,7 @@ test('fresh installs generate agent policy without OpenAI provider overrides', t
   assert.deepEqual(agent('plan'), expectedAgentFrontmatter('plan'));
   assert.deepEqual(config.agents, { title: { mode: 'primary' } });
   assert.deepEqual(config.experimental, { mcp_skills: false });
+  assert.deepEqual(config.compaction, { background: false });
   assert.equal(config.default_agent, 'build');
   assert.ok(!Object.hasOwn(config, 'provider'));
   assert.ok(!Object.hasOwn(config.providers ?? {}, 'openai'));
@@ -251,6 +252,7 @@ test('managed custom providers override stale definitions and preserve local pro
       local: { name: 'Keep' },
     },
     experimental: { keep: true, mcp_skills: true },
+    compaction: { auto: false, background: true, buffer: '20%' },
     agents: { custom: { description: 'keep' } },
   }));
   const first = apply();
@@ -268,6 +270,7 @@ test('managed custom providers override stale definitions and preserve local pro
   assert.deepEqual(config.providers.local, { name: 'Keep' });
   assert.equal(config.experimental.keep, true);
   assert.equal(config.experimental.mcp_skills, false);
+  assert.deepEqual(config.compaction, { auto: false, background: false, buffer: '20%' });
   assert.deepEqual(config.agents.custom, { description: 'keep' });
   assert.deepEqual(config.agents.title, { mode: 'primary' });
   assert.deepEqual(apply(), first);
