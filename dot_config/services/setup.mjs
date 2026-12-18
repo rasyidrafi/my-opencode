@@ -30,11 +30,35 @@ function showOpenchamberAddresses() {
 const OPENCHAMBER_PORT = 3563;
 const waitSync = ms => Atomics.wait(new Int32Array(new SharedArrayBuffer(4)), 0, 0, ms);
 
+// The deferred (systemd-run) setup does the actual restart detached, so its
+// output never reaches the terminal that ran `openchamber:setup`. The parent
+// therefore waits here until that unit has run and finished, and only then
+// generates the pairing link itself. The timer fires after ~5s, so first
+// wait for the service to become active, then for it to go inactive again.
+function waitForDeferredOpenchamberSetup(unit, serviceEnv, execute, wait) {
+  const serviceUnit = `${unit}.service`;
+  let sawActive = false;
+  for (let attempt = 0; attempt < 240; attempt++) {
+    const result = execute('systemctl', ['--user', 'is-active', serviceUnit], { encoding: 'utf8', env: serviceEnv });
+    const active = !result.error && result.status === 0 && String(result.stdout || '').trim() === 'active';
+    if (active) sawActive = true;
+    else if (sawActive) {
+      const failed = execute('systemctl', ['--user', 'is-failed', serviceUnit], { encoding: 'utf8', env: serviceEnv });
+      const isFailed = !failed.error && failed.status === 0 && String(failed.stdout || '').trim() === 'failed';
+      if (isFailed) throw new Error(`Deferred OpenChamber setup failed as ${serviceUnit}. Inspect: journalctl --user -u ${serviceUnit} -n 100 --no-pager`);
+      return;
+    }
+    wait(500);
+  }
+  throw new Error(`Timed out waiting for deferred OpenChamber setup ${serviceUnit}. Inspect: journalctl --user -u ${serviceUnit} -n 100 --no-pager`);
+}
+
 // Pairing links are single-use and expire after about 10 minutes, so there is
 // nothing to reuse or check: every setup mints a fresh online (relay) link
-// right after the restart and prints it. `startup enable` only restarts the
-// systemd user service, so wait until the server answers on its port first;
-// asking earlier would make `connect-url` try to start a second instance.
+// right after the restart and prints it here, in this terminal. `startup
+// enable` only restarts the systemd user service, so wait until the server
+// answers on its port first; asking earlier would make `connect-url` try to
+// start a second instance.
 function showOpenchamberPairingLink(serviceEnv, execute, wait) {
   let running = false;
   for (let attempt = 0; attempt < 60 && !running; attempt++) {
@@ -126,8 +150,10 @@ export function setup(app, { platform = process.platform, env = process.env, exe
         rmSync(directory, { recursive: true, force: true });
         throw new Error('Could not schedule OpenChamber setup/update. Check systemd user service availability and the output above.');
       }
-      console.log(`OpenChamber setup/update scheduled independently as ${unit}.service; reconnect after it restarts.`);
+      console.log(`OpenChamber setup/update scheduled as ${unit}.service; waiting here for the restart so the pairing link prints in this terminal. This terminal keeps waiting while the server restarts.`);
+      waitForDeferredOpenchamberSetup(unit, serviceEnv, execute, wait);
       showOpenchamberAddresses();
+      showOpenchamberPairingLink(serviceEnv, execute, wait);
       console.log(`If it fails, inspect: journalctl --user -u ${unit}.service -n 100 --no-pager`);
       return;
     }
@@ -140,7 +166,7 @@ export function setup(app, { platform = process.platform, env = process.env, exe
   if (app === 'openchamber') {
     configureProxy(serviceEnv, execute);
     showOpenchamberAddresses();
-    showOpenchamberPairingLink(serviceEnv, execute, wait);
+    if (!deferred) showOpenchamberPairingLink(serviceEnv, execute, wait);
   }
 }
 

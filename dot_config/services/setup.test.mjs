@@ -117,25 +117,41 @@ test('Linux OpenChamber uses the explicit npm global OpenCode for the service', 
   assert.equal(calls.at(-1).options.env.OPENCODE_BINARY, '/node/bin/opencode');
 });
 
-test('Linux existing OpenChamber setup schedules the update asynchronously with global OpenCode', t => {
+test('Linux existing OpenChamber setup schedules the update, waits for it, and prints the pairing link in this terminal', t => {
   const fixture = fakeGlobalOpencode(t);
   const calls = [];
+  let unitChecks = 0;
   const env = {
     HOME: '/home/user', XDG_RUNTIME_DIR: '/run/user/1000', PATH: '/home/user/.local/bin',
     OPENCODE_BINARY: '/old/opencode/2.2.6/node_modules/.bin/opencode',
     OPENCODE_CREDENTIALS_KEY: 'test-credentials-key',
   };
-  setup('openchamber', { platform: 'linux', configureProxy: () => {}, env, execute: (command, args, options) => {
-    calls.push({ command, args, options });
-    if (command === 'mise') return { status: 0, stdout: fixture.listing };
-    if (args[0] === 'startup') return { status: 0, stdout: JSON.stringify({ enabled: true }) };
-    return { status: 0 };
-  } });
-  assert.equal(calls.length, 3);
-  assert.deepEqual(calls[0].args, ['ls', '--global', '--json']);
-  assert.deepEqual(calls[1].args, ['startup', 'status', '--json']);
+  const lines = [];
+  const originalLog = console.log;
+  console.log = (...args) => lines.push(args.join(' '));
+  try {
+    setup('openchamber', { platform: 'linux', configureProxy: () => {}, wait: () => {}, env, execute: (command, args, options) => {
+      calls.push({ command, args, options });
+      if (command === 'mise') return { status: 0, stdout: fixture.listing };
+      if (command === 'systemctl' && args[1] === 'is-active') {
+        unitChecks++;
+        return { status: unitChecks < 3 ? 0 : 3, stdout: unitChecks < 3 ? 'active\n' : 'inactive\n' };
+      }
+      if (command === 'systemctl' && args[1] === 'is-failed') return { status: 1, stdout: 'inactive\n' };
+      if (args[0] === 'startup') return { status: 0, stdout: JSON.stringify({ enabled: true }) };
+      if (args[0] === 'status') return { status: 0, stdout: JSON.stringify({ instances: [{ port: 3563 }] }) };
+      if (args[0] === 'connect-url') return { status: 0, stdout: JSON.stringify({ connectUrl: PAIRING_URL, expiresAt: '2026-12-18T06:00:00.000Z' }) };
+      return { status: 0 };
+    } });
+  } finally {
+    console.log = originalLog;
+  }
+  assert.deepEqual(calls.slice(0, 3).map(c => [c.command, c.args]), [
+    ['mise', ['ls', '--global', '--json']],
+    ['openchamber', ['startup', 'status', '--json']],
+    ['systemd-run', calls[2].args],
+  ]);
   const scheduled = calls[2];
-  assert.equal(scheduled.command, 'systemd-run');
   assert.equal(scheduled.args[0], '--user');
   assert.ok(scheduled.args.includes('--on-active=5s'));
   assert.ok(scheduled.args.includes('--timer-property=AccuracySec=1us'));
@@ -153,6 +169,51 @@ test('Linux existing OpenChamber setup schedules the update asynchronously with 
   assert.ok(!Object.hasOwn(written, 'OPENCODE_CREDENTIALS_KEY'));
   assert.notEqual(written.OPENCODE_BINARY, env.OPENCODE_BINARY);
   t.after(() => fs.rmSync(path.dirname(environmentFile), { recursive: true, force: true }));
+  assert.equal(lines.filter(line => line.includes(PAIRING_URL)).length, 1, 'pairing link printed once, in this terminal');
+  assert.ok(calls.some(c => c.command === 'openchamber' && c.args[0] === 'connect-url' && c.args.includes('--relay')));
+});
+
+test('deferred OpenChamber setup does the restart without printing a pairing link', () => {
+  const calls = [];
+  const lines = [];
+  const originalLog = console.log;
+  console.log = (...args) => lines.push(args.join(' '));
+  try {
+    setup('openchamber', {
+      platform: 'linux', configureProxy: () => {}, wait: () => {}, deferred: true,
+      env: { PATH: '/usr/bin', OPENCODE_BINARY: '/opencode' },
+      execute: (command, args) => {
+        calls.push([command, args]);
+        if (args[0] === 'status') return { status: 0, stdout: JSON.stringify({ instances: [{ port: 3563 }] }) };
+        if (args[0] === 'connect-url') return { status: 0, stdout: JSON.stringify({ connectUrl: PAIRING_URL }) };
+        return { status: 0 };
+      },
+    });
+  } finally {
+    console.log = originalLog;
+  }
+  assert.deepEqual(calls, [
+    ['openchamber', ['startup', 'disable']],
+    ['openchamber', ['stop', '--port', '3000']],
+    ['openchamber', ['startup', 'enable', '--port', '3563']],
+  ]);
+  assert.equal(lines.filter(line => line.includes(PAIRING_URL)).length, 0);
+});
+
+test('OpenChamber setup fails clearly when the deferred setup unit fails', () => {
+  let unitChecks = 0;
+  assert.throws(() => setup('openchamber', {
+    platform: 'linux', configureProxy: () => {}, wait: () => {}, env: { PATH: '/usr/bin' }, opencodeBinary: '/opencode',
+    execute: (command, args) => {
+      if (args[0] === 'startup' && args[1] === 'status') return { status: 0, stdout: '{"enabled":true}' };
+      if (command === 'systemctl' && args[1] === 'is-active') {
+        unitChecks++;
+        return { status: unitChecks < 2 ? 0 : 3, stdout: unitChecks < 2 ? 'active\n' : 'inactive\n' };
+      }
+      if (command === 'systemctl' && args[1] === 'is-failed') return { status: 0, stdout: 'failed\n' };
+      return { status: 0 };
+    },
+  }), /Deferred OpenChamber setup failed/);
 });
 
 test('Linux reports failure to schedule an existing OpenChamber setup', t => {
