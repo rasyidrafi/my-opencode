@@ -12,6 +12,7 @@ const located = spawnSync('mise', ['which', 'chezmoi'], { encoding: 'utf8' });
 const chezmoi = process.env.CHEZMOI_TEST_BINARY || (located.status === 0 ? located.stdout.trim() : 'chezmoi');
 const agents = ['build', 'plan', 'general', 'explore', 'reviewer'];
 const disabledSubagent = '-opencode.tool.subagent';
+const managedProviders = JSON.parse(fs.readFileSync(path.join(repository, '.chezmoitemplates/opencode-providers.json'), 'utf8'));
 const managedAntigravity = home => ({ package: path.join(home, 'projects', 'opencode-antigrvity') });
 
 function fixture(t) {
@@ -234,10 +235,42 @@ test('fresh installs generate agent policy without OpenAI provider overrides', t
     assert.deepEqual(agent(name), expectedAgentFrontmatter(name));
   }
   assert.deepEqual(agent('plan'), expectedAgentFrontmatter('plan'));
-  assert.ok(!Object.hasOwn(config, 'agents'));
+  assert.deepEqual(config.agents, { title: { mode: 'primary' } });
+  assert.deepEqual(config.experimental, { mcp_skills: false });
   assert.equal(config.default_agent, 'build');
   assert.ok(!Object.hasOwn(config, 'provider'));
   assert.ok(!Object.hasOwn(config.providers ?? {}, 'openai'));
+  assert.deepEqual(config.providers, managedProviders);
+});
+
+test('managed custom providers override stale definitions and preserve local providers and extra settings', t => {
+  const { apply, put, read } = fixture(t);
+  put('opencode.json', JSON.stringify({
+    providers: {
+      opendesign: { name: 'Stale', settings: { baseURL: 'https://stale.example', timeout: 1234 }, models: { 'deepseek-v4.1-flash-1214': { name: 'Stale' }, local: { name: 'Local model' } } },
+      local: { name: 'Keep' },
+    },
+    experimental: { keep: true, mcp_skills: true },
+    agents: { custom: { description: 'keep' } },
+  }));
+  const first = apply();
+  const config = JSON.parse(read('opencode.json'));
+  for (const [id, provider] of Object.entries(managedProviders)) {
+    assert.equal(config.providers[id].name, provider.name);
+    assert.equal(config.providers[id].package, provider.package);
+    assert.equal(config.providers[id].settings.baseURL, provider.settings.baseURL);
+    for (const [modelId, model] of Object.entries(provider.models)) {
+      assert.deepEqual(config.providers[id].models[modelId], model);
+    }
+  }
+  assert.equal(config.providers.opendesign.settings.timeout, 1234);
+  assert.deepEqual(config.providers.opendesign.models.local, { name: 'Local model' });
+  assert.deepEqual(config.providers.local, { name: 'Keep' });
+  assert.equal(config.experimental.keep, true);
+  assert.equal(config.experimental.mcp_skills, false);
+  assert.deepEqual(config.agents.custom, { description: 'keep' });
+  assert.deepEqual(config.agents.title, { mode: 'primary' });
+  assert.deepEqual(apply(), first);
 });
 
 test('generated agent files expose the repo policy to the UI', t => {
@@ -296,7 +329,7 @@ test('managed role profiles and disabled plan replace local overrides', t => {
     assert.equal(agentBody(name), agentPolicyData.agents[name].system ?? '');
   }
   const config = JSON.parse(read('opencode.json'));
-  assert.ok(!Object.hasOwn(config, 'agents'));
+  assert.deepEqual(config.agents, { title: { mode: 'primary' } });
   assert.ok(!Object.hasOwn(config, 'agent'));
   assert.deepEqual(apply(), first);
 });
@@ -333,7 +366,7 @@ test('retired models and selections are removed while local providers and select
   const config = JSON.parse(read('opencode.json'));
   assert.ok(!Object.hasOwn(config, 'model'));
   assert.ok(!Object.hasOwn(config, 'small_model'));
-  assert.ok(!Object.hasOwn(config.agents, 'title'));
+  assert.deepEqual(config.agents.title, { mode: 'primary' });
   assert.deepEqual(config.agents.custom, { description: 'keep' });
   assert.equal(config.agents.other.model, 'custom/model');
   assert.deepEqual(config.providers.rawroute.models, { personal: { name: 'Personal' } });
@@ -346,8 +379,9 @@ test('retired managed provider is removed when no local models remain', t => {
   put('opencode.json', JSON.stringify({ providers: { rawroute: { models: { 'base-alpha': {} } } }, agents: { title: { model: 'rawroute/base-alpha' } } }));
   const first = apply();
   const config = JSON.parse(read('opencode.json'));
-  assert.ok(!Object.hasOwn(config, 'providers'));
-  assert.ok(!Object.hasOwn(config, 'agents'));
+  assert.ok(!Object.hasOwn(config.providers, 'rawroute'));
+  assert.deepEqual(config.providers, managedProviders);
+  assert.deepEqual(config.agents, { title: { mode: 'primary' } });
   assert.deepEqual(apply(), first);
 });
 
@@ -380,7 +414,7 @@ test('OpenCode retires OpenAI overrides in both shapes while preserving unrelate
   const first = apply();
   const config = JSON.parse(read('opencode.json'));
   assert.equal(config.model, 'custom/main');
-  assert.deepEqual(config.agents, selections);
+  assert.deepEqual(config.agents, { ...selections, title: { mode: 'primary' } });
   assert.deepEqual(config.disabled_providers, ['other']);
   assert.deepEqual(config.provider.custom, { models: { personal: {} } });
   assert.ok(!Object.hasOwn(config.provider, 'openai'));

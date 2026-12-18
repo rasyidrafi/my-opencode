@@ -1,4 +1,5 @@
 import assert from 'node:assert/strict';
+import { createHash } from 'node:crypto';
 import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
@@ -54,6 +55,17 @@ test('OpenChamber control, secret and render tools are enabled while workflow is
   assert.equal(settings.agentSecretToolEnabled, true);
   assert.equal(settings.agentRenderToolEnabled, true);
   assert.equal(settings.agentWorkflowToolEnabled, false);
+});
+
+test('OpenChamber manages custom provider icons and logos with matching files', () => {
+  assert.deepEqual(preferences.customProviderIcons, { opendesign: 'cloud' });
+  assert.deepEqual(Object.keys(preferences.customProviderLogos).sort(), ['kenari-id', 'nara', 'opendesign']);
+  for (const [providerId, logo] of Object.entries(preferences.customProviderLogos)) {
+    assert.equal(logo.mime, 'image/svg+xml');
+    const name = `provider-${createHash('sha1').update(providerId).digest('hex')}-${logo.updatedAt}.svg`;
+    const file = path.join(repository, 'dot_config/openchamber/provider-logos', name);
+    assert.ok(fs.statSync(file).size > 0, file);
+  }
 });
 
 function fixture(t) {

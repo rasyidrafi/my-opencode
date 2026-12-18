@@ -19,7 +19,8 @@ This is a **Chezmoi + Mise** source repository. Never edit deployed files in `$H
 | Platform detection & task guards | [`dot_config/my-opencode/platform.mjs`](dot_config/my-opencode/platform.mjs), [`dot_config/my-opencode/prerequisites.mjs`](dot_config/my-opencode/prerequisites.mjs) |
 | DSH RawRoute model definitions & Codex/DSH endpoint switching | [`.chezmoidata/rawroute.json`](.chezmoidata/rawroute.json), [`dot_config/rawroute/setup.mjs`](dot_config/rawroute/setup.mjs) |
 | DSH ACP RawRoute provider | [`dot_dsh/profiles/acp/modify_cordis.patch.yml`](dot_dsh/profiles/acp/modify_cordis.patch.yml), [`dot_config/dsh/acp.mjs`](dot_config/dsh/acp.mjs) |
-| OpenCode config & agent policy | [`dot_config/opencode/plugins/my-opencode/agent-policy.json`](dot_config/opencode/plugins/my-opencode/agent-policy.json), [`.chezmoitemplates/opencode.json.tmpl`](.chezmoitemplates/opencode.json.tmpl), [`dot_config/opencode/modify_opencode.json`](dot_config/opencode/modify_opencode.json) |
+| OpenCode config & agent policy | [`dot_config/opencode/plugins/my-opencode/agent-policy.json`](dot_config/opencode/plugins/my-opencode/agent-policy.json), [`.chezmoitemplates/opencode.json.tmpl`](.chezmoitemplates/opencode.json.tmpl), [`.chezmoitemplates/opencode-providers.json`](.chezmoitemplates/opencode-providers.json), [`dot_config/opencode/modify_opencode.json`](dot_config/opencode/modify_opencode.json) |
+| OpenChamber settings, preferences & provider logos | [`.chezmoitemplates/openchamber/`](.chezmoitemplates/openchamber), [`dot_config/openchamber/`](dot_config/openchamber) |
 | OpenCode runtime plugin (`local.my-opencode`) | [`dot_config/opencode/plugins/my-opencode/index.js`](dot_config/opencode/plugins/my-opencode/index.js) |
 | Codex config merge | [`dot_codex/modify_config.toml`](dot_codex/modify_config.toml) |
 | Secrets reference manifest | [`dot_config/secrets/manifest.json`](dot_config/secrets/manifest.json) |

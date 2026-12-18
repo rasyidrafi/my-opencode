@@ -2,6 +2,23 @@
   "favoriteAgents": [
     "build"
   ],
+  "customProviderIcons": {
+    "opendesign": "cloud"
+  },
+  "customProviderLogos": {
+    "opendesign": {
+      "mime": "image/svg+xml",
+      "updatedAt": 1797552350755
+    },
+    "kenari-id": {
+      "mime": "image/svg+xml",
+      "updatedAt": 1797552588760
+    },
+    "nara": {
+      "mime": "image/svg+xml",
+      "updatedAt": 1797553452075
+    }
+  },
   "sessionTabsEnabled": true,
   "showReasoningTraces": true,
   "activityRenderMode": "collapsed",

@@ -1,6 +1,16 @@
 {{- $agentPolicy := includeTemplate "dot_config/opencode/plugins/my-opencode/agent-policy.json" . | mustFromJson -}}
+{{- $providers := includeTemplate "opencode-providers.json" . | mustFromJson -}}
 {
   "websearch": false,
   "plugins": ["-opencode.tool.subagent"],
-  "default_agent": "{{ $agentPolicy.defaultAgent }}"
+  "default_agent": "{{ $agentPolicy.defaultAgent }}",
+  "agents": {
+    "title": {
+      "mode": "primary"
+    }
+  },
+  "experimental": {
+    "mcp_skills": false
+  },
+  "providers": {{ $providers | toPrettyJson }}
 }
