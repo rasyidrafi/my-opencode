@@ -2,9 +2,7 @@
   "favoriteAgents": [
     "build"
   ],
-  "customProviderIcons": {
-    "opendesign": "cloud"
-  },
+  "customProviderIcons": {},
   "customProviderLogos": {
     "opendesign": {
       "mime": "image/svg+xml",

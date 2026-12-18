@@ -1,18 +1,21 @@
 {
-  "opendesign": {
+  "kenari-id": {
     "models": {
-      "deepseek-v4.1-flash-1214": {
+      "deepseek-v4-1-flash-1214": {
         "capabilities": {
           "input": [
             "text",
             "image"
+          ],
+          "output": [
+            "text"
           ]
         },
         "limit": {
           "context": 400000,
-          "output": 262144
+          "output": 384000
         },
-        "modelID": "deepseek-v4.1-flash-1214",
+        "modelID": "deepseek-v4-1-flash-1214",
         "name": "DeepSeek V4.1 Flash 1214",
         "variants": [
           {
@@ -23,15 +26,23 @@
           }
         ]
       },
-      "deepseek-v4.1-flash-eco": {
-        "modelID": "deepseek-v4.1-flash-eco",
-        "name": "DeepSeek V4.1 Flash Eco",
+      "muse-ember-1-1": {
         "capabilities": {
           "input": [
             "text",
-            "image"
+            "image",
+            "pdf"
+          ],
+          "output": [
+            "text"
           ]
         },
+        "limit": {
+          "context": 400000,
+          "output": 262000
+        },
+        "modelID": "muse-ember-1-1",
+        "name": "Muse Ember 1.1",
         "variants": [
           {
             "id": "max",
@@ -39,64 +50,30 @@
               "reasoningEffort": "max"
             }
           }
-        ],
-        "limit": {
-          "context": 400000,
-          "output": 262144
-        }
+        ]
       }
     },
-    "name": "OpenDesign",
-    "package": "aisdk:@ai-sdk/openai-compatible",
-    "settings": {
-      "baseURL": "https://amr-link.open-design.ai/v1"
-    }
-  },
-  "kenari-id": {
     "name": "Kenari",
     "package": "aisdk:@ai-sdk/openai-compatible",
     "settings": {
       "baseURL": "https://kenari.id/v1"
-    },
+    }
+  },
+  "nara": {
     "models": {
-      "muse-ember-1-1": {
-        "modelID": "muse-ember-1-1",
-        "name": "Muse Ember 1.1",
-        "capabilities": {
-          "input": [
-            "text",
-            "image",
-            "pdf"
-          ],
-          "output": [
-            "text"
-          ]
-        },
-        "variants": [
-          {
-            "id": "max",
-            "settings": {
-              "reasoningEffort": "max"
-            }
-          }
-        ],
-        "limit": {
-          "context": 400000,
-          "output": 262000
-        }
-      },
-      "deepseek-v4-1-flash-1214": {
-        "modelID": "deepseek-v4-1-flash-1214",
-        "name": "DeepSeek V4.1 Flash 1214",
+      "deepseek-v4.1-flash-eco": {
         "capabilities": {
           "input": [
             "text",
             "image"
-          ],
-          "output": [
-            "text"
           ]
         },
+        "limit": {
+          "context": 272000,
+          "output": 262000
+        },
+        "modelID": "deepseek-v4.1-flash-eco",
+        "name": "DeepSeek v4.1 Flash Eco",
         "variants": [
           {
             "id": "max",
@@ -104,24 +81,9 @@
               "reasoningEffort": "max"
             }
           }
-        ],
-        "limit": {
-          "context": 400000,
-          "output": 384000
-        }
-      }
-    }
-  },
-  "nara": {
-    "name": "NaraRouter",
-    "package": "aisdk:@ai-sdk/openai-compatible",
-    "settings": {
-      "baseURL": "https://router.bynara.id/v1"
-    },
-    "models": {
+        ]
+      },
       "gpt-6-luna-free": {
-        "modelID": "gpt-6-luna-free",
-        "name": "GPT 6 Luna Free",
         "capabilities": {
           "input": [
             "text",
@@ -129,6 +91,12 @@
             "pdf"
           ]
         },
+        "limit": {
+          "context": 272000,
+          "output": 128000
+        },
+        "modelID": "gpt-6-luna-free",
+        "name": "GPT 6 Luna Free",
         "variants": [
           {
             "id": "low",
@@ -160,37 +128,9 @@
               "reasoningEffort": "max"
             }
           }
-        ],
-        "limit": {
-          "context": 272000,
-          "output": 128000
-        }
-      },
-      "deepseek-v4.1-flash-eco": {
-        "modelID": "deepseek-v4.1-flash-eco",
-        "name": "DeepSeek v4.1 Flash Eco",
-        "capabilities": {
-          "input": [
-            "text",
-            "image"
-          ]
-        },
-        "variants": [
-          {
-            "id": "max",
-            "settings": {
-              "reasoningEffort": "max"
-            }
-          }
-        ],
-        "limit": {
-          "context": 272000,
-          "output": 262000
-        }
+        ]
       },
       "minimax-m3.1-flash-fast": {
-        "modelID": "minimax-m3.1-flash-fast",
-        "name": "MiniMax M3.1 Flash",
         "capabilities": {
           "input": [
             "text",
@@ -201,8 +141,68 @@
         "limit": {
           "context": 400000,
           "output": 128000
-        }
+        },
+        "modelID": "minimax-m3.1-flash-fast",
+        "name": "MiniMax M3.1 Flash"
       }
+    },
+    "name": "NaraRouter",
+    "package": "aisdk:@ai-sdk/openai-compatible",
+    "settings": {
+      "baseURL": "https://router.bynara.id/v1"
+    }
+  },
+  "opendesign": {
+    "models": {
+      "deepseek-v4.1-flash-1214": {
+        "capabilities": {
+          "input": [
+            "text",
+            "image"
+          ]
+        },
+        "limit": {
+          "context": 400000,
+          "output": 262144
+        },
+        "modelID": "deepseek-v4.1-flash-1214",
+        "name": "DeepSeek V4.1 Flash 1214",
+        "variants": [
+          {
+            "id": "max",
+            "settings": {
+              "reasoningEffort": "max"
+            }
+          }
+        ]
+      },
+      "deepseek-v4.1-flash-eco": {
+        "capabilities": {
+          "input": [
+            "text",
+            "image"
+          ]
+        },
+        "limit": {
+          "context": 400000,
+          "output": 262144
+        },
+        "modelID": "deepseek-v4.1-flash-eco",
+        "name": "DeepSeek V4.1 Flash Eco",
+        "variants": [
+          {
+            "id": "max",
+            "settings": {
+              "reasoningEffort": "max"
+            }
+          }
+        ]
+      }
+    },
+    "name": "OpenDesign",
+    "package": "aisdk:@ai-sdk/openai-compatible",
+    "settings": {
+      "baseURL": "https://amr-link.open-design.ai/v1"
     }
   },
   "tokenharbor": {
@@ -216,13 +216,9 @@
         "modelID": "deepseek-v4.1-flash:free",
         "name": "DeepSeek V4.1 Flash Free",
         "capabilities": {
-          "tools": true,
           "input": [
             "text",
             "image"
-          ],
-          "output": [
-            "text"
           ]
         },
         "variants": [
@@ -233,24 +229,6 @@
             }
           }
         ],
-        "limit": {
-          "context": 400000,
-          "output": 128000
-        }
-      },
-      "mimo-v2.6-flash:free": {
-        "modelID": "mimo-v2.6-flash:free",
-        "name": "MiMo V2.6 Flash Free",
-        "capabilities": {
-          "tools": true,
-          "input": [
-            "text",
-            "image"
-          ],
-          "output": [
-            "text"
-          ]
-        },
         "limit": {
           "context": 400000,
           "output": 128000
