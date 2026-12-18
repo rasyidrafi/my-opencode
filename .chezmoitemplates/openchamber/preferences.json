@@ -15,6 +15,10 @@
     "nara": {
       "mime": "image/svg+xml",
       "updatedAt": 1797553452075
+    },
+    "tokenharbor-personal": {
+      "mime": "image/svg+xml",
+      "updatedAt": 1797556862260
     }
   },
   "sessionTabsEnabled": true,

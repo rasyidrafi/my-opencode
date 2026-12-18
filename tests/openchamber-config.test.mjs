@@ -59,7 +59,7 @@ test('OpenChamber control, secret and render tools are enabled while workflow is
 
 test('OpenChamber manages custom provider icons and logos with matching files', () => {
   assert.deepEqual(preferences.customProviderIcons, {});
-  assert.deepEqual(Object.keys(preferences.customProviderLogos).sort(), ['kenari-personal', 'nara', 'opendesign']);
+  assert.deepEqual(Object.keys(preferences.customProviderLogos).sort(), ['kenari-personal', 'nara', 'opendesign', 'tokenharbor-personal']);
   for (const [providerId, logo] of Object.entries(preferences.customProviderLogos)) {
     assert.equal(logo.mime, 'image/svg+xml');
     const name = `provider-${createHash('sha1').update(providerId).digest('hex')}-${logo.updatedAt}.svg`;
