@@ -378,14 +378,14 @@ test('renamed managed providers drop their previous IDs while local providers su
   const { apply, put, read } = fixture(t);
   put('opencode.json', JSON.stringify({
     providers: {
-      'kenari-id': { models: { 'deepseek-v4-1-flash-1214': { name: 'Old' } } },
+      kenari: { models: { 'deepseek-v4-1-flash-1214': { name: 'Old' } } },
       tokenharbor: { models: { 'deepseek-v4.1-flash:free': { name: 'Old' } } },
       local: { name: 'Keep' },
     },
   }));
   const first = apply();
   const config = JSON.parse(read('opencode.json'));
-  assert.ok(!Object.hasOwn(config.providers, 'kenari-id'));
+  assert.ok(!Object.hasOwn(config.providers, 'kenari'));
   assert.ok(!Object.hasOwn(config.providers, 'tokenharbor'));
   assert.deepEqual(config.providers.local, { name: 'Keep' });
   assert.deepEqual(Object.keys(config.providers).sort(), [...Object.keys(managedProviders), 'local'].sort());

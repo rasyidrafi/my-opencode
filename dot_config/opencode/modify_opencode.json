@@ -97,7 +97,7 @@
 {{- range $key := list "provider" "providers" -}}
   {{- if hasKey $config $key -}}
     {{- $providers := index $config $key -}}
-    {{- range $id := list "kenari-id" "tokenharbor" -}}
+    {{- range $id := list "kenari" "tokenharbor" -}}
       {{- $_ := unset $providers $id -}}
     {{- end -}}
     {{- if eq (len $providers) 0 -}}{{- $_ := unset $config $key -}}{{- end -}}
