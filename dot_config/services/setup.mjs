@@ -70,14 +70,17 @@ function showOpenchamberPairingLink(serviceEnv, execute, wait) {
     if (!running) wait(500);
   }
   if (!running) throw new Error(`OpenChamber did not come up on port ${OPENCHAMBER_PORT} after restart. Check: journalctl --user -u openchamber.service -n 100 --no-pager`);
-  const result = execute('openchamber', ['connect-url', '--port', String(OPENCHAMBER_PORT), '--relay', '--json'], { encoding: 'utf8', env: serviceEnv });
+  // `--kind hub` is required: another OpenChamber enrolling this computer as
+  // a machine redeems the link with clientKind 'hub', and a plain
+  // mobile/desktop link is refused ("was not made for another OpenChamber").
+  const result = execute('openchamber', ['connect-url', '--port', String(OPENCHAMBER_PORT), '--relay', '--kind', 'hub', '--json'], { encoding: 'utf8', env: serviceEnv });
   let link;
   try { link = JSON.parse(result.stdout); } catch {}
   if (result.error || result.status !== 0 || !link?.connectUrl?.startsWith('openchamber://')) {
     const detail = String(result.stderr || result.stdout || result.error?.message || '').trim();
     throw new Error(`OpenChamber restarted but generating its online pairing link failed${detail ? `: ${detail}` : '.'} Rerun openchamber:setup to try again.`);
   }
-  console.log('OpenChamber online pairing link (single-use, expires soon):');
+  console.log('OpenChamber online pairing link for another OpenChamber (single-use, expires soon):');
   console.log(`  ${link.connectUrl}`);
   if (typeof link.expiresAt === 'string' && link.expiresAt) console.log(`  Expires: ${link.expiresAt}`);
 }

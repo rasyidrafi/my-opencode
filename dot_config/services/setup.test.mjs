@@ -170,7 +170,7 @@ test('Linux existing OpenChamber setup schedules the update, waits for it, and p
   assert.notEqual(written.OPENCODE_BINARY, env.OPENCODE_BINARY);
   t.after(() => fs.rmSync(path.dirname(environmentFile), { recursive: true, force: true }));
   assert.equal(lines.filter(line => line.includes(PAIRING_URL)).length, 1, 'pairing link printed once, in this terminal');
-  assert.ok(calls.some(c => c.command === 'openchamber' && c.args[0] === 'connect-url' && c.args.includes('--relay')));
+  assert.ok(calls.some(c => c.command === 'openchamber' && c.args[0] === 'connect-url' && c.args.includes('--relay') && c.args.includes('--kind') && c.args.includes('hub')));
 });
 
 test('deferred OpenChamber setup does the restart without printing a pairing link', () => {
@@ -252,7 +252,7 @@ test('OpenChamber setup waits for the restarted server, then generates and print
   } finally {
     console.log = originalLog;
   }
-  assert.deepEqual(calls.filter(([, args]) => args[0] === 'connect-url'), [['openchamber', ['connect-url', '--port', '3563', '--relay', '--json']]]);
+  assert.deepEqual(calls.filter(([, args]) => args[0] === 'connect-url'), [['openchamber', ['connect-url', '--port', '3563', '--relay', '--kind', 'hub', '--json']]]);
   assert.ok(calls.findIndex(([, args]) => args[0] === 'connect-url') > calls.findIndex(([, args]) => args[0] === 'startup' && args[1] === 'enable'));
   assert.equal(lines.filter(line => line.includes(PAIRING_URL)).length, 1);
 });
