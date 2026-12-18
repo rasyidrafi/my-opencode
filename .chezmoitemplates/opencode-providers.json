@@ -1,5 +1,5 @@
 {
-  "kenari-id": {
+  "kenari": {
     "models": {
       "deepseek-v4-1-flash-1214": {
         "capabilities": {
@@ -205,7 +205,7 @@
       "baseURL": "https://amr-link.open-design.ai/v1"
     }
   },
-  "tokenharbor": {
+  "tokenharbor-personal": {
     "name": "TokenHarbor",
     "package": "aisdk:@ai-sdk/openai-compatible",
     "settings": {

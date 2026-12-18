@@ -374,6 +374,24 @@ test('retired models and selections are removed while local providers and select
   assert.deepEqual(apply(), first);
 });
 
+test('renamed managed providers drop their previous IDs while local providers survive', t => {
+  const { apply, put, read } = fixture(t);
+  put('opencode.json', JSON.stringify({
+    providers: {
+      'kenari-id': { models: { 'deepseek-v4-1-flash-1214': { name: 'Old' } } },
+      tokenharbor: { models: { 'deepseek-v4.1-flash:free': { name: 'Old' } } },
+      local: { name: 'Keep' },
+    },
+  }));
+  const first = apply();
+  const config = JSON.parse(read('opencode.json'));
+  assert.ok(!Object.hasOwn(config.providers, 'kenari-id'));
+  assert.ok(!Object.hasOwn(config.providers, 'tokenharbor'));
+  assert.deepEqual(config.providers.local, { name: 'Keep' });
+  assert.deepEqual(Object.keys(config.providers).sort(), [...Object.keys(managedProviders), 'local'].sort());
+  assert.deepEqual(apply(), first);
+});
+
 test('retired managed provider is removed when no local models remain', t => {
   const { apply, put, read } = fixture(t);
   put('opencode.json', JSON.stringify({ providers: { rawroute: { models: { 'base-alpha': {} } } }, agents: { title: { model: 'rawroute/base-alpha' } } }));

@@ -93,6 +93,16 @@
     {{- if eq (len $providers) 0 -}}{{- $_ := unset $config $key -}}{{- end -}}
   {{- end -}}
 {{- end -}}
+{{- /* Retire the old provider IDs renamed to avoid the models.dev catalog. */ -}}
+{{- range $key := list "provider" "providers" -}}
+  {{- if hasKey $config $key -}}
+    {{- $providers := index $config $key -}}
+    {{- range $id := list "kenari-id" "tokenharbor" -}}
+      {{- $_ := unset $providers $id -}}
+    {{- end -}}
+    {{- if eq (len $providers) 0 -}}{{- $_ := unset $config $key -}}{{- end -}}
+  {{- end -}}
+{{- end -}}
 {{- $config = mustMergeOverwrite $config $managed -}}
 {{- $config = setValueAtPath "plugins" $plugins $config -}}
 {{- /* Clear selections pointing to models previously managed by this repository. */ -}}
