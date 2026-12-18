@@ -34,7 +34,14 @@ if [ "$2" = show ]; then echo loaded; fi
       await once(child.stdout, 'data');
     }
     const exits = children.slice(0, 2).map(child => once(child, 'exit'));
-    const result = spawnSync('bash', [fileURLToPath(new URL('./openchamber-uninstall.sh', import.meta.url))], {
+    // The real script scans /proc system-wide. Limit the fixture to our child
+    // processes so this test never stops a user's running OpenChamber server.
+    const source = readFileSync(fileURLToPath(new URL('./openchamber-uninstall.sh', import.meta.url)), 'utf8');
+    const scan = 'for proc_dir in /proc/[0-9]*; do';
+    assert.equal(source.split(scan).length, 2, 'update the isolated process scan fixture');
+    const fixture = path.join(home, 'openchamber-uninstall.sh');
+    writeFileSync(fixture, source.replace(scan, `for proc_dir in ${children.map(child => `/proc/${child.pid}`).join(' ')}; do`));
+    const result = spawnSync('bash', [fixture], {
       env: { HOME: home, PATH: `${home}:/usr/bin:/bin` },
       encoding: 'utf8',
     });

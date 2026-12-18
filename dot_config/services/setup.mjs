@@ -27,6 +27,37 @@ function showOpenchamberAddresses() {
   console.log('Enter an address in OpenChamber; configure a UI password for network access.');
 }
 
+const OPENCHAMBER_PORT = 3563;
+const waitSync = ms => Atomics.wait(new Int32Array(new SharedArrayBuffer(4)), 0, 0, ms);
+
+// Pairing links are single-use and expire after about 10 minutes, so there is
+// nothing to reuse or check: every setup mints a fresh online (relay) link
+// right after the restart and prints it. `startup enable` only restarts the
+// systemd user service, so wait until the server answers on its port first;
+// asking earlier would make `connect-url` try to start a second instance.
+function showOpenchamberPairingLink(serviceEnv, execute, wait) {
+  let running = false;
+  for (let attempt = 0; attempt < 60 && !running; attempt++) {
+    const status = execute('openchamber', ['status', '--json'], { encoding: 'utf8', env: serviceEnv });
+    try {
+      const parsed = JSON.parse(status.stdout);
+      running = Array.isArray(parsed?.instances) && parsed.instances.some(instance => instance?.port === OPENCHAMBER_PORT);
+    } catch {}
+    if (!running) wait(500);
+  }
+  if (!running) throw new Error(`OpenChamber did not come up on port ${OPENCHAMBER_PORT} after restart. Check: journalctl --user -u openchamber.service -n 100 --no-pager`);
+  const result = execute('openchamber', ['connect-url', '--port', String(OPENCHAMBER_PORT), '--relay', '--json'], { encoding: 'utf8', env: serviceEnv });
+  let link;
+  try { link = JSON.parse(result.stdout); } catch {}
+  if (result.error || result.status !== 0 || !link?.connectUrl?.startsWith('openchamber://')) {
+    const detail = String(result.stderr || result.stdout || result.error?.message || '').trim();
+    throw new Error(`OpenChamber restarted but generating its online pairing link failed${detail ? `: ${detail}` : '.'} Rerun openchamber:setup to try again.`);
+  }
+  console.log('OpenChamber online pairing link (single-use, expires soon):');
+  console.log(`  ${link.connectUrl}`);
+  if (typeof link.expiresAt === 'string' && link.expiresAt) console.log(`  Expires: ${link.expiresAt}`);
+}
+
 // A running OpenChamber instance injects the OpenCode binary it manages into
 // this shell. Snapshotting that value would pin every future restart to the
 // version that happened to be running. Resolve the global Mise OpenCode
@@ -51,7 +82,7 @@ function globalOpencodeBinary(env, execute) {
   return null;
 }
 
-export function setup(app, { platform = process.platform, env = process.env, execute = spawnSync, deferred = false, configureProxy = setupProxy, opencodeBinary, codexBinary } = {}) {
+export function setup(app, { platform = process.platform, env = process.env, execute = spawnSync, deferred = false, configureProxy = setupProxy, wait = waitSync, opencodeBinary, codexBinary } = {}) {
   requireTaskPlatform(app + ':setup', ['linux'], platform, env);
   // Codex `daemon restart` upgrades the running daemon in place over its
   // control socket. When the CLI is newer than the installed daemon package
@@ -109,6 +140,7 @@ export function setup(app, { platform = process.platform, env = process.env, exe
   if (app === 'openchamber') {
     configureProxy(serviceEnv, execute);
     showOpenchamberAddresses();
+    showOpenchamberPairingLink(serviceEnv, execute, wait);
   }
 }
 

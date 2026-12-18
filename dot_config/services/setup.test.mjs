@@ -6,6 +6,22 @@ import { spawnSync } from 'node:child_process';
 import { test } from 'node:test';
 import { setup, openchamberAddresses } from './setup.mjs';
 
+const PAIRING_URL = 'openchamber://connect?v=2&p=fake-pairing-link';
+
+// Wrap an existing fake execute so the post-restart pairing steps succeed
+// without changing what the older tests record or assert.
+function withOnlinePairing(base) {
+  return (command, args, options) => {
+    if (command === 'openchamber' && args[0] === 'status') {
+      return { status: 0, stdout: JSON.stringify({ instances: [{ port: 3563 }] }) };
+    }
+    if (command === 'openchamber' && args[0] === 'connect-url') {
+      return { status: 0, stdout: JSON.stringify({ connectUrl: PAIRING_URL, expiresAt: '2026-12-18T06:00:00.000Z' }) };
+    }
+    return base(command, args, options);
+  };
+}
+
 test('OpenChamber reports local and Tailscale addresses, excluding public addresses', () => {
   const interfaces = { lan: [{ family: 'IPv4', address: '192.168.1.20', internal: false }],
     tail: [{ family: 'IPv4', address: '100.119.104.16', internal: false }],
@@ -42,12 +58,12 @@ test('Linux preserves native startup commands and stops on a failed command', ()
 test('Linux first-time OpenChamber setup resolves global OpenCode and runs the enable sequence directly', t => {
   const fixture = fakeGlobalOpencode(t);
   const calls = [];
-  setup('openchamber', { platform: 'linux', configureProxy: () => {}, env: { PATH: '/usr/bin' }, execute: (command, args, options) => {
+  setup('openchamber', { platform: 'linux', configureProxy: () => {}, wait: () => {}, env: { PATH: '/usr/bin' }, execute: withOnlinePairing((command, args, options) => {
     calls.push({ command, args, options });
     if (command === 'mise') return { status: 0, stdout: fixture.listing };
     if (args[0] === 'startup') return { status: 0, stdout: JSON.stringify({ enabled: false }) };
     return { status: 0 };
-  } });
+  }) });
   assert.deepEqual(calls.map(c => [c.command, c.args]), [
     ['mise', ['ls', '--global', '--json']],
     ['openchamber', ['startup', 'status', '--json']],
@@ -68,35 +84,35 @@ test('Linux OpenChamber setup resolves the current Mise npm bin layout', t => {
   fs.mkdirSync(path.dirname(binary), { recursive: true });
   fs.writeFileSync(binary, '#!/bin/sh\n');
   const calls = [];
-  setup('openchamber', { platform: 'linux', configureProxy: () => {}, env: { PATH: '/usr/bin' }, execute: (command, args, options) => {
+  setup('openchamber', { platform: 'linux', configureProxy: () => {}, wait: () => {}, env: { PATH: '/usr/bin' }, execute: withOnlinePairing((command, args, options) => {
     calls.push({ command, args, options });
     if (command === 'mise') return { status: 0, stdout: JSON.stringify({ opencode: [{ version: '2.3.0', installed: true, install_path: installPath }] }) };
     if (args[0] === 'startup') return { status: 0, stdout: JSON.stringify({ enabled: false }) };
     return { status: 0 };
-  } });
+  }) });
   assert.equal(calls.at(-1).options.env.OPENCODE_BINARY, fs.realpathSync(binary));
 });
 
 test('Linux OpenChamber setup leaves the environment alone without a global OpenCode', () => {
   const calls = [];
   const env = { PATH: '/usr/bin', OPENCODE_BINARY: '/custom/opencode' };
-  setup('openchamber', { platform: 'linux', configureProxy: () => {}, env, execute: (command, args, options) => {
+  setup('openchamber', { platform: 'linux', configureProxy: () => {}, wait: () => {}, env, execute: withOnlinePairing((command, args, options) => {
     calls.push({ command, args, options });
     if (command === 'mise') return { status: 0, stdout: '{}' };
     if (args[0] === 'startup') return { status: 0, stdout: JSON.stringify({ enabled: false }) };
     return { status: 0 };
-  } });
+  }) });
   assert.equal(calls[0].command, 'mise');
   assert.equal(calls.at(-1).options.env.OPENCODE_BINARY, '/custom/opencode');
 });
 
 test('Linux OpenChamber uses the explicit npm global OpenCode for the service', () => {
   const calls = [];
-  setup('openchamber', { platform: 'linux', configureProxy: () => {}, env: { PATH: '/node/bin' }, opencodeBinary: '/node/bin/opencode', execute: (command, args, options) => {
+  setup('openchamber', { platform: 'linux', configureProxy: () => {}, wait: () => {}, env: { PATH: '/node/bin' }, opencodeBinary: '/node/bin/opencode', execute: withOnlinePairing((command, args, options) => {
     calls.push({ command, args, options });
     if (args[0] === 'startup' && args[1] === 'status') return { status: 0, stdout: '{"enabled":false}' };
     return { status: 0 };
-  } });
+  }) });
   assert.ok(calls.every(call => call.command !== 'mise'));
   assert.equal(calls.at(-1).options.env.OPENCODE_BINARY, '/node/bin/opencode');
 });
@@ -148,6 +164,65 @@ test('Linux reports failure to schedule an existing OpenChamber setup', t => {
     return call === 2 ? { status: 0, stdout: '{"enabled":true}' } : { status: 1 };
   } }), /Could not schedule/);
   assert.equal(call, 3);
+});
+
+test('OpenChamber setup waits for the restarted server, then generates and prints a fresh relay pairing link', () => {
+  const calls = [];
+  let statusChecks = 0;
+  const lines = [];
+  const originalLog = console.log;
+  console.log = (...args) => lines.push(args.join(' '));
+  try {
+    setup('openchamber', {
+      platform: 'linux', configureProxy: () => {}, wait: () => {}, env: { PATH: '/usr/bin' }, opencodeBinary: '/opencode',
+      execute: (command, args) => {
+        calls.push([command, args]);
+        if (args[0] === 'startup' && args[1] === 'status') return { status: 0, stdout: '{"enabled":false}' };
+        if (args[0] === 'status') {
+          statusChecks++;
+          return { status: 0, stdout: JSON.stringify({ instances: statusChecks < 3 ? [] : [{ port: 3563 }] }) };
+        }
+        if (args[0] === 'connect-url') {
+          return { status: 0, stdout: JSON.stringify({ connectUrl: PAIRING_URL, expiresAt: '2026-12-18T06:00:00.000Z', candidates: [{ type: 'relay' }] }) };
+        }
+        return { status: 0 };
+      },
+    });
+  } finally {
+    console.log = originalLog;
+  }
+  assert.deepEqual(calls.filter(([, args]) => args[0] === 'connect-url'), [['openchamber', ['connect-url', '--port', '3563', '--relay', '--json']]]);
+  assert.ok(calls.findIndex(([, args]) => args[0] === 'connect-url') > calls.findIndex(([, args]) => args[0] === 'startup' && args[1] === 'enable'));
+  assert.equal(lines.filter(line => line.includes(PAIRING_URL)).length, 1);
+});
+
+test('OpenChamber setup fails clearly when the restarted server never comes up', () => {
+  assert.throws(() => setup('openchamber', {
+    platform: 'linux', configureProxy: () => {}, wait: () => {}, env: {}, opencodeBinary: '/opencode',
+    execute: (command, args) => {
+      if (args[0] === 'startup' && args[1] === 'status') return { status: 0, stdout: '{"enabled":false}' };
+      if (args[0] === 'status') return { status: 0, stdout: JSON.stringify({ instances: [] }) };
+      return { status: 0 };
+    },
+  }), /did not come up on port 3563/);
+});
+
+test('OpenChamber setup fails clearly when generating the pairing link fails', () => {
+  for (const result of [
+    { status: 1, stderr: 'relay unavailable' },
+    { status: 0, stdout: 'not json' },
+    { status: 0, stdout: JSON.stringify({ connectUrl: 'https://example.invalid' }) },
+  ]) {
+    assert.throws(() => setup('openchamber', {
+      platform: 'linux', configureProxy: () => {}, wait: () => {}, env: {}, opencodeBinary: '/opencode',
+      execute: (command, args) => {
+        if (args[0] === 'startup' && args[1] === 'status') return { status: 0, stdout: '{"enabled":false}' };
+        if (args[0] === 'status') return { status: 0, stdout: JSON.stringify({ instances: [{ port: 3563 }] }) };
+        if (args[0] === 'connect-url') return result;
+        return { status: 0 };
+      },
+    }), /generating its online pairing link failed/);
+  }
 });
 
 test('Codex stops, updates the daemon package from the CLI, and starts through the selected npm executable', () => {
