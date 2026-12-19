@@ -4,12 +4,12 @@ import { test } from 'node:test';
 
 const skill = fs.readFileSync(new URL('../dot_agents/skills/delegation/SKILL.md', import.meta.url), 'utf8');
 
-test('delegation skill selects models by role and urgency', () => {
+test('delegation skill selects fixed models by role', () => {
   assert.match(skill, /^---\nname: delegation\ndescription: .+\n---\n/);
-  assert.match(skill, /If the user requests a specific model, use that model[\s\S]*Use the preferences below only when the user has not specified a model:[\s\S]*Exploration:/);
-  assert.match(skill, /Exploration: `gpt-core`/);
-  assert.match(skill, /Implementation: `gpt-core`, or `gpt-peak-fast` when urgent/);
-  assert.match(skill, /Review: `gpt-peak`, or `gpt-peak-fast` when urgent/);
+  assert.match(skill, /If the user requests a specific model, use that model[\s\S]*Use the preferences below only when the user has not specified a model:[\s\S]*Exploration and implementation:/);
+  assert.match(skill, /Exploration and implementation: `gpt-core`\./);
+  assert.match(skill, /Review: `gpt-peak-fast`\./);
+  assert.doesNotMatch(skill, /urgent/i);
   assert.doesNotMatch(skill, /t3code|T3 Code|t3_thread_send|delegate_task/i);
 });
 
