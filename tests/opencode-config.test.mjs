@@ -60,6 +60,24 @@ function expectedAgentFrontmatter(name) {
   return frontmatter;
 }
 
+test('rendered Halotec provider includes GPT Peak Fast', t => {
+  const { apply } = fixture(t);
+  const [config] = apply();
+  assert.deepEqual(JSON.parse(config).providers.halotec.models['gpt-peak-fast'], {
+    modelID: 'gpt-peak-fast',
+    name: 'GPT Peak Fast',
+    capabilities: { input: ['text', 'image', 'pdf'] },
+    limit: { context: 272000, output: 128000 },
+  });
+});
+
+test('chezmoi deploys the same managed provider definitions for setup', t => {
+  const { applyAll, home } = fixture(t);
+  applyAll();
+  const deployed = JSON.parse(fs.readFileSync(path.join(home, '.config/my-opencode/opencode-providers.json'), 'utf8'));
+  assert.deepEqual(deployed, managedProviders);
+});
+
 test('chezmoi retires the OpenCode coding-workflow and delegation skills', t => {
   const { applyAll, home } = fixture(t);
   const legacy = path.join(home, '.agents/skills/openchamber-delegation');

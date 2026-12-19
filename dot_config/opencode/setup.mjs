@@ -5,6 +5,7 @@ import { requireTaskPlatform } from '../my-opencode/platform.mjs';
 import { ensureNpmPackage } from '../my-opencode/npm-package.mjs';
 import { ensureGithubReleasePackage } from '../my-opencode/github-release-package.mjs';
 import { setup as setupService } from '../services/setup.mjs';
+import { syncProviders } from './providers.mjs';
 import {
   CREDENTIALS_KEY_ENV,
   ENCRYPTED_CREDENTIALS_FILE,
@@ -44,6 +45,7 @@ export async function setup(app, {
   warn = console.warn,
   credentialsFile = ENCRYPTED_CREDENTIALS_FILE,
   databaseFile,
+  providers = syncProviders,
 } = {}) {
   requireTaskPlatform(`${app}:setup`, ['linux'], platform, env);
   if (!['opencode', 'openchamber'].includes(app)) throw new Error('Usage: opencode/setup.mjs opencode|openchamber');
@@ -64,6 +66,7 @@ export async function setup(app, {
       credentialsFile,
       databaseFile,
     });
+    providers({ env: runtimeEnv, log });
     await ensureGithubReleasePackage({
       ...packages.openchamber,
       repo: OPENCHAMBER_RELEASE_REPO,

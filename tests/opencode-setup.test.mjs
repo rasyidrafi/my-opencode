@@ -62,7 +62,7 @@ for (const platform of ['linux']) {
     const checksum = createHash('sha256').update(tarball).digest('hex');
     const releaseTag = 'v1.0.0-c.1';
     const releaseVersion = '1.0.0+c.1';
-    const requests = [], calls = [], services = [];
+    const requests = [], calls = [], services = [], providerSyncs = [];
     const execute = (command, args) => {
       calls.push([command, ...args]);
       assert.equal(command, 'mise');
@@ -112,6 +112,7 @@ for (const platform of ['linux']) {
     const { directory, dataHome } = credentialDataHome(t, { populated: true });
     const options = {
       platform,
+      providers: options => providerSyncs.push(options),
       env: { PATH: '/original', XDG_DATA_HOME: dataHome, OPENCODE_CREDENTIALS_KEY: credentialsKey },
       execute, fetchImpl, service, log: () => {}, warn: () => {},
       credentialsFile: path.join(directory, 'unused-encrypted-credentials.json'),
@@ -129,6 +130,8 @@ for (const platform of ['linux']) {
     assert.equal(requests.filter(url => url.endsWith('/releases?per_page=100')).length, 2);
     assert.equal(requests.filter(url => url.includes('/releases/latest')).length, 0);
     assert.equal(services.length, 2);
+    assert.equal(providerSyncs.length, 2);
+    assert.ok(providerSyncs.every(({ env }) => !Object.hasOwn(env, 'OPENCODE_CREDENTIALS_KEY')));
     assert.equal(services[0].options.opencodeBinary, path.join(bin, 'opencode'));
     assert.ok(services[0].options.env.PATH.startsWith(bin + ':'));
     assert.ok(!Object.hasOwn(services[0].options.env, 'OPENCODE_CREDENTIALS_KEY'));
@@ -169,6 +172,7 @@ test('unavailable OpenChamber release does not start the service', async t => {
   await assert.rejects(setup('openchamber', {
     platform: 'linux',
     env: { XDG_DATA_HOME: dataHome, OPENCODE_CREDENTIALS_KEY: credentialsKey },
+    providers: () => {},
     log: () => {}, warn: () => {},
     credentialsFile: path.join(prefix, 'unused-encrypted-credentials.json'),
     execute: (_, args) => args.includes('prefix') ? { status: 0, stdout: prefix } : args.includes('view') ? { status: 0, stdout: '1.0.0\n' } : { status: 0 },
@@ -216,6 +220,7 @@ test('openchamber:setup decrypts and imports credentials into an empty OpenCode 
   await setup('openchamber', {
     platform: 'linux',
     env,
+    providers: () => {},
     execute,
     fetchImpl: async url => {
       if (url === 'https://api.github.com/repos/rasyidrafi/openchamber/releases?per_page=100') {

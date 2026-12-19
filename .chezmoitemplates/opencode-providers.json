@@ -50,6 +50,21 @@
           "context": 272000,
           "output": 128000
         }
+      },
+      "gpt-peak-fast": {
+        "modelID": "gpt-peak-fast",
+        "name": "GPT Peak Fast",
+        "capabilities": {
+          "input": [
+            "text",
+            "image",
+            "pdf"
+          ]
+        },
+        "limit": {
+          "context": 272000,
+          "output": 128000
+        }
       }
     }
   },
