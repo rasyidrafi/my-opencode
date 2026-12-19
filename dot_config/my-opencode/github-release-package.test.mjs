@@ -4,7 +4,7 @@ import os from 'node:os';
 import path from 'node:path';
 import { createHash } from 'node:crypto';
 import { test } from 'node:test';
-import { ensureGithubReleasePackage } from './github-release-package.mjs';
+import { compareReleaseVersions, ensureGithubReleasePackage } from './github-release-package.mjs';
 
 const REPO = 'owner/repo';
 const ASSET = 'openchamber-web.tgz';
@@ -12,7 +12,7 @@ const TAG = 'v2.10.2-c.1';
 const VERSION = '2.10.2+c.1';
 const TAG_PATTERN = /^v([0-9]+\.[0-9]+\.[0-9]+)-c\.([0-9]+)$/;
 
-function fixture(t, { installedVersion = null, tarball = 'tarball contents', checksum, tag = TAG, releaseStatus = 200, sumsStatus = 200, releases, tagPattern } = {}) {
+function fixture(t, { installedVersion = null, installVersion = VERSION, tarball = 'tarball contents', checksum, tag = TAG, releaseStatus = 200, sumsStatus = 200, releases, tagPattern } = {}) {
   const prefix = fs.mkdtempSync(path.join(os.tmpdir(), 'github-release-package-test-'));
   t.after(() => fs.rmSync(prefix, { recursive: true, force: true }));
   const directory = path.join(prefix, 'lib/node_modules/@scope/demo');
@@ -31,7 +31,7 @@ function fixture(t, { installedVersion = null, tarball = 'tarball contents', che
     if (args.includes('prefix')) return { status: 0, stdout: prefix };
     if (args.includes('install')) {
       installs.push(args.at(-1));
-      write(VERSION);
+      write(installVersion);
       return { status: 0 };
     }
     throw new Error(`unexpected command ${command} ${args.join(' ')}`);
@@ -111,6 +111,54 @@ test('with a tag pattern, selects the newest matching non-draft release and skip
   assert.equal(f.installs.length, 1);
   assert.ok(f.requests.some(url => url === `https://github.com/${REPO}/releases/download/${TAG}/${ASSET}`));
   assert.ok(!f.requests.some(url => url.includes('/releases/latest')));
+});
+
+test('with a tag pattern, selects the highest version even when the list is out of order', async t => {
+  // Regression: GitHub listed v2.11.0-c.10 behind v2.11.0-c.9..c.3, so
+  // first-match selection installed c.9 while c.10 was already published.
+  const communityVersion = tag => {
+    const match = /^v([0-9]+\.[0-9]+\.[0-9]+)-c\.([0-9]+)$/.exec(tag);
+    return match ? `${match[1]}+c.${match[2]}` : null;
+  };
+  const toReleases = tags => tags.map(tag_name => ({ tag_name }));
+  const cases = [
+    toReleases(['v2.11.0-c.9', 'v2.11.0-c.8', 'v2.11.0-c.7', 'v2.11.0-c.6', 'v2.11.0-c.5', 'v2.11.0-c.4', 'v2.11.0-c.3', 'v2.11.0-c.10', 'v2.11.0-c.2', 'v2.11.0-c.1']),
+    toReleases(['v2.11.0-c.10', 'v2.11.0-c.9']),
+    toReleases(['v2.11.0-c.9', 'v2.11.0-c.10']),
+    toReleases(['v2.11.0-c.2', 'v2.11.0-c.10', 'v2.11.0-c.9']),
+    // A newer core with a lower community number still beats an older core.
+    toReleases(['v2.11.0-c.10', 'v2.12.0-c.1']),
+  ];
+  const expectedByCase = ['2.11.0+c.10', '2.11.0+c.10', '2.11.0+c.10', '2.11.0+c.10', '2.12.0+c.1'];
+  const expectedTagByCase = ['v2.11.0-c.10', 'v2.11.0-c.10', 'v2.11.0-c.10', 'v2.11.0-c.10', 'v2.12.0-c.1'];
+  for (let index = 0; index < cases.length; index += 1) {
+    const f = fixture(t, {
+      tagPattern: TAG_PATTERN,
+      releases: cases[index],
+      installedVersion: '2.11.0+c.9',
+      installVersion: expectedByCase[index],
+    });
+    const result = await f.run({ versionFromTag: communityVersion });
+    assert.equal(result.version, expectedByCase[index], `case ${index}: expected ${expectedByCase[index]}`);
+    assert.ok(
+      f.requests.some(url => url === `https://github.com/${REPO}/releases/download/${expectedTagByCase[index]}/${ASSET}`),
+      `case ${index}: expected a download from ${expectedTagByCase[index]}, saw ${f.requests.join(', ')}`,
+    );
+    assert.equal(f.installs.length, 1, `case ${index}: expected one install`);
+  }
+});
+
+test('compares release versions numerically, including build metadata', async t => {
+  assert.ok(compareReleaseVersions('2.11.0+c.10', '2.11.0+c.9') > 0);
+  assert.ok(compareReleaseVersions('2.11.0+c.9', '2.11.0+c.10') < 0);
+  assert.equal(compareReleaseVersions('2.11.0+c.10', '2.11.0+c.10'), 0);
+  assert.ok(compareReleaseVersions('2.11.0+c.10', '2.11.0-c.10') > 0);
+  assert.ok(compareReleaseVersions('2.11.0', '2.11.0-c.10') > 0);
+  assert.ok(compareReleaseVersions('2.11.0-c.10', '2.11.0-c.9') > 0);
+  assert.ok(compareReleaseVersions('2.10.2+c.1', '2.11.0+c.1') < 0);
+  assert.ok(compareReleaseVersions('10.0.0', '9.9.9') > 0);
+  assert.ok(compareReleaseVersions('9.9.9', '10.0.0') < 0);
+  void t;
 });
 
 test('rejects an unsupported release tag before downloading', async t => {
