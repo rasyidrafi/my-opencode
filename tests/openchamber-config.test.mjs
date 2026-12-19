@@ -60,13 +60,26 @@ test('OpenChamber control, secret and render tools are enabled while workflow is
 
 test('OpenChamber manages custom provider icons and logos with matching files', () => {
   assert.deepEqual(preferences.customProviderIcons, {});
-  assert.deepEqual(Object.keys(preferences.customProviderLogos).sort(), ['halotec', 'kenari-personal', 'nara', 'opendesign', 'tokenharbor-personal']);
+  assert.deepEqual(Object.keys(preferences.customProviderLogos).sort(), ['halotec', 'nara', 'opendesign']);
   for (const [providerId, logo] of Object.entries(preferences.customProviderLogos)) {
     assert.equal(logo.mime, 'image/svg+xml');
     const name = `provider-${createHash('sha1').update(providerId).digest('hex')}-${logo.updatedAt}.svg`;
     const file = path.join(repository, 'dot_config/openchamber/provider-logos', name);
     assert.ok(fs.statSync(file).size > 0, file);
   }
+});
+
+test('legacy settings no longer override catalog icons', t => {
+  const { put, read, apply } = fixture(t);
+  put('settings.json', {
+    customProviderIcons: { kenari: 'old', local: 'keep' },
+    customProviderLogos: { 'kenari-personal': {}, 'tokenharbor-personal': {}, local: {} },
+  });
+  const first = apply();
+  const legacy = JSON.parse(read('settings.json'));
+  assert.deepEqual(legacy.customProviderIcons, { local: 'keep' });
+  assert.deepEqual(legacy.customProviderLogos, { local: {} });
+  assert.deepEqual(apply(), first);
 });
 
 function fixture(t) {

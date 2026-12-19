@@ -1,4 +1,9 @@
 # Targets retired from the source. chezmoi removes them on apply.
+.config/openchamber/provider-logos/provider-0eb67fd0ddab47bc30e456659c2b0f949883b420-1797558524299.svg
+.config/openchamber/provider-logos/provider-2a2144391160a7950f54ce527eb63144be525610-1797552588760.svg
+.config/openchamber/provider-logos/provider-2ae7020e1443edec0b6c31711c5816472c1ce239-1797553452075.svg
+.config/openchamber/provider-logos/provider-3b72d4baa43cdb618b47e4787f7ebf19ed256a01-1797552350755.svg
+.config/openchamber/provider-logos/provider-eab388cec11c4181b90e331dbdb7a40424fe6e52-1797556862260.svg
 .config/opencode/skills/session-read/SKILL.md
 .config/opencode/skills/delegation-rule
 .config/opencode/skills/coding-workflow

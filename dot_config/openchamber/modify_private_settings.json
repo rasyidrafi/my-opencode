@@ -12,6 +12,15 @@
 {{- /* Remove retired catalog/agent/variant overrides; GPT Core has no variant. */ -}}
 {{- /* Catalog filtering is now handled by the OpenCode allowlist plugin. */ -}}
 {{- $_ := unset $config "hiddenModels" -}}
+{{- /* Remove stale references to retired logos from legacy settings too. */ -}}
+{{- range $key := list "customProviderIcons" "customProviderLogos" -}}
+  {{- $icons := get $config $key -}}
+  {{- if kindIs "map" $icons -}}
+    {{- range $id := list "kenari-personal" "tokenharbor-personal" "kenari" "tokenharbor" -}}
+      {{- $_ := unset $icons $id -}}
+    {{- end -}}
+  {{- end -}}
+{{- end -}}
 {{- /* The repo intentionally leaves the default agent unset. */ -}}
 {{- $_ := unset $config "defaultAgent" -}}
 {{- /* GPT Core declares only reasoning.supported with no toggle/effort, so no variant selector exists. */ -}}

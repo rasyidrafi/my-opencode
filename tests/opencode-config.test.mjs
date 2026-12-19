@@ -137,6 +137,18 @@ test('chezmoi installs the WhatsApp skill and its reference globally', t => {
     fs.readFileSync(path.join(source, 'scripts/read-messages.ts'), 'utf8'));
 });
 
+test('chezmoi installs the communication-style skill globally', t => {
+  const { applyAll, home } = fixture(t);
+  const source = path.join(repository, 'dot_agents/skills/communication-style/SKILL.md');
+  const target = path.join(home, '.agents/skills/communication-style/SKILL.md');
+  applyAll();
+  const skill = fs.readFileSync(target, 'utf8');
+  assert.equal(skill, fs.readFileSync(source, 'utf8'));
+  assert.match(skill, /^---\nname: communication-style\ndescription: .+\n/);
+  assert.match(skill, /## The one rule/);
+  assert.match(skill, /## Replies in a session/);
+});
+
 test('applying retires explicit local plugin paths without changing other plugins', t => {
   const { apply, put, read, directory, home } = fixture(t);
   const others = ['another-plugin', { package: 'custom-plugin', options: { keep: true } }];
@@ -278,7 +290,7 @@ test('managed custom providers override stale definitions and preserve local pro
   for (const [id, provider] of Object.entries(managedProviders)) {
     assert.equal(config.providers[id].name, provider.name);
     assert.equal(config.providers[id].package, provider.package);
-    assert.equal(config.providers[id].settings.baseURL, provider.settings.baseURL);
+    assert.equal(config.providers[id].settings?.baseURL, provider.settings?.baseURL);
     for (const [modelId, model] of Object.entries(provider.models)) {
       assert.deepEqual(config.providers[id].models[modelId], model);
     }
@@ -399,17 +411,21 @@ test('renamed managed providers drop their previous IDs while local providers su
   const { apply, put, read } = fixture(t);
   put('opencode.json', JSON.stringify({
     providers: {
-      kenari: { models: { 'deepseek-v4-1-flash-1214': { name: 'Old' } } },
+      'kenari-personal': { name: 'Old' },
+      kenari: { models: { local: { name: 'Keep' } } },
       'kenari-id': { models: { 'deepseek-v4-1-flash-1214': { name: 'Old' } } },
-      tokenharbor: { models: { 'deepseek-v4.1-flash:free': { name: 'Old' } } },
+      'tokenharbor-personal': { name: 'Old' },
       local: { name: 'Keep' },
     },
   }));
   const first = apply();
   const config = JSON.parse(read('opencode.json'));
-  assert.ok(!Object.hasOwn(config.providers, 'kenari'));
+  for (const id of ['kenari', 'tokenharbor']) {
+    assert.deepEqual(Object.keys(config.providers[id]), ['models']);
+    assert.ok(!Object.hasOwn(config.providers, `${id}-personal`));
+  }
+  assert.equal(config.providers.kenari.models.local.name, 'Keep');
   assert.ok(!Object.hasOwn(config.providers, 'kenari-id'));
-  assert.ok(!Object.hasOwn(config.providers, 'tokenharbor'));
   assert.deepEqual(config.providers.local, { name: 'Keep' });
   assert.deepEqual(Object.keys(config.providers).sort(), [...Object.keys(managedProviders), 'local'].sort());
   assert.deepEqual(apply(), first);

@@ -93,11 +93,11 @@
     {{- if eq (len $providers) 0 -}}{{- $_ := unset $config $key -}}{{- end -}}
   {{- end -}}
 {{- end -}}
-{{- /* Retire the old provider IDs renamed to avoid the models.dev catalog. */ -}}
+{{- /* Use the models.dev IDs and retire the previous custom aliases. */ -}}
 {{- range $key := list "provider" "providers" -}}
   {{- if hasKey $config $key -}}
     {{- $providers := index $config $key -}}
-    {{- range $id := list "kenari" "kenari-id" "tokenharbor" -}}
+    {{- range $id := list "kenari-personal" "kenari-id" "tokenharbor-personal" -}}
       {{- $_ := unset $providers $id -}}
     {{- end -}}
     {{- if eq (len $providers) 0 -}}{{- $_ := unset $config $key -}}{{- end -}}

@@ -6,23 +6,15 @@
   "customProviderLogos": {
     "opendesign": {
       "mime": "image/svg+xml",
-      "updatedAt": 1797552350755
-    },
-    "kenari-personal": {
-      "mime": "image/svg+xml",
-      "updatedAt": 1797552588760
+      "updatedAt": 1797668459930
     },
     "nara": {
       "mime": "image/svg+xml",
-      "updatedAt": 1797553452075
-    },
-    "tokenharbor-personal": {
-      "mime": "image/svg+xml",
-      "updatedAt": 1797556862260
+      "updatedAt": 1797668459738
     },
     "halotec": {
       "mime": "image/svg+xml",
-      "updatedAt": 1797558524299
+      "updatedAt": 1797668459840
     }
   },
   "sessionTabsEnabled": true,
