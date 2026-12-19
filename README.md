@@ -52,7 +52,7 @@ Task definitions, arguments, and platform matrices live in [`.chezmoidata/mise.j
 | `playwriter:setup` / `playwriter:uninstall` | linux | Start or restart the Playwriter relay daemon, or stop it |
 | `cua:setup` | linux | Install or update Cua Driver and enable its graphical systemd user service |
 | `chrome:setup` | linux | Verify an existing Chromium browser or install Chrome Stable (Debian/Ubuntu amd64) |
-| `code-server:setup` | linux | Install standalone `code-server` and restart its localhost service |
+| `code-server:setup` / `code-server:uninstall` | linux | Install standalone `code-server` and restart its localhost service, or remove the managed service and standalone releases while preserving configuration and user data |
 
 ### Desktop, Media & Networking
 

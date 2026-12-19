@@ -473,6 +473,15 @@
         "platforms": [
           "linux"
         ]
+      },
+      {
+        "name": "code-server:uninstall",
+        "description": "Remove the managed code-server service and standalone installation, preserving user data",
+        "script": "code-server/uninstall.mjs",
+        "args": "",
+        "platforms": [
+          "linux"
+        ]
       }
     ]
   }
