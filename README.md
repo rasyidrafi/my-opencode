@@ -41,7 +41,7 @@ Task definitions, arguments, and platform matrices live in [`.chezmoidata/mise.j
 | Task | Platforms | Purpose |
 | --- | --- | --- |
 | `provider:default` / `provider:local` | linux | Switch Codex between RawRoute endpoints, including the DSH ACP profile when installed |
-| `codex:setup` | linux | Install Codex with npm if missing or outdated and update and start the app-server daemon |
+| `codex:setup` / `codex:uninstall` | linux | Install Codex and start its app-server daemon, or stop the daemon and remove Codex, its local credentials, configuration, sessions, threads and app data |
 | `opencode:setup` | linux | Install OpenCode globally with npm |
 | `openchamber:setup` / `openchamber:uninstall` | linux | Install OpenCode and the community OpenChamber release and manage startup (port `3563` with an Nginx proxy on `3000`) |
 | `zcode:setup` | linux | Install the latest ZCode Desktop and ACP server versions on Debian-family amd64 or arm64, only when outdated; open ZCode and sign in to use its account |
@@ -71,7 +71,7 @@ Task definitions, arguments, and platform matrices live in [`.chezmoidata/mise.j
 ## AI Tools, Providers & Skills
 
 
-- **Codex**: `mise run codex:setup` installs Codex into the active Node installation’s npm global prefix if missing or outdated and updates and starts its app-server daemon; when already current, it skips reinstalling. Run it again after changing Node versions, or to pick up a newer Codex version.
+- **Codex**: `mise run codex:setup` installs Codex into the active Node installation’s npm global prefix if missing or outdated and updates and starts its app-server daemon; when already current, it skips reinstalling. Run it again after changing Node versions, or to pick up a newer Codex version. `mise run codex:uninstall` removes the active npm installation and installations in Mise-managed Node versions, plus the default and current `CODEX_HOME` and Codex XDG data, including credentials and all local sessions and threads. This deletion is irreversible; a later `chezmoi apply` can recreate managed Codex configuration.
 
 - **T3 Code**: On each Linux machine, apply the dotfiles and run `mise run t3code:setup` for the service or `mise run t3code:connect` to also link or verify the machine. If prompted, sign in with the account you use at [t3.r45.qzz.io](https://t3.r45.qzz.io). The CLI is always the **official upstream** release (via `t3.codes/install.sh`); only the web app and relay endpoints point at the self-hosted deployment. The target version follows the deployment's release train from [version.json](https://t3.r45.qzz.io/version.json) (suffixes like `-source.g<sha>` are stripped; if that train has no official release yet, the latest official stable is used). Both tasks stop if the release is unavailable or invalid, and refuse to downgrade below the official target. Updates keep the machine identity, data, provider settings and working self-hosted link. Rerunning either task restarts the service when it is already installed on the target version, so it picks up refreshed secrets and settings; a fresh install or upgrade is started by the service installer itself. The service loads RawRoute credentials from managed secrets. `mise run t3code:uninstall` stops and removes the service (including its drop-ins), Tailscale route, CLI launcher, downloaded versions, all `~/.t3` data, caches, and local live-release files; the Chezmoi-managed files under `~/.config/t3code` stay so `t3code:setup` can reinstall.
 

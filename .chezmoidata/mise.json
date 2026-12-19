@@ -420,6 +420,15 @@
         ]
       },
       {
+        "name": "codex:uninstall",
+        "description": "Uninstall Codex and delete its local configuration, credentials, sessions, threads and app data",
+        "script": "codex/uninstall.mjs",
+        "args": "",
+        "platforms": [
+          "linux"
+        ]
+      },
+      {
         "name": "playwriter:setup",
         "description": "Start the Playwriter relay daemon, or restart it if already running",
         "script": "services/playwriter-setup.mjs",
