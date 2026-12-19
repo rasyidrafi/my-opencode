@@ -1,6 +1,9 @@
 ---
 name: classification
 description: Classify text or evaluate statements using the System One API. Use for structured label selection, ordered scoring, or yes/no-style evaluations when an API-based classification is appropriate.
+disable-model-invocation: true
+metadata:
+  opencode/autoinvoke: false
 ---
 
 # Classification with System One

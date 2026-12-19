@@ -1,6 +1,9 @@
 ---
 name: filen-s3
 description: Use when the user asks to access Filen S3 or the configured S3 endpoint, including listing buckets, finding or transferring files, or generating presigned URLs.
+disable-model-invocation: true
+metadata:
+  opencode/autoinvoke: false
 ---
 
 # Filen S3

@@ -171,6 +171,28 @@ test('chezmoi installs the communication-style skill globally', t => {
   assert.match(skill, /## Replies in a session/);
 });
 
+test('skill invocation settings preserve unrelated policies and remain idempotent', t => {
+  const { apply, applyAll, put, read, home } = fixture(t);
+  const unrelated = { action: 'skill.use', resource: 'another-skill', effect: 'ask' };
+  put('opencode.json', JSON.stringify({ policies: [
+    unrelated,
+    { action: 'skill.use', resource: 'opencode', effect: 'allow' },
+    { action: 'skill.use', resource: 'report', effect: 'deny' },
+  ] }));
+  const first = apply();
+  assert.deepEqual(JSON.parse(read('opencode.json')).policies, [
+    unrelated,
+    ...['cua-driver', 'opencode', 'report'].map(resource => ({ action: 'skill.use', resource, effect: 'deny' })),
+  ]);
+  assert.deepEqual(apply(), first);
+  applyAll();
+  for (const name of ['classification', 'filen-s3']) {
+    const skill = fs.readFileSync(path.join(home, '.agents/skills', name, 'SKILL.md'), 'utf8');
+    assert.match(skill, /\ndisable-model-invocation: true\n/);
+    assert.match(skill, /\nmetadata:\n  opencode\/autoinvoke: false\n/);
+  }
+});
+
 test('applying retires explicit local plugin paths without changing other plugins', t => {
   const { apply, put, read, directory, home } = fixture(t);
   const others = ['another-plugin', { package: 'custom-plugin', options: { keep: true } }];

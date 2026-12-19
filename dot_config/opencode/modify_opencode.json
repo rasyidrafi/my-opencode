@@ -105,6 +105,18 @@
 {{- end -}}
 {{- $config = mustMergeOverwrite $config $managed -}}
 {{- $config = setValueAtPath "plugins" $plugins $config -}}
+{{- /* Manage these skill policies while preserving unrelated policies. */ -}}
+{{- $disabledSkills := list "cua-driver" "opencode" "report" -}}
+{{- $policies := list -}}
+{{- range (get $config "policies" | default list) -}}
+  {{- if not (and (kindIs "map" .) (eq (get . "action") "skill.use") (has (get . "resource") $disabledSkills)) -}}
+    {{- $policies = append $policies . -}}
+  {{- end -}}
+{{- end -}}
+{{- range $disabledSkills -}}
+  {{- $policies = append $policies (dict "action" "skill.use" "resource" . "effect" "deny") -}}
+{{- end -}}
+{{- $config = setValueAtPath "policies" $policies $config -}}
 {{- /* Clear selections pointing to models previously managed by this repository. */ -}}
 {{- $retired := concat (keys .rawroute.models) (list "base-alpha" "base-beta" "base-charlie" "step-5-preview" "atria-dawn" "deepseek-v4.1-flash-1017" "spark" "cipher" "oai-base" "oai-core" "oai-peak" "base-dawn" "base-cat" "base-half" "base-lite") -}}
 {{- range $key := list "model" "small_model" -}}
