@@ -9,13 +9,13 @@ Use this skill when planning or coordinating delegated work in any agent harness
 
 ## Choose models
 
-Prefer these models for delegated work:
+If the user requests a specific model, use that model, subject to higher-priority restrictions. Use the preferences below only when the user has not specified a model:
 
 - Exploration: `gpt-core`.
 - Implementation: `gpt-core`, or `gpt-peak-fast` when urgent.
 - Review: `gpt-peak`, or `gpt-peak-fast` when urgent.
 
-Treat urgency as an explicit request or a clear task constraint. Honor explicit model choices and higher-priority restrictions. Resolve model names and supported settings through the harness when possible. If a preferred model or required setting is unavailable, report it and follow the applicable fallback rules instead of silently claiming it was used.
+Treat urgency as an explicit request or a clear task constraint. Resolve model names and supported settings through the harness when possible. If a requested or preferred model or required setting is unavailable, report it and follow the applicable fallback rules instead of silently claiming it was used.
 
 Use the permissions and collaboration mode suited to each assignment. Request read-only access for exploration and review when supported.
 

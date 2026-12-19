@@ -6,6 +6,7 @@ const skill = fs.readFileSync(new URL('../dot_agents/skills/delegation/SKILL.md'
 
 test('delegation skill selects models by role and urgency', () => {
   assert.match(skill, /^---\nname: delegation\ndescription: .+\n---\n/);
+  assert.match(skill, /If the user requests a specific model, use that model[\s\S]*Use the preferences below only when the user has not specified a model:[\s\S]*Exploration:/);
   assert.match(skill, /Exploration: `gpt-core`/);
   assert.match(skill, /Implementation: `gpt-core`, or `gpt-peak-fast` when urgent/);
   assert.match(skill, /Review: `gpt-peak`, or `gpt-peak-fast` when urgent/);
