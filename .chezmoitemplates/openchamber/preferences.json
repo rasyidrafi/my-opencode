@@ -41,5 +41,30 @@
   "notifyOnPullRequests": true,
   "notifyOnQuestion": true,
   "notifyOnSubtasks": false,
-  "showDeletionDialog": false
+  "showDeletionDialog": false,
+  "dictationAutoSend": true,
+  "sidebarHiddenPages": [
+    "integrations",
+    "source-board",
+    "stats"
+  ],
+  "sidebarProjectSortOrder": "manual",
+  "accountSwitchProviders": [
+    "nara"
+  ],
+  "favoriteModels": [
+    {
+      "providerID": "opendesign",
+      "modelID": "deepseek-v4.1-flash-1214"
+    }
+  ],
+  "sidebarDetailedZoneRows": {
+    "web": true
+  },
+  "sidebarKeepWorkInPlace": {
+    "web": false
+  },
+  "sidebarShowChatsSection": {
+    "web": false
+  }
 }

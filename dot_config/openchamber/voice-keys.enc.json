@@ -1,0 +1,9 @@
+{
+  "version": 1,
+  "kdf": "scrypt",
+  "cipher": "aes-256-gcm",
+  "salt": "G3vWL3cTJvkpcf/EjQELOA==",
+  "iv": "RLre9zzgeqTrs7uU",
+  "authTag": "YcOK6n8cBgGIwFCbOpLMSA==",
+  "ciphertext": "myD+LQD+pW8d+jcjMPgdeN/Pv4v5uck+8WweXWVQRIin0VT7ZiWMSJ+HZKa9yNMA282A8/xQk7h60zvTTHYO2Jzl"
+}

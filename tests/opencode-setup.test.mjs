@@ -7,6 +7,7 @@ import { DatabaseSync } from 'node:sqlite';
 import { test } from 'node:test';
 import { setup, openchamberReleaseVersion } from '../dot_config/opencode/setup.mjs';
 import { encryptCredentials } from '../dot_config/opencode/credentials.mjs';
+import { encryptVoiceKeys } from '../dot_config/openchamber/voice-keys.mjs';
 
 const credentialsKey = 'test-credentials-key';
 
@@ -32,6 +33,14 @@ function encryptedCredentialsFixture(t, secret = credentialsKey) {
   const file = path.join(directory, 'credentials.enc.json');
   fs.writeFileSync(file, JSON.stringify(encryptCredentials(credentials, secret)));
   return { file, credentials };
+}
+
+function encryptedVoiceKeysFixture(t, secret = credentialsKey) {
+  const directory = fs.mkdtempSync(path.join(os.tmpdir(), 'openchamber-voice-encrypted-'));
+  t.after(() => fs.rmSync(directory, { recursive: true, force: true }));
+  const file = path.join(directory, 'voice-keys.enc.json');
+  fs.writeFileSync(file, JSON.stringify(encryptVoiceKeys({ stt: 'dummy-transcribe-secret' }, secret)));
+  return file;
 }
 
 function installedPrefix(t) {
@@ -116,6 +125,7 @@ for (const platform of ['linux']) {
       env: { PATH: '/original', XDG_DATA_HOME: dataHome, OPENCODE_CREDENTIALS_KEY: credentialsKey },
       execute, fetchImpl, service, log: () => {}, warn: () => {},
       credentialsFile: path.join(directory, 'unused-encrypted-credentials.json'),
+      voiceKeysFile: path.join(directory, 'unused-voice-keys.enc.json'),
     };
     await setup('opencode', options);
     assert.equal(calls.filter(c => c.includes('install')).length, 1);
@@ -198,6 +208,7 @@ test('openchamber:setup fails before installing or starting the service when the
 test('openchamber:setup decrypts and imports credentials into an empty OpenCode database without leaking the key', async t => {
   const { directory, dataHome } = credentialDataHome(t);
   const { file: credentialsFile, credentials } = encryptedCredentialsFixture(t);
+  const voiceKeysFile = encryptedVoiceKeysFixture(t);
   const installed = installedPrefix(t);
   const calls = [];
   const logs = [];
@@ -232,16 +243,20 @@ test('openchamber:setup decrypts and imports credentials into an empty OpenCode 
     log: message => logs.push(message),
     warn: message => logs.push(message),
     credentialsFile,
+    voiceKeysFile,
   });
   assert.deepEqual(JSON.parse(importedInput), credentials);
+  assert.deepEqual(JSON.parse(fs.readFileSync(path.join(directory, '.config', 'openchamber', 'voice-keys.json'), 'utf8')), { openaiCompatibleOrigins: [], stt: 'dummy-transcribe-secret' });
   assert.ok(calls.every(call => !call.options?.env || !Object.hasOwn(call.options.env, 'OPENCODE_CREDENTIALS_KEY')));
   assert.equal(services.length, 1);
   assert.equal(services[0].app, 'openchamber');
   assert.equal(services[0].options.opencodeBinary, installed.opencodeBinary);
   assert.ok(!Object.hasOwn(services[0].options.env, 'OPENCODE_CREDENTIALS_KEY'));
   assert.ok(logs.some(message => message.includes('Imported 1 OpenCode credential')));
+  assert.ok(logs.some(message => message.includes('Imported 1 OpenChamber voice key')));
   assert.ok(!logs.join('\n').includes(credentialsKey));
   assert.ok(!logs.join('\n').includes('dummy-secret'));
+  assert.ok(!logs.join('\n').includes('dummy-transcribe-secret'));
 });
 
 test('openchamber:setup does not start the service when the encrypted bundle cannot be decrypted', async t => {

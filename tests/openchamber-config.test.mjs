@@ -58,6 +58,25 @@ test('OpenChamber control, secret and render tools are enabled while workflow is
   assert.equal(settings.agentWorkflowToolEnabled, false);
 });
 
+test('OpenChamber voice input uses the halotec OpenAI-compatible transcriber', () => {
+  assert.equal(preferences.dictationAutoSend, true);
+  assert.equal(settings.sttProvider, 'openai-compatible');
+  assert.equal(settings.sttServerUrl, 'https://ccs.halotec.my.id/v1');
+  assert.equal(settings.sttModel, 'codex/codex-transcribe');
+});
+
+test('OpenChamber sidebar, account switch and favorite model defaults match the managed machine', () => {
+  assert.deepEqual(preferences.sidebarHiddenPages, ['integrations', 'source-board', 'stats']);
+  assert.equal(preferences.sidebarProjectSortOrder, 'manual');
+  assert.deepEqual(preferences.accountSwitchProviders, ['nara']);
+  assert.deepEqual(preferences.favoriteModels, [{ providerID: 'opendesign', modelID: 'deepseek-v4.1-flash-1214' }]);
+  assert.deepEqual(preferences.sidebarDetailedZoneRows, { web: true });
+  assert.deepEqual(preferences.sidebarKeepWorkInPlace, { web: false });
+  assert.deepEqual(preferences.sidebarShowChatsSection, { web: false });
+  assert.ok(!Object.hasOwn(settings, 'browserProvider'));
+  assert.ok(!Object.hasOwn(preferences, 'themeVariant'));
+});
+
 test('OpenChamber manages custom provider icons and logos with matching files', () => {
   assert.deepEqual(preferences.customProviderIcons, {});
   assert.deepEqual(Object.keys(preferences.customProviderLogos).sort(), ['halotec', 'nara', 'opendesign']);
@@ -111,14 +130,24 @@ test('fresh installs seed only approved values and private files without theme o
   assert.equal(config.version, 1);
   assert.deepEqual(Object.keys(config.fields).sort(), Object.keys(preferences).sort());
   for (const [key, value] of Object.entries(preferences)) {
-    assert.deepEqual(config.fields[key].value, value);
-    assert.ok(config.fields[key].updatedAt >= before);
-    assert.ok(config.fields[key].updatedAt <= Date.now());
+    const isPerSurface = ['sidebarDetailedZoneRows', 'sidebarKeepWorkInPlace', 'sidebarShowChatsSection'].includes(key);
+    if (isPerSurface) {
+      // Per-surface managed values land under surfaces.<surface>, never a plain value.
+      assert.ok(!Object.hasOwn(config.fields[key], 'value'), `${key} must not seed a plain value`);
+      assert.deepEqual(Object.fromEntries(Object.entries(config.fields[key].surfaces).map(([surface, entry]) => [surface, entry.value])), value);
+      for (const entry of Object.values(config.fields[key].surfaces)) {
+        assert.ok(entry.updatedAt >= before);
+        assert.ok(entry.updatedAt <= Date.now());
+      }
+    } else {
+      assert.deepEqual(config.fields[key].value, value);
+      assert.ok(config.fields[key].updatedAt >= before);
+      assert.ok(config.fields[key].updatedAt <= Date.now());
+    }
   }
   assert.equal(config.fields.showReasoningTraces.value, true);
   assert.ok(!Object.hasOwn(config.fields, 'lightThemeId'));
   assert.ok(!Object.hasOwn(config.fields, 'darkThemeId'));
-  assert.ok(!Object.hasOwn(config.fields, 'sidebarProjectSortOrder'));
   for (const key of ['smallModelUseDefault', 'smallModelOverride', 'smallModelVariant']) {
     assert.ok(!Object.hasOwn(config.fields, key));
   }
@@ -141,7 +170,10 @@ test('managed preferences replace only their values, retain unchanged timestamps
       recentModels: { value: [{ providerID: 'custom', modelID: 'recent' }], updatedAt: 4 },
       notificationTemplates: untouched,
       responseStyleCustomInstructions: { value: '', updatedAt: 5 },
-      sidebarProjectSortOrder: { value: 'manual', updatedAt: 6 },
+      sidebarDetailedZoneRows: { updatedAt: 0, surfaces: {
+        web: { value: false, updatedAt: 7 },
+        desktop: { value: false, updatedAt: 8 },
+      } },
     },
   });
   const local = {
@@ -164,17 +196,26 @@ test('managed preferences replace only their values, retain unchanged timestamps
   assert.deepEqual(config.fields.recentModels, { value: [{ providerID: 'custom', modelID: 'recent' }], updatedAt: 4 });
   assert.deepEqual(config.fields.notificationTemplates, untouched);
   assert.deepEqual(config.fields.responseStyleCustomInstructions, { value: '', updatedAt: 5 });
-  assert.deepEqual(config.fields.sidebarProjectSortOrder, { value: 'manual', updatedAt: 6 });
+  // Managed surface is overridden, other surfaces on the same key stay local.
+  assert.equal(config.fields.sidebarDetailedZoneRows.surfaces.web.value, true);
+  assert.ok(config.fields.sidebarDetailedZoneRows.surfaces.web.updatedAt > 7);
+  assert.deepEqual(config.fields.sidebarDetailedZoneRows.surfaces.desktop, { value: false, updatedAt: 8 });
   assert.deepEqual(JSON.parse(read('settings.json')), { ...local, ...settings });
   assert.deepEqual(apply(), first);
 });
 
 test('matching managed values leave the app-formatted file byte for byte untouched', t => {
   const { directory, read, apply } = fixture(t);
+  const perSurface = key => ['sidebarDetailedZoneRows', 'sidebarKeepWorkInPlace', 'sidebarShowChatsSection'].includes(key);
   const prefs = JSON.stringify({
     version: 1,
-    fields: Object.fromEntries(Object.entries(preferences).map(([key, value]) => [key, { value, updatedAt: 1 }])),
-  }, null, 2);
+    fields: Object.fromEntries(Object.entries(preferences).map(([key, value]) => {
+      if (perSurface(key)) {
+        return [key, { updatedAt: 0, surfaces: Object.fromEntries(Object.entries(value).map(([surface, surfaceValue]) => [surface, { value: surfaceValue, updatedAt: 1 }])) }];
+      }
+      return [key, { value, updatedAt: 1 }];
+    })),
+  }, null, 2) + '\n';
   const instance = JSON.stringify(settings, null, 2);
   fs.writeFileSync(path.join(directory, 'preferences.json'), prefs);
   fs.writeFileSync(path.join(directory, 'settings.json'), instance);
@@ -222,38 +263,64 @@ test('every managed value overrides conflicting local edits regardless of timest
   const conflicting = value => {
     if (typeof value === 'boolean') return !value;
     if (Array.isArray(value)) return [{ providerID: 'custom', modelID: 'local-only' }];
+    if (value !== null && typeof value === 'object') {
+      return Object.keys(value).length === 0
+        ? { local: 'override' }
+        : Object.fromEntries(Object.entries(value).map(([surface, surfaceValue]) => [surface, !surfaceValue]));
+    }
     return 'local-override';
   };
   const futureStamp = Date.now() + 86_400_000;
-  const localProfile = Object.fromEntries(Object.entries(preferences).map(([key, value]) => [key, {
-    value: conflicting(value), updatedAt: futureStamp,
-  }]));
-  const legacyCopies = Object.fromEntries(Object.entries(preferences).map(([key, value]) => [key, conflicting(value)]));
+  const isPerSurface = key => ['sidebarDetailedZoneRows', 'sidebarKeepWorkInPlace', 'sidebarShowChatsSection'].includes(key);
+  const localProfile = Object.fromEntries(Object.entries(preferences).map(([key, value]) => {
+    if (isPerSurface(key)) {
+      return [key, {
+        updatedAt: 0,
+        surfaces: Object.fromEntries(Object.entries(value).map(([surface, surfaceValue]) => [surface, {
+          value: !surfaceValue, updatedAt: futureStamp,
+        }])),
+      }];
+    }
+    return [key, { value: conflicting(value), updatedAt: futureStamp }];
+  }));
+  const legacyCopies = Object.fromEntries(Object.entries(preferences).map(([key, value]) => [key, isPerSurface(key) ? value.web : conflicting(value)]));
   const localInstance = Object.fromEntries(Object.entries(settings).map(([key, value]) => [key, conflicting(value)]));
 
   // Simulate conflicting settings on an existing install, then fresh UI edits
   // after an apply. Neither local values nor newer timestamps take priority.
   for (let attempt = 0; attempt < 2; attempt += 1) {
-    put('preferences.json', { version: 1, fields: {
-      ...localProfile,
-      sidebarProjectSortOrder: { value: 'manual', updatedAt: futureStamp },
-    } });
+    put('preferences.json', { version: 1, fields: localProfile });
     put('settings.json', { ...legacyCopies, ...localInstance, keepLocal: 'untouched' });
     const first = apply();
-    const fields = JSON.parse(read('preferences.json')).fields;
+    const fields = JSON.parse(read('preferences.json'));
+    const configFields = fields.fields;
     const instance = JSON.parse(read('settings.json'));
     for (const [key, value] of Object.entries(preferences)) {
-      assert.deepEqual(fields[key].value, value, `repo must override profile key ${key}`);
-      assert.notEqual(fields[key].updatedAt, futureStamp, `newer local timestamp must not win for ${key}`);
+      if (isPerSurface(key)) {
+        for (const [surface, surfaceValue] of Object.entries(value)) {
+          assert.deepEqual(configFields[key].surfaces[surface].value, surfaceValue, `repo must override profile key ${key} surface ${surface}`);
+          assert.ok(configFields[key].surfaces[surface].updatedAt < futureStamp, `newer local timestamp must not win for ${key}`);
+        }
+      } else {
+        assert.deepEqual(configFields[key].value, value, `repo must override profile key ${key}`);
+        assert.ok(configFields[key].updatedAt < futureStamp, `newer local timestamp must not win for ${key}`);
+      }
     }
     for (const [key, value] of Object.entries(settings)) {
       assert.deepEqual(instance[key], value, `repo must override instance key ${key}`);
     }
-    // OpenChamber's effective read overlays preferences on legacy settings.
-    const effective = { ...instance, ...Object.fromEntries(Object.entries(fields).map(([key, entry]) => [key, entry.value])) };
-    for (const [key, value] of Object.entries({ ...preferences, ...settings })) assert.deepEqual(effective[key], value);
+    // Effective read for the default surface. Managed per-surface keys resolve
+    // to their web value; the legacy copy in settings.json is left alone.
+    const effective = { ...instance, ...Object.fromEntries(Object.entries(configFields).map(([key, entry]) => {
+      if (entry.surfaces?.web) return [key, entry.surfaces.web.value];
+      if ('value' in entry) return [key, entry.value];
+      return [key, undefined];
+    })) };
+    for (const [key, value] of Object.entries({ ...preferences, ...settings })) {
+      const expected = isPerSurface(key) ? value.web : value;
+      assert.deepEqual(effective[key], expected);
+    }
     assert.equal(instance.keepLocal, 'untouched');
-    assert.deepEqual(fields.sidebarProjectSortOrder, { value: 'manual', updatedAt: futureStamp });
     assert.deepEqual(apply(), first);
   }
 });

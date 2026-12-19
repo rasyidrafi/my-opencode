@@ -12,6 +12,10 @@ import {
   restoreOpenCodeCredentials,
   stripCredentialsKey,
 } from './credentials.mjs';
+import {
+  ENCRYPTED_VOICE_KEYS_FILE,
+  restoreVoiceKeys,
+} from '../openchamber/voice-keys.mjs';
 
 // Community OpenChamber releases live in this repository alongside upstream
 // v* tags; only v*-c.* tags are selected (see releaseTagPattern below).
@@ -44,6 +48,7 @@ export async function setup(app, {
   log = console.log,
   warn = console.warn,
   credentialsFile = ENCRYPTED_CREDENTIALS_FILE,
+  voiceKeysFile = ENCRYPTED_VOICE_KEYS_FILE,
   databaseFile,
   providers = syncProviders,
 } = {}) {
@@ -65,6 +70,12 @@ export async function setup(app, {
       log,
       credentialsFile,
       databaseFile,
+    });
+    restoreVoiceKeys({
+      env: runtimeEnv,
+      key: credentialsKey,
+      log,
+      voiceKeysFile,
     });
     providers({ env: runtimeEnv, log });
     await ensureGithubReleasePackage({

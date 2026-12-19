@@ -26,6 +26,7 @@
 {{- end -}}
 {{- $stamp := (now).UnixMilli -}}
 {{- $managed := includeTemplate "openchamber/preferences.json" . | mustFromJson -}}
+{{- $perSurface := dict "sidebarDetailedZoneRows" true "sidebarKeepWorkInPlace" true "sidebarShowChatsSection" true -}}
 {{- range $key, $value := $managed -}}
   {{- $entry := dict -}}
   {{- if hasKey $fields $key -}}
@@ -34,11 +35,41 @@
       {{- fail (printf "OpenChamber preference %s must be an object" $key) -}}
     {{- end -}}
   {{- end -}}
-  {{- /* The repo wins even over newer local values. Timestamps are metadata,
-        not precedence; retain them only when the managed value is unchanged. */ -}}
-  {{- if or (not (hasKey $entry "value")) (ne (toJson $entry.value) (toJson $value)) -}}
-    {{- $_ := set $entry "value" $value -}}
-    {{- $_ := set $entry "updatedAt" $stamp -}}
+  {{- if hasKey $perSurface $key -}}
+    {{- /* Per-surface managed values: {"web": value}. The app reads
+          surfaces.<surface>.value for per-surface keys, and writing a plain
+          value would never take effect on that surface. */ -}}
+    {{- $surfaces := dict -}}
+    {{- if hasKey $entry "surfaces" -}}
+      {{- if not (kindIs "map" $entry.surfaces) -}}
+        {{- fail (printf "OpenChamber preference %s surfaces must be an object" $key) -}}
+      {{- end -}}
+      {{- $surfaces = $entry.surfaces -}}
+    {{- end -}}
+    {{- range $surface, $surfaceValue := $value -}}
+      {{- $surfaceEntry := dict -}}
+      {{- if hasKey $surfaces $surface -}}
+        {{- $surfaceEntry = get $surfaces $surface -}}
+        {{- if not (kindIs "map" $surfaceEntry) -}}
+          {{- fail (printf "OpenChamber preference %s surface %s must be an object" $key $surface) -}}
+        {{- end -}}
+      {{- end -}}
+      {{- /* The repo wins even over newer local values; surface stamps are
+            metadata only, kept while the managed value is unchanged. */ -}}
+      {{- if or (not (hasKey $surfaceEntry "value")) (ne (toJson $surfaceEntry.value) (toJson $surfaceValue)) -}}
+        {{- $_ := set $surfaceEntry "value" $surfaceValue -}}
+        {{- $_ := set $surfaceEntry "updatedAt" $stamp -}}
+      {{- end -}}
+      {{- $_ := set $surfaces $surface $surfaceEntry -}}
+    {{- end -}}
+    {{- $_ := set $entry "surfaces" $surfaces -}}
+  {{- else -}}
+    {{- /* The repo wins even over newer local values. Timestamps are metadata,
+          not precedence; retain them only when the managed value is unchanged. */ -}}
+    {{- if or (not (hasKey $entry "value")) (ne (toJson $entry.value) (toJson $value)) -}}
+      {{- $_ := set $entry "value" $value -}}
+      {{- $_ := set $entry "updatedAt" $stamp -}}
+    {{- end -}}
   {{- end -}}
   {{- $_ := set $fields $key $entry -}}
 {{- end -}}
