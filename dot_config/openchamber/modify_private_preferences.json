@@ -26,6 +26,35 @@
 {{- end -}}
 {{- $stamp := (now).UnixMilli -}}
 {{- $managed := includeTemplate "openchamber/preferences.json" . | mustFromJson -}}
+{{- /* Drop stale OpenDesign references from local model history. */ -}}
+{{- range list "recentModels" "favoriteModels" -}}
+  {{- if hasKey $fields . -}}
+    {{- $entry := get $fields . -}}
+    {{- if and (kindIs "map" $entry) (kindIs "slice" (get $entry "value")) -}}
+      {{- $kept := list -}}
+      {{- range $model := $entry.value -}}
+        {{- if not (and (kindIs "map" $model) (eq (get $model "providerID") "opendesign")) -}}{{- $kept = append $kept $model -}}{{- end -}}
+      {{- end -}}
+      {{- $_ := set $entry "value" $kept -}}
+    {{- end -}}
+  {{- end -}}
+{{- end -}}
+{{- range list "lastUsedEfforts" "recentEfforts" -}}
+  {{- if hasKey $fields . -}}
+    {{- $entry := get $fields . -}}
+    {{- if and (kindIs "map" $entry) (kindIs "map" (get $entry "value")) -}}
+      {{- range $id := keys $entry.value -}}
+        {{- if hasPrefix "opendesign/" $id -}}{{- $_ := unset $entry.value $id -}}{{- end -}}
+      {{- end -}}
+    {{- end -}}
+  {{- end -}}
+{{- end -}}
+{{- if hasKey $fields "lastSelectedModel" -}}
+  {{- $entry := get $fields "lastSelectedModel" -}}
+  {{- if and (kindIs "map" $entry) (kindIs "string" (get $entry "value")) (hasPrefix "opendesign/" $entry.value) -}}
+    {{- $_ := unset $fields "lastSelectedModel" -}}
+  {{- end -}}
+{{- end -}}
 {{- $perSurface := dict "sidebarDetailedZoneRows" true "sidebarKeepWorkInPlace" true "sidebarShowChatsSection" true -}}
 {{- range $key, $value := $managed -}}
   {{- $entry := dict -}}

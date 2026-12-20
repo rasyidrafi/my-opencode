@@ -97,7 +97,7 @@
 {{- range $key := list "provider" "providers" -}}
   {{- if hasKey $config $key -}}
     {{- $providers := index $config $key -}}
-    {{- range $id := list "kenari-personal" "kenari-id" "tokenharbor-personal" -}}
+    {{- range $id := list "kenari-personal" "kenari-id" "tokenharbor-personal" "opendesign" -}}
       {{- $_ := unset $providers $id -}}
     {{- end -}}
     {{- if eq (len $providers) 0 -}}{{- $_ := unset $config $key -}}{{- end -}}
@@ -119,6 +119,33 @@
 {{- $config = setValueAtPath "policies" $policies $config -}}
 {{- /* Clear selections pointing to models previously managed by this repository. */ -}}
 {{- $retired := concat (keys .rawroute.models) (list "base-alpha" "base-beta" "base-charlie" "step-5-preview" "atria-dawn" "deepseek-v4.1-flash-1017" "spark" "cipher" "oai-base" "oai-core" "oai-peak" "base-dawn" "base-cat" "base-half" "base-lite") -}}
+{{- /* Clear selections pointing to the retired OpenDesign provider. */ -}}
+{{- $retiredProviders := list "opendesign" -}}
+{{- range $key := list "model" "small_model" -}}
+  {{- $selection := get $config $key -}}
+  {{- if kindIs "string" $selection -}}
+    {{- range $provider := $retiredProviders -}}
+      {{- if hasPrefix (printf "%s/" $provider) $selection -}}{{- $_ := unset $config $key -}}{{- end -}}
+    {{- end -}}
+  {{- end -}}
+{{- end -}}
+{{- range $scope := list "agents" "agent" -}}
+  {{- $agents := get $config $scope -}}
+  {{- if kindIs "map" $agents -}}
+    {{- range $agent := $agents -}}
+      {{- if kindIs "map" $agent -}}
+        {{- $selection := get $agent "model" -}}
+        {{- if kindIs "string" $selection -}}
+          {{- range $provider := $retiredProviders -}}
+            {{- if hasPrefix (printf "%s/" $provider) $selection -}}{{- $_ := unset $agent "model" -}}{{- end -}}
+          {{- end -}}
+        {{- end -}}
+      {{- end -}}
+    {{- end -}}
+    {{- if and (hasKey $agents "title") (kindIs "map" (get $agents "title")) (eq (len (get $agents "title")) 0) -}}{{- $_ := unset $agents "title" -}}{{- end -}}
+    {{- if eq (len $agents) 0 -}}{{- $_ := unset $config $scope -}}{{- end -}}
+  {{- end -}}
+{{- end -}}
 {{- range $key := list "model" "small_model" -}}
   {{- $selection := get $config $key -}}
   {{- if kindIs "string" $selection -}}

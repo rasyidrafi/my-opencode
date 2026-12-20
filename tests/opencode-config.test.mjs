@@ -322,7 +322,7 @@ test('managed custom providers override stale definitions and preserve local pro
   const { apply, put, read } = fixture(t);
   put('opencode.json', JSON.stringify({
     providers: {
-      opendesign: { name: 'Stale', settings: { baseURL: 'https://stale.example', timeout: 1234 }, models: { 'deepseek-v4.1-flash-1214': { name: 'Stale' }, local: { name: 'Local model' } } },
+      halotec: { name: 'Stale', settings: { baseURL: 'https://stale.example', timeout: 1234 }, models: { local: { name: 'Local model' } } },
       local: { name: 'Keep' },
     },
     experimental: { keep: true, mcp_skills: true },
@@ -339,8 +339,8 @@ test('managed custom providers override stale definitions and preserve local pro
       assert.deepEqual(config.providers[id].models[modelId], model);
     }
   }
-  assert.equal(config.providers.opendesign.settings.timeout, 1234);
-  assert.deepEqual(config.providers.opendesign.models.local, { name: 'Local model' });
+  assert.equal(config.providers.halotec.settings.timeout, 1234);
+  assert.deepEqual(config.providers.halotec.models.local, { name: 'Local model' });
   assert.deepEqual(config.providers.local, { name: 'Keep' });
   assert.equal(config.experimental.keep, true);
   assert.equal(config.experimental.mcp_skills, false);
@@ -472,6 +472,27 @@ test('renamed managed providers drop their previous IDs while local providers su
   assert.ok(!Object.hasOwn(config.providers, 'kenari-id'));
   assert.deepEqual(config.providers.local, { name: 'Keep' });
   assert.deepEqual(Object.keys(config.providers).sort(), [...Object.keys(managedProviders), 'local'].sort());
+  assert.deepEqual(apply(), first);
+});
+
+test('retired OpenDesign provider and selections are removed on apply', t => {
+  const { apply, put, read } = fixture(t);
+  put('opencode.json', JSON.stringify({
+    model: 'opendesign/deepseek-v4.1-flash-1214',
+    small_model: 'opendesign/deepseek-v4.1-flash-eco',
+    providers: {
+      opendesign: { name: 'OpenDesign', models: { 'deepseek-v4.1-flash-1214': { name: 'Stale' } } },
+      local: { name: 'Keep' },
+    },
+    agents: { custom: { model: 'opendesign/deepseek-v4.1-flash-1214' } },
+  }));
+  const first = apply();
+  const config = JSON.parse(read('opencode.json'));
+  assert.ok(!Object.hasOwn(config.providers, 'opendesign'));
+  assert.deepEqual(config.providers.local, { name: 'Keep' });
+  assert.ok(!Object.hasOwn(config, 'model'));
+  assert.ok(!Object.hasOwn(config, 'small_model'));
+  assert.ok(!Object.hasOwn(config.agents.custom, 'model'));
   assert.deepEqual(apply(), first);
 });
 

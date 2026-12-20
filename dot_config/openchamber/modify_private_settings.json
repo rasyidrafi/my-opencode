@@ -16,10 +16,33 @@
 {{- range $key := list "customProviderIcons" "customProviderLogos" -}}
   {{- $icons := get $config $key -}}
   {{- if kindIs "map" $icons -}}
-    {{- range $id := list "kenari-personal" "tokenharbor-personal" "kenari" "tokenharbor" -}}
+    {{- range $id := list "kenari-personal" "tokenharbor-personal" "kenari" "tokenharbor" "opendesign" -}}
       {{- $_ := unset $icons $id -}}
     {{- end -}}
   {{- end -}}
+{{- end -}}
+{{- /* Drop stale OpenDesign references from local model history. */ -}}
+{{- range list "recentModels" "favoriteModels" -}}
+  {{- $models := get $config . -}}
+  {{- if kindIs "slice" $models -}}
+    {{- $kept := list -}}
+    {{- range $model := $models -}}
+      {{- if not (and (kindIs "map" $model) (eq (get $model "providerID") "opendesign")) -}}{{- $kept = append $kept $model -}}{{- end -}}
+    {{- end -}}
+    {{- $_ := set $config . $kept -}}
+  {{- end -}}
+{{- end -}}
+{{- range list "lastUsedEfforts" "recentEfforts" -}}
+  {{- $efforts := get $config . -}}
+  {{- if kindIs "map" $efforts -}}
+    {{- range $id := keys $efforts -}}
+      {{- if hasPrefix "opendesign/" $id -}}{{- $_ := unset $efforts $id -}}{{- end -}}
+    {{- end -}}
+  {{- end -}}
+{{- end -}}
+{{- $selected := get $config "lastSelectedModel" -}}
+{{- if and (kindIs "string" $selected) (hasPrefix "opendesign/" $selected) -}}
+  {{- $_ := unset $config "lastSelectedModel" -}}
 {{- end -}}
 {{- /* The repo intentionally leaves the default agent unset. */ -}}
 {{- $_ := unset $config "defaultAgent" -}}

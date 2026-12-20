@@ -184,59 +184,6 @@
       "baseURL": "https://router.bynara.id/v1"
     }
   },
-  "opendesign": {
-    "models": {
-      "deepseek-v4.1-flash-1214": {
-        "capabilities": {
-          "input": [
-            "text",
-            "image"
-          ]
-        },
-        "limit": {
-          "context": 400000,
-          "output": 262144
-        },
-        "modelID": "deepseek-v4.1-flash-1214",
-        "name": "DeepSeek V4.1 Flash 1214",
-        "variants": [
-          {
-            "id": "max",
-            "settings": {
-              "reasoningEffort": "max"
-            }
-          }
-        ]
-      },
-      "deepseek-v4.1-flash-eco": {
-        "capabilities": {
-          "input": [
-            "text",
-            "image"
-          ]
-        },
-        "limit": {
-          "context": 400000,
-          "output": 262144
-        },
-        "modelID": "deepseek-v4.1-flash-eco",
-        "name": "DeepSeek V4.1 Flash Eco",
-        "variants": [
-          {
-            "id": "max",
-            "settings": {
-              "reasoningEffort": "max"
-            }
-          }
-        ]
-      }
-    },
-    "name": "OpenDesign",
-    "package": "aisdk:@ai-sdk/openai-compatible",
-    "settings": {
-      "baseURL": "https://amr-link.open-design.ai/v1"
-    }
-  },
   "tokenharbor": {
     "models": {
       "deepseek-v4.1-flash-1214": {
