@@ -65,6 +65,21 @@
           "context": 272000,
           "output": 128000
         }
+      },
+      "gpt-ultra": {
+        "modelID": "gpt-ultra",
+        "name": "GPT Ultra",
+        "capabilities": {
+          "input": [
+            "text",
+            "image",
+            "pdf"
+          ]
+        },
+        "limit": {
+          "context": 272000,
+          "output": 128000
+        }
       }
     }
   },

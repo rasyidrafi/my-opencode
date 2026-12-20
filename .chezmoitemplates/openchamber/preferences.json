@@ -4,6 +4,10 @@
   ],
   "customProviderIcons": {},
   "customProviderLogos": {
+    "opendesign": {
+      "mime": "image/svg+xml",
+      "updatedAt": 1797668459930
+    },
     "nara": {
       "mime": "image/svg+xml",
       "updatedAt": 1797668459738
@@ -48,7 +52,12 @@
   "accountSwitchProviders": [
     "nara"
   ],
-  "favoriteModels": [],
+  "favoriteModels": [
+    {
+      "providerID": "opendesign",
+      "modelID": "deepseek-v4.1-flash-1214"
+    }
+  ],
   "sidebarDetailedZoneRows": {
     "web": true
   },

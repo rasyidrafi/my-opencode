@@ -60,12 +60,18 @@ function expectedAgentFrontmatter(name) {
   return frontmatter;
 }
 
-test('rendered Halotec provider includes GPT Peak Fast', t => {
+test('rendered Halotec provider includes GPT Peak Fast and GPT Ultra', t => {
   const { apply } = fixture(t);
   const [config] = apply();
   assert.deepEqual(JSON.parse(config).providers.halotec.models['gpt-peak-fast'], {
     modelID: 'gpt-peak-fast',
     name: 'GPT Peak Fast',
+    capabilities: { input: ['text', 'image', 'pdf'] },
+    limit: { context: 272000, output: 128000 },
+  });
+  assert.deepEqual(JSON.parse(config).providers.halotec.models['gpt-ultra'], {
+    modelID: 'gpt-ultra',
+    name: 'GPT Ultra',
     capabilities: { input: ['text', 'image', 'pdf'] },
     limit: { context: 272000, output: 128000 },
   });
@@ -475,24 +481,24 @@ test('renamed managed providers drop their previous IDs while local providers su
   assert.deepEqual(apply(), first);
 });
 
-test('retired OpenDesign provider and selections are removed on apply', t => {
+test('built-in OpenDesign provider and selections survive apply', t => {
   const { apply, put, read } = fixture(t);
   put('opencode.json', JSON.stringify({
     model: 'opendesign/deepseek-v4.1-flash-1214',
     small_model: 'opendesign/deepseek-v4.1-flash-eco',
     providers: {
-      opendesign: { name: 'OpenDesign', models: { 'deepseek-v4.1-flash-1214': { name: 'Stale' } } },
+      opendesign: { name: 'OpenDesign', models: { 'deepseek-v4.1-flash-1214': { name: 'Customized' } } },
       local: { name: 'Keep' },
     },
     agents: { custom: { model: 'opendesign/deepseek-v4.1-flash-1214' } },
   }));
   const first = apply();
   const config = JSON.parse(read('opencode.json'));
-  assert.ok(!Object.hasOwn(config.providers, 'opendesign'));
+  assert.deepEqual(config.providers.opendesign, { name: 'OpenDesign', models: { 'deepseek-v4.1-flash-1214': { name: 'Customized' } } });
   assert.deepEqual(config.providers.local, { name: 'Keep' });
-  assert.ok(!Object.hasOwn(config, 'model'));
-  assert.ok(!Object.hasOwn(config, 'small_model'));
-  assert.ok(!Object.hasOwn(config.agents.custom, 'model'));
+  assert.equal(config.model, 'opendesign/deepseek-v4.1-flash-1214');
+  assert.equal(config.small_model, 'opendesign/deepseek-v4.1-flash-eco');
+  assert.equal(config.agents.custom.model, 'opendesign/deepseek-v4.1-flash-1214');
   assert.deepEqual(apply(), first);
 });
 

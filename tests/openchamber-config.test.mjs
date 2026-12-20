@@ -69,7 +69,7 @@ test('OpenChamber sidebar, account switch and favorite model defaults match the 
   assert.deepEqual(preferences.sidebarHiddenPages, ['integrations', 'source-board', 'stats']);
   assert.equal(preferences.sidebarProjectSortOrder, 'manual');
   assert.deepEqual(preferences.accountSwitchProviders, ['nara']);
-  assert.deepEqual(preferences.favoriteModels, []);
+  assert.deepEqual(preferences.favoriteModels, [{ providerID: 'opendesign', modelID: 'deepseek-v4.1-flash-1214' }]);
   assert.deepEqual(preferences.sidebarDetailedZoneRows, { web: true });
   assert.deepEqual(preferences.sidebarKeepWorkInPlace, { web: false });
   assert.deepEqual(preferences.sidebarShowChatsSection, { web: false });
@@ -79,7 +79,7 @@ test('OpenChamber sidebar, account switch and favorite model defaults match the 
 
 test('OpenChamber manages custom provider icons and logos with matching files', () => {
   assert.deepEqual(preferences.customProviderIcons, {});
-  assert.deepEqual(Object.keys(preferences.customProviderLogos).sort(), ['halotec', 'nara']);
+  assert.deepEqual(Object.keys(preferences.customProviderLogos).sort(), ['halotec', 'nara', 'opendesign']);
   for (const [providerId, logo] of Object.entries(preferences.customProviderLogos)) {
     assert.equal(logo.mime, 'image/svg+xml');
     const name = `provider-${createHash('sha1').update(providerId).digest('hex')}-${logo.updatedAt}.svg`;
@@ -390,42 +390,46 @@ test('existing theme choices and timestamps are left entirely unmanaged', t => {
   assert.deepEqual(apply(), first);
 });
 
-test('applying retires OpenDesign model history from both documents', t => {
+test('applying preserves built-in OpenDesign model history in both documents', t => {
   const { put, read, apply } = fixture(t);
-  const retiredModel = { providerID: 'opendesign', modelID: 'deepseek-v4.1-flash-1214' };
+  const designModel = { providerID: 'opendesign', modelID: 'deepseek-v4.1-flash-1214' };
   const keptModel = { providerID: 'tokenharbor', modelID: 'muse-ember-1.1' };
   put('preferences.json', { version: 1, fields: {
-    favoriteModels: { value: [retiredModel, keptModel], updatedAt: 1 },
-    recentModels: { value: [retiredModel, keptModel], updatedAt: 2 },
+    favoriteModels: { value: [designModel, keptModel], updatedAt: 1 },
+    recentModels: { value: [designModel, keptModel], updatedAt: 2 },
     lastUsedEfforts: { value: { 'opendesign/deepseek-v4.1-flash-1214': 'max', 'tokenharbor/muse-ember-1.1': 'max' }, updatedAt: 3 },
     recentEfforts: { value: { 'opendesign/deepseek-v4.1-flash-1214': ['max'], 'tokenharbor/muse-ember-1.1': ['max'] }, updatedAt: 4 },
     lastSelectedModel: { value: 'opendesign/deepseek-v4.1-flash-1214', updatedAt: 5 },
+    hiddenModels: { value: [{ providerID: 'opendesign', modelID: 'deepseek-v4-flash' }], updatedAt: 6 },
     customProviderLogos: { value: { opendesign: { mime: 'image/svg+xml', updatedAt: 6 } }, updatedAt: 6 },
   } });
   put('settings.json', {
-    favoriteModels: [retiredModel, keptModel],
-    recentModels: [retiredModel],
+    favoriteModels: [designModel, keptModel],
+    recentModels: [designModel],
     lastUsedEfforts: { 'opendesign/deepseek-v4.1-flash-1214': 'max' },
     recentEfforts: { 'opendesign/deepseek-v4.1-flash-1214': ['max'] },
     lastSelectedModel: 'opendesign/deepseek-v4.1-flash-1214',
+    hiddenModels: [{ providerID: 'opendesign', modelID: 'deepseek-v4-flash' }],
     customProviderLogos: { opendesign: { mime: 'image/svg+xml', updatedAt: 6 }, local: {} },
     keepLocal: true,
   });
   const first = apply();
   const profile = JSON.parse(read('preferences.json')).fields;
   const instance = JSON.parse(read('settings.json'));
-  assert.deepEqual(profile.favoriteModels.value, []);
-  assert.deepEqual(profile.recentModels.value, [keptModel]);
-  assert.deepEqual(profile.lastUsedEfforts.value, { 'tokenharbor/muse-ember-1.1': 'max' });
-  assert.deepEqual(profile.recentEfforts.value, { 'tokenharbor/muse-ember-1.1': ['max'] });
-  assert.ok(!Object.hasOwn(profile, 'lastSelectedModel'));
+  assert.deepEqual(profile.favoriteModels.value, preferences.favoriteModels);
+  assert.deepEqual(profile.recentModels.value, [designModel, keptModel]);
+  assert.deepEqual(profile.lastUsedEfforts.value, { 'opendesign/deepseek-v4.1-flash-1214': 'max', 'tokenharbor/muse-ember-1.1': 'max' });
+  assert.deepEqual(profile.recentEfforts.value, { 'opendesign/deepseek-v4.1-flash-1214': ['max'], 'tokenharbor/muse-ember-1.1': ['max'] });
+  assert.equal(profile.lastSelectedModel.value, 'opendesign/deepseek-v4.1-flash-1214');
+  assert.ok(!Object.hasOwn(profile, 'hiddenModels'));
   assert.deepEqual(profile.customProviderLogos.value, preferences.customProviderLogos);
-  assert.deepEqual(instance.favoriteModels, [keptModel]);
-  assert.deepEqual(instance.recentModels, []);
-  assert.deepEqual(instance.lastUsedEfforts, {});
-  assert.deepEqual(instance.recentEfforts, {});
-  assert.ok(!Object.hasOwn(instance, 'lastSelectedModel'));
-  assert.deepEqual(instance.customProviderLogos, { local: {} });
+  assert.deepEqual(instance.favoriteModels, [designModel, keptModel]);
+  assert.deepEqual(instance.recentModels, [designModel]);
+  assert.deepEqual(instance.lastUsedEfforts, { 'opendesign/deepseek-v4.1-flash-1214': 'max' });
+  assert.deepEqual(instance.recentEfforts, { 'opendesign/deepseek-v4.1-flash-1214': ['max'] });
+  assert.equal(instance.lastSelectedModel, 'opendesign/deepseek-v4.1-flash-1214');
+  assert.ok(!Object.hasOwn(instance, 'hiddenModels'));
+  assert.deepEqual(instance.customProviderLogos, { opendesign: { mime: 'image/svg+xml', updatedAt: 6 }, local: {} });
   assert.equal(instance.keepLocal, true);
   assert.deepEqual(apply(), first);
 });

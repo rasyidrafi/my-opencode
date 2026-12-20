@@ -25,10 +25,7 @@ export function syncProviders({ env = process.env, log = console.log } = {}) {
   try { config = JSON.parse(fs.readFileSync(target, 'utf8')); }
   catch (error) { if (error.code !== 'ENOENT') throw new Error(`Cannot read OpenCode config ${target}: ${error.message}`); }
   if (!object(config) || (config.providers !== undefined && !object(config.providers))) throw new Error(`Invalid OpenCode providers in ${target}`);
-  /* A removed managed provider must not be resurrected from local config. */
-  const retired = ['opendesign'];
   const providers = mergeManaged(config.providers, managed);
-  for (const id of retired) delete providers[id];
   if (isDeepStrictEqual(config.providers, providers)) {
     log('OpenCode providers are up to date.');
     return false;

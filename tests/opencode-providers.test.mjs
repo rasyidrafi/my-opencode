@@ -14,7 +14,7 @@ test('provider sync repairs drift, preserves local settings, and does not rewrit
   const source = path.join(root, 'my-opencode/opencode-providers.json');
   const target = path.join(root, 'opencode/opencode.json');
   fs.writeFileSync(source, JSON.stringify({ halotec: { models: { fast: { modelID: 'fast', limit: { context: 272000 } } } } }));
-  fs.writeFileSync(target, JSON.stringify({ model: 'local/model', providers: { halotec: { models: { fast: { modelID: 'wrong', local: true }, custom: {} } }, local: {}, opendesign: { name: 'Retired' } } }));
+  fs.writeFileSync(target, JSON.stringify({ model: 'local/model', providers: { halotec: { models: { fast: { modelID: 'wrong', local: true }, custom: {} } }, local: {}, opendesign: { name: 'Local' } } }));
   const options = { env: { HOME: home }, log: () => {} };
   assert.equal(syncProviders(options), true);
   const result = JSON.parse(fs.readFileSync(target));
@@ -22,7 +22,7 @@ test('provider sync repairs drift, preserves local settings, and does not rewrit
   assert.deepEqual(result.providers.halotec.models.fast, { modelID: 'fast', local: true, limit: { context: 272000 } });
   assert.deepEqual(result.providers.halotec.models.custom, {});
   assert.deepEqual(result.providers.local, {});
-  assert.ok(!Object.hasOwn(result.providers, 'opendesign'));
+  assert.deepEqual(result.providers.opendesign, { name: 'Local' });
   const before = fs.statSync(target, { bigint: true });
   assert.equal(syncProviders(options), false);
   const after = fs.statSync(target, { bigint: true });
