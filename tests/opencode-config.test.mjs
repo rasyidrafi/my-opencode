@@ -165,16 +165,17 @@ test('chezmoi installs the WhatsApp skill and its reference globally', t => {
     fs.readFileSync(path.join(source, 'scripts/read-messages.ts'), 'utf8'));
 });
 
-test('chezmoi installs the communication-style skill globally', t => {
+test('chezmoi removes the communication-style skill and workspace symlink', t => {
   const { applyAll, home } = fixture(t);
-  const source = path.join(repository, 'dot_agents/skills/communication-style/SKILL.md');
-  const target = path.join(home, '.agents/skills/communication-style/SKILL.md');
+  const target = path.join(home, '.agents/skills/communication-style');
+  const link = path.join(home, 'workspace/custom-skills/communication-style');
+  fs.mkdirSync(target, { recursive: true });
+  fs.mkdirSync(path.dirname(link), { recursive: true });
+  fs.writeFileSync(path.join(target, 'SKILL.md'), 'retired');
+  fs.symlinkSync(target, link);
   applyAll();
-  const skill = fs.readFileSync(target, 'utf8');
-  assert.equal(skill, fs.readFileSync(source, 'utf8'));
-  assert.match(skill, /^---\nname: communication-style\ndescription: .+\n/);
-  assert.match(skill, /## The one rule/);
-  assert.match(skill, /## Replies in a session/);
+  assert.equal(fs.existsSync(path.join(target, 'SKILL.md')), false);
+  assert.throws(() => fs.lstatSync(link), { code: 'ENOENT' });
 });
 
 test('skill invocation settings preserve unrelated policies and remain idempotent', t => {

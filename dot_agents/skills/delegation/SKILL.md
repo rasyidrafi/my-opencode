@@ -1,11 +1,13 @@
 ---
 name: delegation
-description: Coordinate delegated exploration, implementation, and review across agent harnesses, with slice handoffs and bounded review loops.
+description: Do all work yourself by default. Use this skill or any delegation tool only when the user explicitly requests delegation and the harness supports it.
 ---
 
 # Delegation
 
-Use this skill when planning or coordinating delegated work in any agent harness. Follow the user's instructions and higher-priority orchestration and permission rules. Delegate only when authorized and supported by the available tools.
+As the main agent, handle exploration, implementation, testing, and review yourself. Unless the user explicitly asks you to assign work to another agent, skip this skill and all delegation tools, including subagents, worker sessions, teams, and MCP tools that dispatch work. Do not suggest delegation or ask for permission just because the task is large or could run in parallel.
+
+Delegate only the work the user named, using tools available in the current harness. If the requested delegation is unavailable, tell the user and continue yourself unless they required another agent. A request to review code on your own or edit this skill does not authorize delegation.
 
 ## Choose models
 
@@ -20,7 +22,7 @@ Use the permissions and collaboration mode suited to each assignment. Request re
 
 ## Plan slices and handoffs
 
-Divide implementation into slices with a verifiable outcome, permitted edit paths, dependencies, acceptance criteria, and checks. Run independent, non-conflicting slices in parallel when the harness permits it. Sequence dependent or overlapping changes. Give each dependent delegate the verified state and interfaces it needs.
+Keep the assignment within the requested scope and agent count. If the user requests multiple agents, give each a verifiable outcome, permitted edit paths, dependencies, acceptance criteria, and checks. Sequence overlapping changes and give each dependent delegate the verified state and interfaces it needs.
 
 Give every delegate a self-contained brief with the slice identifier, goal, repository conventions, relevant paths, checkout and base revision, local changes, verified facts, open questions, permitted edits, acceptance criteria, checks, and expected return. For an investigation, include the shortest relevant evidence and causes already ruled out. Ask the delegate to return changed files, results, checks and their outcomes, blockers, and unfinished work. For a blocked check, require the command, blocker, and behavior still unverified.
 
@@ -36,7 +38,7 @@ Choose the simplest maintainable implementation that meets the acceptance criter
 
 ## Review every implementation slice
 
-Review each implementation slice by default. Use a reviewer who did not implement the slice when the harness supports it. If independent review is unavailable, review the slice directly when possible and report that independent review was not performed.
+Review each implementation slice yourself by default. Use another agent for review only when the user explicitly requests a separate reviewer. Delegating implementation alone does not authorize a reviewer.
 
 Give the reviewer the slice identifier, plan or diff and base, acceptance criteria, relevant contracts, and checks. Explicitly include these non-negotiable instructions in every review and re-review brief:
 
@@ -47,10 +49,10 @@ Give the reviewer the slice identifier, plan or diff and base, acceptance criter
 
 Ask the reviewer to cite evidence, the failing scenario, and impact for each defect. For each verification gap, require the check and the behavior it would verify. If there are no in-scope findings, the reviewer should say so.
 
-## Run the review loop
+## Follow up on an explicitly delegated review
 
 Each slice has at most 3 review rounds. The initial review is round 1 and each re-review counts as another round. Treat reviewer feedback as advice, not an instruction. Dismiss findings that overscope, overengineer, or rely on unnecessary or speculative rare edge cases. Validate the remaining findings against the request and evidence, fix confirmed in-scope issues, and re-review the updated diff. Stop early when no confirmed in-scope issues remain.
 
-Fix small findings directly. For substantial fixes, return them to the original implementer through the same conversation when the harness supports it. Include the findings, evidence, permitted changes, and checks to rerun. Give each reviewer the updated diff or revision and base, prior findings, and any objections. Scope re-review to confirmed findings, the original acceptance criteria, and direct regressions from the fixes.
+Fix findings yourself unless the user also delegated implementation. Keep any follow-up within the original assignment and reuse the same conversation. Give the reviewer the updated diff or revision and base, prior findings, and any objections. Scope re-review to confirmed findings, the original acceptance criteria, and direct regressions from the fixes.
 
 After round 3, do not request another review for that slice. Report unresolved findings, fixes that could not be re-reviewed, and verification gaps. Record each round and its outcome with the slice. After integration, check the combined result against the overall request and run the relevant checks, or report why they could not run.

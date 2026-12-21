@@ -31,6 +31,8 @@
 .agents/skills/browser-use/references/isolated.md
 .agents/skills/browser-use/references/user-browser.md
 .agents/skills/simulator-hub
+.agents/skills/communication-style/SKILL.md
+workspace/custom-skills/communication-style
 .agents/skills/t3code-delegation/SKILL.md
 workspace/custom-skills/t3code-delegation
 .config/openclaw/setup.mjs
