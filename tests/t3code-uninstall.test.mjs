@@ -73,7 +73,14 @@ function machine(t, { customPaths = false } = {}) {
       if (args[0] === 'serve' && args[1] === 'status') {
         return success(typeof tailscale.json === 'string' ? tailscale.json : JSON.stringify(tailscale.json));
       }
+      if (args.includes('off') && tailscale.denyOff) return { status: 1 };
       if (args.includes('off')) tailscale = { status: 'missing' };
+      return success();
+    }
+    if (command === 'sudo') {
+      assert.deepEqual(args.slice(0, 2), ['--', 'tailscale']);
+      assert.ok(args.includes('off'), args.join(' '));
+      tailscale = { status: 'missing' };
       return success();
     }
     assert.fail(`unexpected command ${command}`);
@@ -247,6 +254,21 @@ test('Tailscale cleanup handles funnel and services status formats without touch
     uninstall(m.options);
     assert.ok(!m.calls.some(call => /^tailscale (serve|funnel) --.* off$/.test(call)));
   }
+});
+
+test('a denied Tailscale route removal retries through sudo', t => {
+  const m = machine(t);
+  m.setTailscale({
+    denyOff: true,
+    json: {
+      TCP: { 443: { HTTPS: true } },
+      Web: { 't3.example.ts.net:443': { Handlers: { '/': { Proxy: T3_PROXY } } } },
+    },
+  });
+  uninstall(m.options);
+  assert.ok(m.calls.includes(`tailscale serve --bg --https=443 --set-path=/ off`));
+  assert.ok(m.calls.includes(`sudo -- tailscale serve --bg --https=443 --set-path=/ off`));
+  assert.ok(m.logs.includes('T3 Code Tailscale route removed.'));
 });
 
 test('missing Tailscale is ignored, while Tailscale errors and malformed status fail after cleanup', t => {

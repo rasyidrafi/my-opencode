@@ -129,11 +129,18 @@ function removeTailscaleRoute(options) {
   if (!route) return false;
   const args = [route.mode, ...(route.service ? [`--service=${route.service}`] : []),
     '--bg', '--https=443', '--set-path=/', 'off'];
-  run('tailscale', args, options);
+  try {
+    run('tailscale', args, options);
+  } catch (error) {
+    // A non-operator user is denied by tailscaled ("serve config denied");
+    // retry elevated, prompting on the terminal like tailscale:setup.
+    if (options.uid === 0) throw error;
+    run('sudo', ['--', 'tailscale', ...args], options);
+  }
   return true;
 }
 
-export function uninstall({ platform = process.platform, env = process.env, execute = spawnSync, log = console.log } = {}) {
+export function uninstall({ platform = process.platform, env = process.env, execute = spawnSync, log = console.log, uid = process.getuid?.() } = {}) {
   requireTaskPlatform('t3code:uninstall', ['linux'], platform, env);
   const home = env.HOME || os.homedir();
   const config = path.resolve(env.XDG_CONFIG_HOME || path.join(home, '.config'));
@@ -146,7 +153,7 @@ export function uninstall({ platform = process.platform, env = process.env, exec
   if (base === root || base === path.resolve(home)) {
     throw new Error(`Refusing to remove unsafe T3 home: ${base}`);
   }
-  const options = { execute, env };
+  const options = { execute, env, uid };
   const unitDirs = [...new Set([
     path.join(config, 'systemd', 'user'),
     path.join(path.resolve(home, '.config'), 'systemd', 'user'),
