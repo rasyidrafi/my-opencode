@@ -40,8 +40,9 @@ Task definitions, arguments, and platform matrices live in [`.chezmoidata/mise.j
 
 | Task | Platforms | Purpose |
 | --- | --- | --- |
-| `provider:default` / `provider:local` | linux | Switch Codex between RawRoute endpoints, including the DSH ACP profile when installed |
+| `provider:default` / `provider:local` | linux | Switch RawRoute endpoints for Codex, OpenCode, Pi and the DSH ACP profile when installed |
 | `codex:setup` / `codex:uninstall` | linux | Install Codex and start its app-server daemon, or stop the daemon and remove Codex, its local credentials, configuration, sessions, threads and app data |
+| `pi:setup` | linux | Install or update the Pi coding agent (`@earendil-works/pi-coding-agent`) globally with npm for the active Node version |
 | `opencode:setup` | linux | Install OpenCode globally with npm |
 | `openchamber:setup` / `openchamber:uninstall` | linux | Install OpenCode and the community OpenChamber release and manage startup (port `3563` with an Nginx proxy on `3000`) |
 | `zcode:setup` | linux | Install the latest ZCode Desktop and ACP server versions on Debian-family amd64 or arm64, only when outdated; open ZCode and sign in to use its account |
@@ -87,6 +88,7 @@ Task definitions, arguments, and platform matrices live in [`.chezmoidata/mise.j
   - DSH is opt-in: `mise run dsh:setup` installs the latest harness into the active Node installation's npm global prefix only when missing or outdated. Rerun setup after a Node upgrade or to check for a newer version; cleanup of the old Node version also removes packages installed under its prefix.
   - `provider:default` uses `RAWROUTE_BASE_URL` / `RAWROUTE_API_KEY`; `provider:local` uses `RAWROUTE_LOCAL_BASE_URL` / `RAWROUTE_LOCAL_API_KEY`.
   - Both tasks use the source checkout from the machine's Chezmoi configuration.
+  - **Pi**: `chezmoi apply` manages Pi's settings and RawRoute extension. After `mise run pi:setup`, launch `pi` in a shell with the selected URL and key loaded. Restart Pi after switching endpoints. RawRoute exposes only `gpt-6-luna` via OpenAI Responses with `max` reasoning by default. No `/login` is needed. Separately authenticated providers can still appear in `/model`.
   - DSH's `acp` profile receives its allowed models from the catalog. Launch it with `node ~/.config/dsh/acp.mjs` to open sessions on RawRoute. The launcher forwards ACP MCP server registrations (such as T3 Code's) to the bridge unchanged, and DSH's MCP resource tools stay enabled. The initial model is `base-flash` unless `DSH_MODEL` is set. Restart an existing DSH process after switching endpoints. DSH stored credentials take precedence over environment variables. The pi-ai adapter supports text and image input.
 - **Skills & Userscripts**:
   - Shared skills are deployed under `~/.agents/skills/` (`whatsapp`, `filen-s3`, `you-search`, `computer-use`, `browser-use`, `delegation`, `opensrc`, `classification`). When `~/workspace` exists, `chezmoi apply` also symlinks them into `~/workspace/custom-skills/`.

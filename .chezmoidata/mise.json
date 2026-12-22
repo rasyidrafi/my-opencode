@@ -199,7 +199,7 @@
       },
       {
         "name": "provider:local",
-        "description": "Use local Rawroute for Codex and OpenCode",
+        "description": "Use local RawRoute for Codex, OpenCode, Pi and optional DSH",
         "script": "rawroute/setup.mjs",
         "args": " local",
         "platforms": [
@@ -208,7 +208,7 @@
       },
       {
         "name": "provider:default",
-        "description": "Restore default Rawroute for Codex and OpenCode",
+        "description": "Restore default RawRoute for Codex, OpenCode, Pi and optional DSH",
         "script": "rawroute/setup.mjs",
         "args": " default",
         "platforms": [
@@ -423,6 +423,15 @@
         "name": "codex:uninstall",
         "description": "Uninstall Codex and delete its local configuration, credentials, sessions, threads and app data",
         "script": "codex/uninstall.mjs",
+        "args": "",
+        "platforms": [
+          "linux"
+        ]
+      },
+      {
+        "name": "pi:setup",
+        "description": "Install the Pi coding agent globally with npm if missing or outdated",
+        "script": "pi/setup.mjs",
         "args": "",
         "platforms": [
           "linux"

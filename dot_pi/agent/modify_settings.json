@@ -1,0 +1,10 @@
+{{- /* chezmoi:modify-template */ -}}
+{{- $settings := dict -}}
+{{- if ne (trim .chezmoi.stdin) "" -}}
+  {{- $settings = fromJson .chezmoi.stdin -}}
+{{- end -}}
+{{- $settings = setValueAtPath "defaultProvider" "rawroute" $settings -}}
+{{- $settings = setValueAtPath "defaultModel" "gpt-6-luna" $settings -}}
+{{- $settings = setValueAtPath "defaultThinkingLevel" "max" $settings -}}
+{{- $settings = setValueAtPath "enabledModels" (list "rawroute/gpt-6-luna") $settings -}}
+{{ $settings | toPrettyJson }}

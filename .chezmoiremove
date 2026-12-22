@@ -23,10 +23,6 @@
 .config/opencode/plugins/my-opencode/simulated.js
 .config/opencode/plugins/my-opencode/sanitize.js
 .pi/agent/extensions/rawroute.js
-.pi/agent/models.json
-.pi/agent/models-store.json
-.pi/agent/settings.json
-.pi/agent/auth.json
 .config/desktop/TASKBAR.md
 .agents/skills/browser-use/references/isolated.md
 .agents/skills/browser-use/references/user-browser.md

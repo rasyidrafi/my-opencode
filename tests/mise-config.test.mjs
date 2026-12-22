@@ -24,6 +24,7 @@ test('Linux catalog renders all configured tools and tasks, excluding Codex from
   assert.ok(catalog.tasks.every(task => JSON.stringify(task.platforms) === '["linux"]'));
   assert.ok(!catalog.tools.some(tool => tool.package.includes('codex')));
   assert.equal(catalog.tasks.find(task => task.name === 'codex:setup').script, 'codex/setup.mjs');
+  assert.equal(catalog.tasks.find(task => task.name === 'pi:setup').script, 'pi/setup.mjs');
 });
 test('AAC is enabled on Linux amd64 and disabled on Linux arm64', { skip: !available }, () => {
   assert.match(render('linux'), /^"github:bitwarden\/agent-access" = "0\.11\.0"$/m);
