@@ -4,6 +4,7 @@ import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
 import { test } from 'node:test';
+import { fileURLToPath } from 'node:url';
 import { parseEnv } from 'node:util';
 import { connect, setup } from '../dot_config/t3code/setup.mjs';
 
@@ -129,6 +130,11 @@ function machine(t, { customPaths = false } = {}) {
     if (op === 'connect status --json') {
       const status = m.links.shift() ?? unlinked;
       return typeof status === 'string' ? success(status) : success(JSON.stringify(status));
+    }
+    if (args[2] === 'pair') {
+      assert.deepEqual(args.slice(2), ['pair', '--tailscale', '--base-dir', base]);
+      assert.equal(options.stdio, 'inherit');
+      return m.pairResult ?? success();
     }
     assert.ok(['connect logout', 'connect link --headless'].includes(op), op);
     return success();
@@ -443,6 +449,31 @@ test('connect can bootstrap a machine and migrate a different relay or old cache
     assert.deepEqual(m.calls.filter(op => op.startsWith('connect ') && op !== 'connect status --json'),
       state === unlinked ? ['connect link --headless'] : ['connect logout', 'connect link --headless']);
     assert.equal(m.activations, 2);
+  }
+});
+
+test('Tailscale mode pairs the managed service directly without changing a relay login', async t => {
+  const m = machine(t, { customPaths: true });
+  const existingLink = { ...reachable, relayUrl: 'https://old.example.test' };
+  m.links.push(existingLink);
+  const pair = `pair --tailscale --base-dir ${m.base}`;
+  await connect(m.options, { tailscale: true });
+  assert.deepEqual(m.calls, ['latest', 'install.sh', 'install CLI', '--version', 'service install', 'status --json', pair]);
+
+  m.calls.length = 0;
+  m.pairResult = fail;
+  await assert.rejects(connect(m.options, { tailscale: true }), /pair --tailscale.*failed/);
+  assert.deepEqual(m.calls, ['latest', '--version', 'service install', 'service restart', 'status --json', pair]);
+  assert.deepEqual(m.links, [existingLink]);
+});
+
+test('CLI rejects invalid combinations rather than starting a setup or sign-in', () => {
+  const script = new URL('../dot_config/t3code/setup.mjs', import.meta.url);
+  for (const args of [['--tailscale'], ['--connect', '--unknown'], ['--connect', '--tailscale', '--tailscale']]) {
+    const result = spawnSync(process.execPath, [fileURLToPath(script), ...args], { encoding: 'utf8' });
+    assert.equal(result.status, 1, result.stderr);
+    assert.match(result.stderr, /Usage: mise run t3code:setup/);
+    assert.equal(result.stdout, '');
   }
 });
 

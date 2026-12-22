@@ -292,7 +292,7 @@
       },
       {
         "name": "t3code:connect",
-        "description": "Sync the latest official stable T3 Code CLI and link or verify this machine on official T3 Connect",
+        "description": "Sync official stable T3 Code and link via T3 Connect (default) or pair over Tailscale (--tailscale)",
         "script": "t3code/setup.mjs",
         "args": " --connect",
         "platforms": [

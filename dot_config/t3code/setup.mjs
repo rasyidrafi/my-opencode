@@ -228,7 +228,8 @@ export function configureProviders(base, home, options) {
   };
 }
 
-function prepare(task, { platform = process.platform, env = process.env, execute = spawnSync } = {}) {
+function prepare(task, { platform = process.platform, env = process.env, execute = spawnSync } = {},
+  { tailscale = false } = {}) {
   requireTaskPlatform(task, ['linux'], platform, env);
   const home = env.HOME || os.homedir();
   const config = env.XDG_CONFIG_HOME || path.join(home, '.config');
@@ -325,7 +326,7 @@ function prepare(task, { platform = process.platform, env = process.env, execute
     return result;
   };
   let link;
-  if (task === 't3code:connect' || (existingData && clientChanged)) {
+  if (!tailscale && (task === 't3code:connect' || (existingData && clientChanged))) {
     link = status(true);
     const foreign = link.relayUrl && new URL(link.relayUrl).origin !== OFFICIAL_RELAY;
     if (foreign || (!link.linked && link.authenticated === true && clientChanged)) {
@@ -335,7 +336,7 @@ function prepare(task, { platform = process.platform, env = process.env, execute
     }
   }
   console.log(`T3 Code ${version} (official stable) is configured.`);
-  return { cli, link, status, restart };
+  return { base, cli, link, status, restart };
 }
 
 export function setup(options) {
@@ -343,8 +344,14 @@ export function setup(options) {
   console.log('To link this machine, run mise run t3code:connect.');
 }
 
-export async function connect(options) {
-  const { cli, link, status, restart } = prepare('t3code:connect', options);
+export async function connect(options, { tailscale = false } = {}) {
+  const { base, cli, link, status, restart } = prepare('t3code:connect', options, { tailscale });
+  if (tailscale) {
+    // Use the upstream collision checks, tailnet-only proxy, and short-lived pairing link.
+    // Explicitly target the installed service even when invoked from a linked worktree.
+    cli(['pair', '--tailscale', '--base-dir', base], { timeout: 180_000 });
+    return;
+  }
   const reachable = state => state.linked && !state.revoked && state.reachability?.status === 'reachable';
   const waitForLink = async () => {
     const deadline = Date.now() + 60_000;
@@ -383,6 +390,13 @@ export async function connect(options) {
 }
 
 if (process.argv[1] && path.resolve(process.argv[1]) === fileURLToPath(import.meta.url)) {
-  try { await (process.argv[2] === '--connect' ? connect : setup)(); }
-  catch (error) { console.error(error.message); process.exitCode = 1; }
+  try {
+    const [command, flag, ...extra] = process.argv.slice(2);
+    if (command === undefined) setup();
+    else if (command === '--connect' && extra.length === 0 && (flag === undefined || flag === '--tailscale')) {
+      await connect(undefined, { tailscale: flag === '--tailscale' });
+    } else {
+      throw new Error('Usage: mise run t3code:setup or mise run t3code:connect [--tailscale]');
+    }
+  } catch (error) { console.error(error.message); process.exitCode = 1; }
 }
