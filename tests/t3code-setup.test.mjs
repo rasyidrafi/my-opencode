@@ -213,6 +213,24 @@ test('links only managed CLIs, disables default Claude and preserves other insta
   assert.equal(fs.statSync(m.settings).ino, before.ino);
 });
 
+test('links the managed Muse launcher with its native catalog independently of npm providers', t => {
+  const m = machine(t, { customPaths: true });
+  const binaryPath = path.join(m.home, '.local/bin/muse');
+  write(binaryPath, '#!/bin/sh\n');
+  fs.chmodSync(binaryPath, 0o755);
+  const read = () => JSON.parse(fs.readFileSync(m.settings)).providerInstances.muse;
+  setup(m.options);
+  assert.equal(read(), undefined);
+  write(path.join(m.home, '.config/muse/settings.json'), JSON.stringify({
+    model: 'muse-ember-1-1', endpoint_transport: { auth: 'command' },
+  }));
+  setup(m.options);
+  assert.deepEqual(read(), { driver: 'muse', enabled: true, config: { binaryPath, customModels: [] } });
+  const previous = fs.readFileSync(m.settings, 'utf8');
+  setup(m.options);
+  assert.equal(fs.readFileSync(m.settings, 'utf8'), previous);
+});
+
 test('invalid settings stop setup safely and a failed install rolls back provider changes', t => {
   const m = machine(t);
   for (const invalid of ['{', '{"providerInstances":[]}', '{"providerInstances":{"claudeAgent":{"driver":"other"}}}']) {

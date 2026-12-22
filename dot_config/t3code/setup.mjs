@@ -158,7 +158,20 @@ function managedProviders(home, options) {
   const hasCodex = /^model_provider = ['"]rawroute['"]$/m.test(config) &&
     config.match(/^model_catalog_json = ['"](.+)['"]$/m)?.[1] === catalog && fs.existsSync(catalog);
   const hasPi = fs.existsSync(path.join(piDir, 'extensions/rawroute.ts')) && fs.existsSync(piSettings);
-  if (!hasCodex && !hasPi) return {};
+  const providers = {};
+  const muse = path.join(home, '.local/bin/muse');
+  const museSettings = path.join(home, '.config/muse/settings.json');
+  if (fs.statSync(muse, { throwIfNoEntry: false })?.isFile() && fs.existsSync(museSettings)) {
+    const settings = json(fs.readFileSync(museSettings, 'utf8'), museSettings);
+    if (settings?.model === 'muse-ember-1-1' && settings.endpoint_transport?.auth === 'command') {
+      try {
+        fs.accessSync(muse, fs.constants.X_OK);
+        // The native driver reads Muse's catalog; extra T3 models would extend it.
+        providers.muse = { binaryPath: muse, customModels: [] };
+      } catch { /* Not an executable installation. */ }
+    }
+  }
+  if (!hasCodex && !hasPi) return providers;
 
   // Resolve the same npm prefix as the setup tasks, not a T3-managed CLI or a stale shim.
   const prefix = npmGlobalPrefix(options);
@@ -168,7 +181,6 @@ function managedProviders(home, options) {
     try { fs.accessSync(pkg.binary, fs.constants.X_OK); } catch { return; }
     return pkg.binary;
   };
-  const providers = {};
   const codex = hasCodex && installed('@openai/codex', 'codex');
   if (codex) {
     const models = json(fs.readFileSync(catalog, 'utf8'), catalog)?.models;
@@ -184,7 +196,7 @@ function managedProviders(home, options) {
   return providers;
 }
 
-function configureProviders(base, home, options) {
+export function configureProviders(base, home, options) {
   const file = path.join(base, 'userdata/settings.json');
   const previous = readOptional(file);
   const settings = json(previous ?? '{}', file);

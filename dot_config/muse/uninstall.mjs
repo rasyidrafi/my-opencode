@@ -25,7 +25,16 @@ export function uninstall({ env = process.env, platform = process.platform, log 
     ...['XDG_CONFIG_HOME', 'XDG_DATA_HOME', 'XDG_STATE_HOME', 'XDG_CACHE_HOME']
       .filter(key => env[key] && path.isAbsolute(env[key]))
       .map(key => path.join(env[key], 'muse')),
-  ]) fs.rmSync(dir, { recursive: true, force: true });
+  ]) {
+    // Keep the deployed Mise tasks and the helper imported by provider switches.
+    if (dir === path.join(home, '.config/muse') && fs.lstatSync(dir, { throwIfNoEntry: false })?.isDirectory()) {
+      for (const name of fs.readdirSync(dir)) {
+        if (!['setup.mjs', 'uninstall.mjs', 'settings.mjs'].includes(name)) {
+          fs.rmSync(path.join(dir, name), { recursive: true, force: true });
+        }
+      }
+    } else fs.rmSync(dir, { recursive: true, force: true });
+  }
   log('Muse Code and its local data have been removed.');
 }
 

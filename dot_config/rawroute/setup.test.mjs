@@ -216,6 +216,20 @@ test('real chezmoi enforces Codex Luna in both modes and preserves trust and Ope
   }
 }));
 
+test('Muse switches its endpoint and key together without persisting credentials', { skip: !chezmoi && 'chezmoi is required' }, () => fixture(({ put, ...args }) => {
+  const file = '.config/muse/settings.json';
+  put(file, JSON.stringify({ schema_version: 1, agents: { execution_capacity: 1 }, endpoint_transport: { auth: 'command', bearer_command: ['printenv', 'RAWROUTE_API_KEY'] } }));
+  for (const mode of ['local', 'default']) {
+    const result = configure({ ...args, mode });
+    assert.equal(result.museAvailable, true);
+    const text = fs.readFileSync(path.join(args.home, file), 'utf8');
+    assert.doesNotMatch(text, /synthetic-/);
+    const settings = JSON.parse(text);
+    assert.equal(settings.agents.execution_capacity, 1);
+    assert.deepEqual(settings.endpoint_transport, { auth: 'command', base_url: args.env[modes[mode].urlEnv], bearer_command: ['printenv', modes[mode].envKey] });
+  }
+}));
+
 test('switches both modes without an installed DSH profile', { skip: !chezmoi && 'chezmoi is required' }, () => fixture(({ put, ...args }) => {
   put('.dsh/profiles/acp/cordis.patch.yml', 'unmanaged\n');
   for (const mode of ['local', 'default']) {

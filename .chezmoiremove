@@ -61,7 +61,5 @@ xfce4
 .config/services/openchamber-uninstall.sh
 .config/services/openchamber-uninstall.test.mjs
 .config/services/restart-openchamber.mjs
-.config/muse/setup.mjs
-.config/muse/settings.json
 .config/t3code/uninstall.sh
 .config/t3code/connect-env.sh
