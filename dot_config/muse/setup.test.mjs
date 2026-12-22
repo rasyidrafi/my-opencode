@@ -55,7 +55,7 @@ test('Linux installs through the official installer without editing shell profil
   }
   assert.equal(settings.model, 'muse-ember-1-1');
   assert.deepEqual(settings.model_catalog.map(row => row.model_id), [settings.model]);
-  assert.equal(settings.model_reasoning_efforts[settings.model], 'max');
+  assert.equal(settings.model_reasoning_efforts[settings.model], 'xhigh');
   assert.deepEqual(settings.endpoint_transport, { auth: 'command', base_url: 'https://default.example/v1', bearer_command: ['printenv', 'RAWROUTE_API_KEY'] });
   fs.mkdirSync(path.join(f.home, '.config/rawroute'));
   fs.writeFileSync(path.join(f.home, '.config/rawroute/local-enabled'), '1');

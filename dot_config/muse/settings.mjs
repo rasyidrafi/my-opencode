@@ -46,7 +46,7 @@ export function configureMuse(home, settings, endpoint) {
     run: { ...settings.run, reminder_observers: observers },
     // The root occupies one slot, leaving none for native children.
     agents: { ...settings.agents, execution_capacity: 1 },
-    model_reasoning_efforts: { ...settings.model_reasoning_efforts, [model]: 'max' },
+    model_reasoning_efforts: { ...settings.model_reasoning_efforts, [model]: 'xhigh' },
     model_catalog: [{
       provider_id: 'meta', profile_id: 'muse', model_id: model, is_default: true,
       display_label: 'Muse Ember 1.1', context_limit: 1007997, output_limit: 524288,

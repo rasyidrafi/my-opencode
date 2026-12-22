@@ -48,7 +48,7 @@ Task definitions, arguments, and platform matrices live in [`.chezmoidata/mise.j
 | `zcode:setup` | linux | Install the latest ZCode Desktop and ACP server versions on Debian-family amd64 or arm64, only when outdated; open ZCode and sign in to use its account |
 | `t3code:setup` / `t3code:connect` / `t3code:uninstall` | linux | Install or update the latest official stable T3 Code service, link or verify the machine on official T3 Connect, or remove the installation and local data |
 | `agy:setup` / `agy:uninstall` | linux | Install or update Google's Antigravity CLI, or remove it and its local data, including shared Antigravity configuration and backend data under `~/.gemini` |
-| `muse:setup` | linux | Install or update Muse Code in `~/.local/bin` and configure RawRoute for `muse-ember-1-1` only (max effort, Contributor mode off, no native subagents) |
+| `muse:setup` | linux | Install or update Muse Code in `~/.local/bin` and configure RawRoute for `muse-ember-1-1` only (`xhigh` effort, Contributor mode off, no native subagents) |
 | `muse:uninstall` | linux | Remove Muse Code from `~/.local/bin` and delete its local settings, credentials, and sessions (no sudo) |
 | `dsh:setup` / `dsh:uninstall` | linux | Install DeepSeek harness globally with npm and its ACP bridge into the `acp` profile; offer to add DeepSeek to a detected T3 Code installation on Linux (`--yes` accepts). Rerun after changing Node versions. Uninstall removes the npm package, all `~/.dsh` state, and the T3 Code registration. |
 | `playwriter:setup` / `playwriter:uninstall` | linux | Start or restart the Playwriter relay daemon, or stop it |
