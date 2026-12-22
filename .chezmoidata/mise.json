@@ -6,28 +6,28 @@
         "platforms": [
           "linux"
         ],
-        "version": "2026.11.1"
+        "version": "2026.11.2"
       },
       {
         "package": "bun",
         "platforms": [
           "linux"
         ],
-        "version": "1.4.5"
+        "version": "1.5.0"
       },
       {
         "package": "chezmoi",
         "platforms": [
           "linux"
         ],
-        "version": "2.74.2"
+        "version": "2.75.0"
       },
       {
         "package": "cloudflared",
         "platforms": [
           "linux"
         ],
-        "version": "2026.12.0"
+        "version": "2026.12.2"
       },
       {
         "package": "ffmpeg",
@@ -41,7 +41,7 @@
         "platforms": [
           "linux"
         ],
-        "version": "2.106.1"
+        "version": "2.108.0"
       },
       {
         "package": "mysql-client",
@@ -55,21 +55,21 @@
         "platforms": [
           "linux"
         ],
-        "version": "26.14.0"
+        "version": "26.15.1"
       },
       {
         "package": "pnpm",
         "platforms": [
           "linux"
         ],
-        "version": "12.26.0"
+        "version": "12.30.1"
       },
       {
         "package": "uv",
         "platforms": [
           "linux"
         ],
-        "version": "0.13.13"
+        "version": "0.14.0"
       },
       {
         "package": "yarn",
@@ -83,7 +83,7 @@
         "platforms": [
           "linux"
         ],
-        "version": "1.0.163"
+        "version": "1.0.166"
       },
       {
         "package": "npm:opensrc",
@@ -97,7 +97,7 @@
         "platforms": [
           "linux"
         ],
-        "version": "cli-v0.6.0"
+        "version": "cli-v0.7.1"
       }
     ],
     "tasks": [
