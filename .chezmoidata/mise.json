@@ -475,10 +475,20 @@
       },
       {
         "name": "openchamber:uninstall",
-        "description": "Stop OpenChamber on port 3000 and remove its startup service",
-        "script": "services/openchamber-uninstall.sh",
+        "description": "Uninstall OpenChamber and permanently delete its local settings, sessions, and logs",
+        "script": "services/app-uninstall.sh",
         "runner": "bash",
-        "args": "",
+        "args": " openchamber",
+        "platforms": [
+          "linux"
+        ]
+      },
+      {
+        "name": "opencode:uninstall",
+        "description": "Uninstall OpenCode and permanently delete its local settings, sessions, and logs",
+        "script": "services/app-uninstall.sh",
+        "runner": "bash",
+        "args": " opencode",
         "platforms": [
           "linux"
         ]
