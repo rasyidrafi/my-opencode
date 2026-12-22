@@ -16,7 +16,8 @@ export default function (pi: ExtensionAPI) {
     if (!model) throw new Error(`Update Pi for ${id} support.`);
     // Inherit OpenAI's Responses capabilities, but never its routing or headers.
     const { provider, baseUrl, headers, ...definition } = model;
-    return definition;
+    // RawRoute reads reasoning.effort directly, not in-conversation updates.
+    return { ...definition, compat: { ...definition.compat, supportsMidConvoEffort: false } };
   });
   pi.registerProvider('rawroute', {
     name: 'RawRoute',

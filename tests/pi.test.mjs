@@ -42,7 +42,7 @@ test('Pi settings preserve local preferences and follow RawRoute mode', { skip: 
       for await (const chunk of req) body += chunk;
       const { model, reasoning, input } = JSON.parse(body);
       const tools = input.filter(item => item.type === 'additional_tools').flatMap(item => item.tools);
-      const effort = input.findLast(item => item.type === 'configuration_update')?.reasoning?.effort ?? reasoning?.effort;
+      const effort = reasoning?.effort;
       const strict = tools.filter(tool => tool.strict).map(tool => tool.name).sort();
       calls.push([req.url, req.headers.authorization, model, effort, strict]);
       res.writeHead(400, { 'Content-Type': 'application/json' });
@@ -70,8 +70,8 @@ test('Pi settings preserve local preferences and follow RawRoute mode', { skip: 
         ['gpt-6.2-sol', 'gpt-6.3-astra']);
       const model = mode === 'local' ? 'gpt-6.3-astra' : 'gpt-6.2-sol';
       const args = mode === 'local' ? ['--model', `rawroute/${model}`] : [];
-      await assert.rejects(run(...args, '--no-session', '-p', 'test'), /end of test/);
-      assert.deepEqual(calls.splice(0), [[`/${mode}/responses`, `Bearer ${mode}-key`, model, 'medium',
+      await assert.rejects(run(...args, '--thinking', 'low', '--no-session', '-p', 'test'), /end of test/);
+      assert.deepEqual(calls.splice(0), [[`/${mode}/responses`, `Bearer ${mode}-key`, model, 'low',
         ['bash', 'edit', 'read', 'write']]]);
     }
   });
