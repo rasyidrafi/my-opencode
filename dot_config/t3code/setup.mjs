@@ -336,7 +336,7 @@ function prepare(task, { platform = process.platform, env = process.env, execute
     }
   }
   console.log(`T3 Code ${version} (official stable) is configured.`);
-  return { base, cli, link, status, restart };
+  return { base, cli, link, status, restart, waitForPairing: () => waitForPairTarget(runtimeFile, options) };
 }
 
 export function setup(options) {
@@ -344,9 +344,28 @@ export function setup(options) {
   console.log('To link this machine, run mise run t3code:connect.');
 }
 
+async function waitForPairTarget(runtimeFile, { execute, env }) {
+  // systemd reports a restart complete before the server is accepting HTTP.
+  const deadline = Date.now() + 30_000;
+  do {
+    const runtime = json(readOptional(runtimeFile) ?? '{}', runtimeFile);
+    const origin = typeof runtime?.origin === 'string' ? URL.parse(runtime.origin) : null;
+    if (origin && ['http:', 'https:'].includes(origin.protocol) && !origin.username && !origin.password) {
+      const probe = new URL('/.well-known/t3/environment', origin).href;
+      const args = ['--disable', '--silent', '--fail', '--noproxy', '*', '--proto', '=http,https',
+        '--max-time', '2', '--output', '/dev/null', '--', probe];
+      const result = execute('curl', args, { env, timeout: 2_500, stdio: 'ignore' });
+      if (result.status === 0) return;
+    }
+    if (Date.now() < deadline) await delay(500);
+  } while (Date.now() < deadline);
+  throw new Error('T3 Code did not start accepting local HTTP connections. Check t3 service status and retry.');
+}
+
 export async function connect(options, { tailscale = false } = {}) {
-  const { base, cli, link, status, restart } = prepare('t3code:connect', options, { tailscale });
+  const { base, cli, link, status, restart, waitForPairing } = prepare('t3code:connect', options, { tailscale });
   if (tailscale) {
+    await waitForPairing();
     // Use the upstream collision checks, tailnet-only proxy, and short-lived pairing link.
     // Explicitly target the installed service even when invoked from a linked worktree.
     cli(['pair', '--tailscale', '--base-dir', base], { timeout: 180_000 });

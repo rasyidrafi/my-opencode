@@ -54,7 +54,7 @@ function machine(t, { customPaths = false } = {}) {
     setCli(version) { write(launcher, version); },
     activate(version) {
       write(serviceState, JSON.stringify({ protocol: 4, activeVersion: version }));
-      write(runtime, JSON.stringify({ serverVersion: version }));
+      write(runtime, JSON.stringify({ serverVersion: version, origin: 'http://127.0.0.1:3773' }));
       m.activations++;
     },
   };
@@ -65,6 +65,12 @@ function machine(t, { customPaths = false } = {}) {
     }
     assert.ok(options.timeout > 0 && options.timeout <= 900_000);
     if (command === 'curl') {
+      if (args.at(-1) === 'http://127.0.0.1:3773/.well-known/t3/environment') {
+        assert.equal(options.stdio, 'ignore');
+        assert.ok(args.includes('--noproxy'));
+        calls.push('probe');
+        return m.probes?.shift() ?? success();
+      }
       assert.ok(args.includes('--max-time') && args.includes('--connect-timeout') && args.includes('=https'));
       if (args.includes(latest)) {
         calls.push('latest');
@@ -458,12 +464,13 @@ test('Tailscale mode pairs the managed service directly without changing a relay
   m.links.push(existingLink);
   const pair = `pair --tailscale --base-dir ${m.base}`;
   await connect(m.options, { tailscale: true });
-  assert.deepEqual(m.calls, ['latest', 'install.sh', 'install CLI', '--version', 'service install', 'status --json', pair]);
+  assert.deepEqual(m.calls, ['latest', 'install.sh', 'install CLI', '--version', 'service install', 'status --json', 'probe', pair]);
 
   m.calls.length = 0;
+  m.probes = [fail, success()];
   m.pairResult = fail;
   await assert.rejects(connect(m.options, { tailscale: true }), /pair --tailscale.*failed/);
-  assert.deepEqual(m.calls, ['latest', '--version', 'service install', 'service restart', 'status --json', pair]);
+  assert.deepEqual(m.calls, ['latest', '--version', 'service install', 'service restart', 'status --json', 'probe', 'probe', pair]);
   assert.deepEqual(m.links, [existingLink]);
 });
 
