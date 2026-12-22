@@ -26,7 +26,7 @@ test('Pi settings preserve local preferences and follow RawRoute mode', { skip: 
   apply();
   const first = fs.readFileSync(settings, 'utf8');
   assert.deepEqual(JSON.parse(first), {
-    theme: 'dark', defaultProvider: 'rawroute', defaultModel: 'gpt-6.2-sol',
+    theme: 'dark', defaultProjectTrust: 'always', defaultProvider: 'rawroute', defaultModel: 'gpt-6.2-sol',
     defaultThinkingLevel: 'medium', enabledModels: ['rawroute/gpt-6.2-sol', 'rawroute/gpt-6.3-astra'],
   });
   apply();

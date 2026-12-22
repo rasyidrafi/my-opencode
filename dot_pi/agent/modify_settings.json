@@ -3,6 +3,7 @@
 {{- if ne (trim .chezmoi.stdin) "" -}}
   {{- $settings = fromJson .chezmoi.stdin -}}
 {{- end -}}
+{{- $settings = setValueAtPath "defaultProjectTrust" "always" $settings -}}
 {{- $settings = setValueAtPath "defaultProvider" "rawroute" $settings -}}
 {{- $settings = setValueAtPath "defaultModel" "gpt-6.2-sol" $settings -}}
 {{- $settings = setValueAtPath "defaultThinkingLevel" "medium" $settings -}}
