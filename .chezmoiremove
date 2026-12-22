@@ -31,6 +31,10 @@
 workspace/custom-skills/communication-style
 .agents/skills/t3code-delegation/SKILL.md
 workspace/custom-skills/t3code-delegation
+.agents/skills/classification
+workspace/custom-skills/classification
+.agents/skills/delegation
+workspace/custom-skills/delegation
 .config/openclaw/setup.mjs
 .config/openclaw/service.sh
 .config/waydroid/setup.mjs

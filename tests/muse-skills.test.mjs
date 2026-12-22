@@ -13,11 +13,13 @@ const resolvedBinary = path.isAbsolute(binary) ? binary : spawnSync('which', [bi
 const skillsDir = path.join(source, 'dot_agents', 'skills');
 const museDir = path.join(source, 'workspace', 'custom-skills');
 const skillNames = fs.readdirSync(skillsDir)
-  .filter(name => fs.statSync(path.join(skillsDir, name, 'SKILL.md')).isFile())
+  .filter(name => fs.statSync(path.join(skillsDir, name)).isDirectory() && fs.existsSync(path.join(skillsDir, name, 'SKILL.md')))
   .sort();
+const retiredNames = new Set(['classification', 'delegation']);
 
 test('every shared agent skill has a Muse symlink and vice versa', () => {
   assert.ok(skillNames.length > 0);
+  for (const name of retiredNames) assert.ok(!skillNames.includes(name), `${name} must stay retired`);
   const links = fs.readdirSync(museDir).sort();
   assert.deepEqual(links, skillNames.map(name => `symlink_${name}.tmpl`));
 });

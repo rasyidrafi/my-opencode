@@ -105,26 +105,51 @@ test('chezmoi retires the OpenCode coding-workflow and delegation skills', t => 
   assert.equal(fs.existsSync(path.join(home, '.config/opencode/skills/delegation-rule')), false);
 });
 
-test('chezmoi migrates the delegation skill and workspace symlink', t => {
+test('chezmoi removes the delegation skill and workspace symlink', t => {
   const { applyAll, home } = fixture(t);
   const legacy = path.join(home, '.agents/skills/t3code-delegation');
   const target = path.join(home, '.agents/skills/delegation');
   const workspace = path.join(home, 'workspace/custom-skills');
   fs.mkdirSync(legacy, { recursive: true });
+  fs.mkdirSync(target, { recursive: true });
   fs.mkdirSync(workspace, { recursive: true });
   fs.writeFileSync(path.join(legacy, 'SKILL.md'), 'retired');
   fs.writeFileSync(path.join(legacy, 'local.txt'), 'keep');
+  fs.writeFileSync(path.join(target, 'SKILL.md'), 'retired');
   fs.symlinkSync(legacy, path.join(workspace, 't3code-delegation'));
+  fs.symlinkSync(target, path.join(workspace, 'delegation'));
 
   for (let i = 0; i < 2; i++) {
     applyAll();
     assert.equal(fs.existsSync(path.join(legacy, 'SKILL.md')), false);
     assert.equal(fs.readFileSync(path.join(legacy, 'local.txt'), 'utf8'), 'keep');
+    assert.equal(fs.existsSync(path.join(target, 'SKILL.md')), false);
     assert.throws(() => fs.lstatSync(path.join(workspace, 't3code-delegation')), { code: 'ENOENT' });
-    assert.equal(fs.readlinkSync(path.join(workspace, 'delegation')), target);
-    assert.equal(fs.readFileSync(path.join(target, 'SKILL.md'), 'utf8'),
-      fs.readFileSync(path.join(repository, 'dot_agents/skills/delegation/SKILL.md'), 'utf8'));
+    assert.throws(() => fs.lstatSync(path.join(workspace, 'delegation')), { code: 'ENOENT' });
+    assert.equal(fs.existsSync(path.join(repository, 'dot_agents/skills/delegation/SKILL.md')), false);
+    assert.equal(fs.existsSync(path.join(repository, 'workspace/custom-skills/symlink_delegation.tmpl')), false);
   }
+});
+
+test('the build agent prompt requires explicit delegation requests', () => {
+  assert.match(agentPolicyData.agents.build.system, /Do all work yourself by default/);
+  assert.match(agentPolicyData.agents.build.system, /any delegation tool only when the user explicitly requests delegation.*the harness supports it/);
+  assert.doesNotMatch(agentPolicyData.agents.build.system, /delegation skill/);
+});
+
+test('chezmoi removes the classification skill and workspace symlink', t => {
+  const { applyAll, home } = fixture(t);
+  const target = path.join(home, '.agents/skills/classification');
+  const link = path.join(home, 'workspace/custom-skills/classification');
+  fs.mkdirSync(target, { recursive: true });
+  fs.mkdirSync(path.dirname(link), { recursive: true });
+  fs.writeFileSync(path.join(target, 'SKILL.md'), 'retired');
+  fs.symlinkSync(target, link);
+  applyAll();
+  assert.equal(fs.existsSync(path.join(target, 'SKILL.md')), false);
+  assert.throws(() => fs.lstatSync(link), { code: 'ENOENT' });
+  assert.equal(fs.existsSync(path.join(repository, 'dot_agents/skills/classification/SKILL.md')), false);
+  assert.equal(fs.existsSync(path.join(repository, 'workspace/custom-skills/symlink_classification.tmpl')), false);
 });
 
 test('chezmoi retires the orphaned plugin helper, stray xfce4 tree, and simulator-hub skill', t => {
@@ -193,7 +218,7 @@ test('skill invocation settings preserve unrelated policies and remain idempoten
   ]);
   assert.deepEqual(apply(), first);
   applyAll();
-  for (const name of ['classification', 'filen-s3']) {
+  for (const name of ['filen-s3']) {
     const skill = fs.readFileSync(path.join(home, '.agents/skills', name, 'SKILL.md'), 'utf8');
     assert.match(skill, /\ndisable-model-invocation: true\n/);
     assert.match(skill, /\nmetadata:\n  opencode\/autoinvoke: false\n/);
