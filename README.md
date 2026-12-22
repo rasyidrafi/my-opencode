@@ -16,7 +16,6 @@ mise run github:setup
 ```
 
 - Preview or validate setup tasks safely with `--check` or `--dry-run` where supported.
-- Mise installs the Bitwarden Agent Access CLI (`aac`) on Linux x86-64; the pinned release has no Linux ARM binary.
 - After `mise run dsh:setup`, run `chezmoi apply` again to configure the DeepSeek ACP profile.
 - To work on the Docklike or Whisker Menu forks, initialize their pinned sources with `git submodule update --init --recursive`. Desktop setup installs verified release packages and does not require the submodules.
 

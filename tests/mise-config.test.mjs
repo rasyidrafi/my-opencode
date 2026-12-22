@@ -26,10 +26,6 @@ test('Linux catalog renders all configured tools and tasks, excluding Codex from
   assert.equal(catalog.tasks.find(task => task.name === 'codex:setup').script, 'codex/setup.mjs');
   assert.equal(catalog.tasks.find(task => task.name === 'pi:setup').script, 'pi/setup.mjs');
 });
-test('AAC is enabled on Linux amd64 and disabled on Linux arm64', { skip: !available }, () => {
-  assert.match(render('linux'), /^"github:bitwarden\/agent-access" = "0\.11\.0"$/m);
-  assert.match(render('linux', {}, 'arm64'), /^# "github:bitwarden\/agent-access" = "0\.11\.0"$/m);
-});
 for (const [platform, env] of [['windows', {}], ['android', {}], ['linux', { TERMUX_VERSION: '1' }], ['linux', { PREFIX: '/data/data/com.termux/files/usr' }]]) {
   test(`Mise exposes no tools or tasks on unsupported ${platform} ${JSON.stringify(env)}`, { skip: !available }, () => {
     const result = render(platform, env);
