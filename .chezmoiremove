@@ -61,3 +61,4 @@ xfce4
 .config/muse/setup.mjs
 .config/muse/settings.json
 .config/t3code/uninstall.sh
+.config/t3code/connect-env.sh

@@ -26,22 +26,25 @@ test('Pi settings preserve local preferences and follow RawRoute mode', { skip: 
   apply();
   const first = fs.readFileSync(settings, 'utf8');
   assert.deepEqual(JSON.parse(first), {
-    theme: 'dark', defaultProvider: 'rawroute', defaultModel: 'gpt-6-luna',
-    defaultThinkingLevel: 'max', enabledModels: ['rawroute/gpt-6-luna'],
+    theme: 'dark', defaultProvider: 'rawroute', defaultModel: 'gpt-6.2-sol',
+    defaultThinkingLevel: 'medium', enabledModels: ['rawroute/gpt-6.2-sol', 'rawroute/gpt-6.3-astra'],
   });
   apply();
   assert.equal(fs.readFileSync(settings, 'utf8'), first);
   assert.equal(fs.readFileSync(auth, 'utf8'), '{}\n');
 
-  await t.test('Pi sends only Luna to the selected Responses endpoint', {
+  await t.test('Pi sends Sol and Astra with strict tools to the selected Responses endpoint', {
     skip: spawnSync('pi', ['--version'], { env, cwd: home }).status !== 0,
   }, async () => {
     const calls = [];
     const server = http.createServer(async (req, res) => {
       let body = '';
       for await (const chunk of req) body += chunk;
-      const { model, reasoning } = JSON.parse(body);
-      calls.push([req.url, req.headers.authorization, model, reasoning?.effort]);
+      const { model, reasoning, input } = JSON.parse(body);
+      const tools = input.filter(item => item.type === 'additional_tools').flatMap(item => item.tools);
+      const effort = input.findLast(item => item.type === 'configuration_update')?.reasoning?.effort ?? reasoning?.effort;
+      const strict = tools.filter(tool => tool.strict).map(tool => tool.name).sort();
+      calls.push([req.url, req.headers.authorization, model, effort, strict]);
       res.writeHead(400, { 'Content-Type': 'application/json' });
       res.end('{"error":{"message":"end of test"}}');
     });
@@ -63,10 +66,13 @@ test('Pi settings preserve local preferences and follow RawRoute mode', { skip: 
       if (mode === 'local') fs.writeFileSync(marker, '1\n');
       else fs.rmSync(marker, { force: true });
       const { stdout } = await run('--list-models');
-      assert.match(stdout, /^rawroute\s+gpt-6-luna\s/m);
-      assert.equal(stdout.trim().split('\n').length, 2);
-      await assert.rejects(run('--no-session', '-p', 'test'), /end of test/);
-      assert.deepEqual(calls.splice(0), [[`/${mode}/responses`, `Bearer ${mode}-key`, 'gpt-6-luna', 'max']]);
+      assert.deepEqual([...stdout.matchAll(/^rawroute\s+(\S+)/gm)].map(match => match[1]).sort(),
+        ['gpt-6.2-sol', 'gpt-6.3-astra']);
+      const model = mode === 'local' ? 'gpt-6.3-astra' : 'gpt-6.2-sol';
+      const args = mode === 'local' ? ['--model', `rawroute/${model}`] : [];
+      await assert.rejects(run(...args, '--no-session', '-p', 'test'), /end of test/);
+      assert.deepEqual(calls.splice(0), [[`/${mode}/responses`, `Bearer ${mode}-key`, model, 'medium',
+        ['bash', 'edit', 'read', 'write']]]);
     }
   });
 });

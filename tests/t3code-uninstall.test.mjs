@@ -122,7 +122,7 @@ test('removes the service, drop-ins, CLI launcher, data, caches, live releases a
   write(path.join(m.data, 'mise', 'downloads', 'npm-t3', 'old'), 'old');
   write(path.join(m.state, 'mise', 'incomplete-installs', 'npm-t3', 'old'), 'old');
   write(path.join(m.config, 't3code', 'service.sh'), 'managed wrapper');
-  write(path.join(m.config, 't3code', 'connect-env.sh'), 'managed env');
+  write(path.join(m.config, 't3code', 'setup.mjs'), 'managed setup');
   write(path.join(m.config, 't3code', 'uninstall.mjs'), 'managed task');
   write(path.join(m.cache, 'unrelated', 'file'), 'keep');
   m.setTailscale({
@@ -158,7 +158,7 @@ test('removes the service, drop-ins, CLI launcher, data, caches, live releases a
     path.join(m.state, 'mise', 'incomplete-installs', 'npm-t3'),
   ]) assert.equal(fs.existsSync(directory), false, directory);
   assert.equal(fs.existsSync(path.join(m.cache, 'unrelated', 'file')), true);
-  for (const file of ['service.sh', 'connect-env.sh', 'uninstall.mjs']) {
+  for (const file of ['service.sh', 'setup.mjs', 'uninstall.mjs']) {
     assert.equal(fs.existsSync(path.join(m.config, 't3code', file)), true, file);
   }
   assert.ok(m.calls.includes('systemctl --user stop t3code.service'));

@@ -23,7 +23,7 @@ This is a **Chezmoi + Mise** source repository. Never edit deployed files in `$H
 | OpenCode config & agent policy | [`dot_config/opencode/plugins/my-opencode/agent-policy.json`](dot_config/opencode/plugins/my-opencode/agent-policy.json), [`.chezmoitemplates/opencode.json.tmpl`](.chezmoitemplates/opencode.json.tmpl), [`.chezmoitemplates/opencode-providers.json`](.chezmoitemplates/opencode-providers.json), [`dot_config/opencode/modify_opencode.json`](dot_config/opencode/modify_opencode.json) |
 | OpenChamber settings, preferences & provider logos | [`.chezmoitemplates/openchamber/`](.chezmoitemplates/openchamber), [`dot_config/openchamber/`](dot_config/openchamber) |
 | OpenCode runtime plugin (`local.my-opencode`) | [`dot_config/opencode/plugins/my-opencode/index.js`](dot_config/opencode/plugins/my-opencode/index.js) |
-| Codex config merge | [`dot_codex/modify_config.toml`](dot_codex/modify_config.toml) |
+| Codex config merge & Luna-only catalog generated from the official CLI | [`dot_codex/modify_config.toml`](dot_codex/modify_config.toml), [`dot_config/codex/setup.mjs`](dot_config/codex/setup.mjs) |
 | Secrets reference manifest | [`dot_config/secrets/manifest.json`](dot_config/secrets/manifest.json) |
 | SSH managed endpoints | [`dot_ssh/modify_config`](dot_ssh/modify_config) |
 | Non-deployed repo paths / retired home targets | [`.chezmoiignore`](.chezmoiignore), [`.chezmoiremove`](.chezmoiremove) |
@@ -36,7 +36,7 @@ This is a **Chezmoi + Mise** source repository. Never edit deployed files in `$H
 
 ## Editing Conventions & Invariants
 
-- **Chezmoi `modify_*` templates**: Must remain idempotent, preserve unmanaged user settings (e.g., local SSH `IdentityAgent`/`IdentityFile`, Codex `model`/trust entries, unrelated OpenCode plugins/settings), and keep LF line endings as configured in [`.gitattributes`](.gitattributes).
+- **Chezmoi `modify_*` templates**: Must remain idempotent, preserve unmanaged user settings (e.g., local SSH `IdentityAgent`/`IdentityFile`, Codex project trust entries, unrelated OpenCode plugins/settings), and keep LF line endings as configured in [`.gitattributes`](.gitattributes). Codex's top-level model, reasoning effort and catalog path are managed.
 - **Platform support**: Mise tasks and tools target Linux. Keep task guards and Mise rendering aligned, and reject Android/Termux even when it reports Linux.
 - Mise tools may declare `architectures` using Chezmoi architecture names; render unsupported architectures as disabled entries.
 - **Ignore & cleanup rules**:

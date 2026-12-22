@@ -135,22 +135,22 @@ test('symlink targets and concurrent switches are refused', () => fixture(({ put
   assert.equal(fs.readFileSync(path.join(args.home, 'original'), 'utf8'), 'safe');
 }));
 
-test('real chezmoi renders both modes, survives reapply and preserves local Codex/OpenCode choices', { skip: !chezmoi && 'Set CHEZMOI_TEST_BINARY to a real chezmoi executable.' }, () => fixture(({ put, ...args }) => {
+test('real chezmoi enforces Codex Luna in both modes and preserves trust and OpenCode choices', { skip: !chezmoi && 'Set CHEZMOI_TEST_BINARY to a real chezmoi executable.' }, () => fixture(({ put, ...args }) => {
   enableDsh({ ...args, put });
   put('.codex/config.toml', 'custom_setting = "keep-me"\n[projects."/example"]\ntrust_level = "trusted"\n');
   put('.config/opencode/opencode.json', JSON.stringify({ model: 'custom/main', agents: { custom: { model: 'custom/general#high' } } }));
   put('.dsh/profiles/acp/cordis.patch.yml', '- id: unrelated\n  config:\n    keep: true\n- id: llm-pi-ai\n  config:\n    providers:\n      custom:\n        api: openai-completions\n        baseURL: https://custom.example/v1\n        models:\n          - id: custom-model\n');
   put('.config/rawroute/rawroute-local-enabled', '1\n');
   put('.config/unrelated-file', 'must stay untouched\n');
-  let expectedModel = 'gpt-6-luna';
   const readConfigs = mode => {
     const json = JSON.parse(fs.readFileSync(path.join(args.home, '.config/opencode/opencode.json'), 'utf8'));
     assert.ok(!Object.hasOwn(json.provider ?? {}, 'openai'));
     assert.equal(json.model, 'custom/main');
     assert.equal(json.agents.custom.model, 'custom/general#high');
     const toml = fs.readFileSync(path.join(args.home, '.codex/config.toml'), 'utf8');
-    assert.match(toml, new RegExp(`^model = ['"]${expectedModel}['"]$`, 'm'));
-    assert.match(toml, new RegExp(`^model_reasoning_effort = ['"]${expectedEffort}['"]$`, 'm'));
+    assert.match(toml, /^model = ['"]gpt-6-luna['"]$/m);
+    assert.match(toml, /^model_reasoning_effort = ['"]max['"]$/m);
+    assert.equal(toml.match(/^model_catalog_json = ['"](.+)['"]$/m)?.[1], path.join(args.home, '.codex/rawroute-models.json'));
     const { urlEnv, envKey } = modes[mode];
     const patch = fs.readFileSync(path.join(args.home, '.dsh/profiles/acp/cordis.patch.yml'), 'utf8');
     const parsed = spawnSync(chezmoi, ['execute-template', '--with-stdin', '{{ fromYaml .chezmoi.stdin | toJson }}'], { input: patch, encoding: 'utf8' });
@@ -180,7 +180,6 @@ test('real chezmoi renders both modes, survives reapply and preserves local Code
     }
     return [toml, JSON.stringify(json)];
   };
-  let expectedEffort = 'xhigh';
   configure({ ...args, mode: 'default', env: { ...args.env, RAWROUTE_LOCAL_API_KEY: '' } });
   readConfigs('default');
   assert.equal(fs.existsSync(path.join(args.home, '.config/rawroute/rawroute-local-enabled')), false);
@@ -188,8 +187,6 @@ test('real chezmoi renders both modes, survives reapply and preserves local Code
   put('.codex/config.toml', fs.readFileSync(codexFile, 'utf8')
     .replace(/^model = .*$/m, 'model = "gpt-6-astra"')
     .replace(/^model_reasoning_effort = .*$/m, 'model_reasoning_effort = "low"'));
-  expectedModel = 'gpt-6-astra';
-  expectedEffort = 'low';
   configure({ ...args, mode: 'local' });
   const local = readConfigs('local');
   const staleSource = '{"sourceDir":"obsolete-checkout"}\n';

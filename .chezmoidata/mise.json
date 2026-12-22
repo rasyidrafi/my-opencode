@@ -280,7 +280,7 @@
       },
       {
         "name": "t3code:setup",
-        "description": "Install or update the official T3 Code CLI and service, restarting it when already installed; version follows the deployment release train at t3.r45.qzz.io",
+        "description": "Install or update official stable T3 Code, disable default Claude and link managed Codex and Pi CLIs",
         "script": "t3code/setup.mjs",
         "args": "",
         "platforms": [
@@ -289,7 +289,7 @@
       },
       {
         "name": "t3code:connect",
-        "description": "Sync the official T3 Code CLI and link or verify this machine on self-hosted T3 Connect",
+        "description": "Sync the latest official stable T3 Code CLI and link or verify this machine on official T3 Connect",
         "script": "t3code/setup.mjs",
         "args": " --connect",
         "platforms": [
@@ -412,7 +412,7 @@
       },
       {
         "name": "codex:setup",
-        "description": "Install Codex with npm if missing or outdated and update and start its app-server daemon",
+        "description": "Install official Codex, refresh its Luna-only catalog and start its app-server daemon",
         "script": "codex/setup.mjs",
         "args": "",
         "platforms": [

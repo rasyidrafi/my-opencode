@@ -11,14 +11,17 @@ export default function (pi: ExtensionAPI) {
   const baseUrl = process.env[`${prefix}_BASE_URL`]?.trim();
   if (!baseUrl || !process.env[`${prefix}_API_KEY`]?.trim()) return;
 
-  const model = getBuiltinModel('openai', 'gpt-6-luna');
-  if (!model) throw new Error('Update Pi for GPT-6 Luna support.');
-  const { id, name, reasoning, input, cost, contextWindow, maxTokens, thinkingLevelMap } = model;
+  const models = ['gpt-6.2-sol', 'gpt-6.3-astra'].map(id => {
+    const model = getBuiltinModel('openai', id);
+    if (!model) throw new Error(`Update Pi for ${id} support.`);
+    // Inherit OpenAI's Responses capabilities, but never its routing or headers.
+    const { provider, baseUrl, headers, ...definition } = model;
+    return definition;
+  });
   pi.registerProvider('rawroute', {
     name: 'RawRoute',
     baseUrl,
     apiKey: `$${prefix}_API_KEY`,
-    api: 'openai-responses',
-    models: [{ id, name, reasoning, input, cost, contextWindow, maxTokens, thinkingLevelMap }],
+    models,
   });
 }

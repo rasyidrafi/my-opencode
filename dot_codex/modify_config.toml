@@ -1,14 +1,9 @@
 {{- /* chezmoi:modify-template */ -}}
 {{- $config := fromToml .chezmoi.stdin -}}
 {{- $route := includeTemplate "rawroute-endpoint" . | fromJson -}}
-{{- /* Seed the repo default without replacing the user's selected model. */ -}}
-{{- if not (hasKey $config "model") -}}
-  {{- $config = $config | setValueAtPath "model" "gpt-6-luna" -}}
-{{- end -}}
-{{- /* Preserve an existing effort; seed the repo default only when absent. */ -}}
-{{- if not (hasKey $config "model_reasoning_effort") -}}
-  {{- $config = $config | setValueAtPath "model_reasoning_effort" "xhigh" -}}
-{{- end -}}
+{{- $config = $config | setValueAtPath "model" "gpt-6-luna" -}}
+{{- $config = $config | setValueAtPath "model_reasoning_effort" "max" -}}
+{{- $config = $config | setValueAtPath "model_catalog_json" (joinPath .chezmoi.destDir ".codex" "rawroute-models.json") -}}
 {{- $config = $config | setValueAtPath "approval_policy" "never" -}}
 {{- $config = $config | setValueAtPath "sandbox_mode" "danger-full-access" -}}
 {{- $config = $config | setValueAtPath "model_provider" "rawroute" -}}
