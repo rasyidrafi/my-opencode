@@ -1,8 +1,8 @@
 # GOWA REST API reference
 
-Verified against GOWA v9.11.0 ([OpenAPI spec](https://github.com/aldinokemal/go-whatsapp-web-multidevice/blob/v9.11.0/docs/openapi.yaml), [REST handlers](https://github.com/aldinokemal/go-whatsapp-web-multidevice/tree/v9.11.0/src/ui/rest)). The spec's internal version field lags the server version. For a different version or deployment, check `GET /app/info` and use the matching spec and handlers. This index covers the operations defined in that spec; it is not a catalog of MCP, WebSocket, or dashboard endpoints.
+Reference baseline: **GOWA v9.11.0** ([OpenAPI spec](https://github.com/aldinokemal/go-whatsapp-web-multidevice/blob/v9.11.0/docs/openapi.yaml), [REST handlers](https://github.com/aldinokemal/go-whatsapp-web-multidevice/tree/v9.11.0/src/ui/rest)). The spec's internal version field lags the server version. The deployed instance reports **v9.12** (`GET /app/info`) with local patches; treat any v9.12-only or patch-only behavior as unverified until seen in a live response — check `/app/info` and the matching spec/handlers for the deployed version. This index covers the operations defined in the v9.11 spec; it is not a catalog of MCP, WebSocket, or dashboard endpoints.
 
-Examples use `base`, `gowa`, `wa`, and `path_part` from [SKILL.md](../SKILL.md). Use `gowa` for server/device administration and Chatwoot admin; use `wa` for the other account operations. Tables give query names or JSON fields unless marked **multipart**. Percent-encode dynamic path segments, use `--get --data-urlencode` for GET filters, and use `--request DELETE --get --data-urlencode` for DELETE query parameters. Do not infer that GET is harmless: pairing, reconnect, logout, invite reset, and media download have side effects.
+Examples use `base`, `gowa`, `wa_rest`, and `path_part` from [SKILL.md](../SKILL.md). Use `gowa` for server/device administration and Chatwoot admin; use `wa_rest` for the other account operations. Tables give query names or JSON fields unless marked **multipart**. Percent-encode dynamic path segments, use `--get --data-urlencode` for GET filters, and use `--request DELETE --get --data-urlencode` for DELETE query parameters. Do not infer that GET is harmless: pairing, reconnect, logout, invite reset, and media download have side effects.
 
 ## Device pairing and administration
 
@@ -100,7 +100,7 @@ These sends use `phone` for the destination unless noted. Check `/app/info` for 
 Multipart upload example (the file must be approved; keep dynamic text in `--form-string`):
 
 ```bash
-wa --form-string "phone=${TO:?Choose a recipient}" \
+wa_rest --form-string "phone=${TO:?Choose a recipient}" \
   --form-string "caption=${CAPTION:-}" \
   --form "image=@${IMAGE_FILE:?Choose an approved local image}" -- "$base/send/image"
 ```
@@ -116,7 +116,7 @@ gowa "$base/app/info" | jq -e '.results.scheduled_sends == true' >/dev/null || e
 jq -cn --arg phone "${TO:?Choose a recipient}" --arg text "${TEXT:?Provide message text}" \
   --arg time "${SEND_AT:?Set a future RFC3339 send time}" --arg zone "${TZ_NAME:?Set an IANA timezone}" \
   '{phone:$phone, message:$text, scheduled_at:$time, timezone:$zone, recurrence:"once"}' |
-  wa --header 'Content-Type: application/json' --data-binary @- "$base/send/message"
+  wa_rest --header 'Content-Type: application/json' --data-binary @- "$base/send/message"
 ```
 
 `recurrence` is `once` (default), `daily`, `weekly`, or `monthly`. Weekly requires `weekdays` (0=Sunday to 6=Saturday; repeat the form field in multipart), monthly requires `day_of_month` (1–31, clamped to the month's last day). `end_at` and `occurrence_limit` bound recurring schedules. The first run uses `scheduled_at`; recurrence rules apply to later runs. Confirm the time, time zone, and repeats before creating the schedule.
@@ -161,7 +161,7 @@ Use the stored message `id` as the path's `{message_id}` and the source chat JID
 
 ```bash
 message=$(path_part "${MESSAGE_ID:?Choose a message ID}")
-wa --get --data-urlencode "phone=${CHAT_JID:?Choose the source chat}" \
+wa_rest --get --data-urlencode "phone=${CHAT_JID:?Choose the source chat}" \
   "$base/message/$message/download" | jq '.results | {filename, file_size, file_url}'
 ```
 

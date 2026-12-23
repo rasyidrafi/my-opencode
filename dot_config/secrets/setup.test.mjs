@@ -38,9 +38,16 @@ test('registers the OpenCode credentials encryption key from its matching Bitwar
   });
 });
 
-test('registers GOWA values from matching Bitwarden items', () => {
+test('registers WhatsApp and GOWA values from matching Bitwarden items', () => {
   const manifest = JSON.parse(readFileSync(new URL('./manifest.json', import.meta.url), 'utf8'));
-  for (const name of ['GOWA_BASE_URL', 'GOWA_USERNAME', 'GOWA_PASSWORD', 'GOWA_WEBHOOK_SECRET']) {
+  for (const name of ['DEFAULT_RECEIVER_PHONE', 'DEFAULT_SENDER_DEVICE_ID']) {
+    assert.equal(manifest.secrets.some(entry => entry.name === name || entry.item === name), false);
+  }
+  for (const name of [
+    'GOWA_BASE_URL', 'GOWA_USERNAME', 'GOWA_PASSWORD', 'GOWA_WEBHOOK_SECRET',
+    'WHATSAPP_DB_URL', 'WHATSAPP_DB_AUTH_TOKEN', 'WHATSAPP_OWNER_PHONE',
+    'WHATSAPP_AGENT_DEVICE_ID', 'WHATSAPP_PERSONAL_DEVICE_ID', 'WHATSAPP_MUSE_REGISTRY',
+  ]) {
     assert.deepEqual(manifest.secrets.find(entry => entry.name === name), {
       name, item: name, field: 'login.password', output: 'env',
     });
