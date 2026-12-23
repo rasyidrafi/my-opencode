@@ -1598,16 +1598,28 @@ async function publicWrite(deps: EnvDeps, args: ParsedArgs): Promise<number> {
     const { basename } = await import('node:path');
     const { stat, readFile } = await import('node:fs/promises');
     const info = await stat(path).catch(() => null);
-    if (!info?.isFile() || !info.size || info.size > 100_000_000) {
-      fail('USAGE', 'Choose a non-empty local file up to 100 MB.');
+    const maxMB = { image: 20, file: 50, video: 100, audio: 100 }[kind];
+    if (!info?.isFile() || !info.size || info.size > maxMB * 1_000_000) {
+      fail('USAGE', `Choose a non-empty local ${kind} up to ${maxMB} MB (100 MB total including multipart metadata).`);
     }
+    const type = typeof Bun !== 'undefined' ? Bun.file(path).type : 'application/octet-stream';
+    const name = basename(path);
     body = new FormData();
-    body.set('to', to);
+    // Preview the larger GOWA envelope, including filename, MIME and caption.
+    body.set('phone', to);
+    body.set(kind, new Blob([], { type }), name);
+    if (caption !== undefined) body.set('caption', caption);
+    const overhead = (await new Response(body).blob()).size;
+    if (info.size + overhead > 100_000_000) {
+      fail('USAGE', 'Request exceeds 100 MB including multipart metadata. Choose a smaller file.');
+    }
     if (!args.dryRun) {
       const bytes = await readFile(path).catch(() => fail('CONFIG', 'Unable to read local file.'));
-      body.set(kind, new Blob([bytes]), basename(path));
+      if (bytes.length !== info.size) fail('CONFIG', 'File size changed during upload preparation.');
+      body.delete('phone');
+      body.set('to', to);
+      body.set(kind, new Blob([bytes], { type }), name);
     }
-    if (caption !== undefined) body.set('caption', caption);
   } else {
     headers['Content-Type'] = 'application/json';
     body = JSON.stringify(fields);
@@ -1621,6 +1633,7 @@ async function publicWrite(deps: EnvDeps, args: ParsedArgs): Promise<number> {
   const response = await deps.fetchFn(`${PUBLIC_ORIGIN}/v1/${route}`, {
     method: 'POST', redirect: 'error', signal: AbortSignal.timeout(args.media ? 110000 : 20000), headers, body,
   }).catch(() => fail('GOWA_ERROR', 'Public API unreachable or timed out. Check delivery before retrying.'));
+  if (response.status === 413) fail('USAGE', 'Upload too large: image 20 MB, document 50 MB, total request 100 MB including multipart metadata.');
   if (response.status === 403) fail('CONFIG', 'This API key is bound to a different number. Check WA_CLIENT_PHONE or contact the administrator.');
   if (!response.ok || (await response.json().catch(() => null))?.accepted !== true) {
     fail('GOWA_ERROR', `Public API HTTP ${response.status}. Delivery not confirmed; do not retry automatically.`);

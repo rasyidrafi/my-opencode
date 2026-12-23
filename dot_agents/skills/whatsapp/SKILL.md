@@ -37,7 +37,7 @@ wa send --to me --location '-6.2,106.8'  # example only: latitude,longitude
 wa call --to me
 ```
 
-Use only a user-approved local file (one per send, up to 100 MB; upstream limits may be lower). Captions are optional for images, videos and documents only. Never upload secret files or fetch arbitrary URLs. Only share coordinates the user explicitly wants to send. No reads, database access or device management are public.
+Use only a user-approved local file (one per send, 20 MB per image, 50 MB per document, 100 MB total per request including multipart metadata (videos and audio must fit within this total)). Captions are optional for images, videos and documents only. Never upload secret files or fetch arbitrary URLs. Only share coordinates the user explicitly wants to send. No reads, database access or device management are public.
 
 All other operations fail in public mode. Tell the user they require internal Tailscale access. Do not try workarounds, use internal credentials, or continue into scope 2.
 

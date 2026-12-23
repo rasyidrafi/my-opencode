@@ -1,7 +1,8 @@
 import { createHash, timingSafeEqual } from 'node:crypto';
 import { mkdirSync, readFileSync, readdirSync, writeFileSync } from 'node:fs';
 
-const MAX_FILE = 100_000_000;
+const MAX_REQUEST = 100_000_000;
+const FILE_LIMITS = { image: 20_000_000, file: 50_000_000, video: MAX_REQUEST, audio: MAX_REQUEST };
 const validPhone = value => typeof value === 'string' && /^[1-9]\d{6,14}$/.test(value);
 const coordinate = (value, limit) => typeof value === 'string' && /^-?\d{1,3}(?:\.\d{1,15})?$/.test(value) && Math.abs(Number(value)) <= limit;
 
@@ -37,15 +38,21 @@ async function parseSend(req, kind) {
     const phone = input.get('to');
     const file = input.get(kind);
     const caption = input.get('caption');
-    if (!validPhone(phone) || !(file instanceof File) || !file.size || file.size > MAX_FILE ||
+    if (!validPhone(phone) || !(file instanceof File) || !file.size ||
         !file.name || /[\\/\x00-\x1f]/.test(file.name) ||
         (caption !== null && (kind === 'audio' || typeof caption !== 'string' || caption.length > 1024)) ||
         [...input.keys()].length !== (caption === null ? 2 : 3)) return 400;
+    if (file.size > FILE_LIMITS[kind]) return 413;
     // Rebuild instead of forwarding remote URLs, device IDs or arbitrary fields.
     const body = new FormData();
     body.set('phone', phone);
-    body.set(kind, file, file.name);
+    // Measure multipart overhead without copying the upload. GOWA uses
+    // "phone" rather than "to", so its request can be slightly larger.
+    body.set(kind, new Blob([], { type: file.type }), file.name);
     if (caption !== null) body.set('caption', caption);
+    const overhead = (await new Response(body).blob()).size;
+    if (file.size + overhead > MAX_REQUEST) return 413;
+    body.set(kind, file, file.name);
     return { phone, body };
   }
   if (type !== 'application/json') return 415;
@@ -112,6 +119,6 @@ if (import.meta.main) {
   const keys = readdirSync(dir, { withFileTypes: true })
     .filter(file => file.isFile() && /^key(?:-[1-9]\d*)?$/.test(file.name))
     .map(file => readFileSync(`${dir}/${file.name}`, 'utf8').trim());
-  Bun.serve({ hostname: '127.0.0.1', port: 28468, maxRequestBodySize: MAX_FILE + 65536, idleTimeout: 120,
+  Bun.serve({ hostname: '127.0.0.1', port: 28468, maxRequestBodySize: MAX_REQUEST, idleTimeout: 120,
     development: false, fetch: gateway(process.env, keys, fetch, fileBindings(`${dir}/bindings`)) });
 }

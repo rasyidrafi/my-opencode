@@ -329,6 +329,38 @@ test('first valid hit binds each key across restarts, routes and upstream failur
   assert.equal(writes, 3);
 });
 
+test('public CLI and gateway match GOWA file caps and count multipart overhead', async t => {
+  const { gateway } = await import('../dot_config/whatsapp-api/server.mjs');
+  const { mkdtempSync, rmSync, writeFileSync, truncateSync } = await import('node:fs');
+  const { tmpdir } = await import('node:os');
+  const dir = mkdtempSync(`${tmpdir()}/wa-upload-`);
+  t.after(() => rmSync(dir, { recursive: true, force: true }));
+  const path = `${dir}/sample`;
+  writeFileSync(path, '');
+  const key = 'd'.repeat(64);
+  const serve = gateway(syntheticEnv(), key, async () => Response.json({ results: { message_id: 'ok' } }));
+  for (const [kind, size, ok] of [
+    ['image', 20_000_000, true], ['image', 20_000_001, false],
+    ['file', 50_000_000, true], ['file', 50_000_001, false],
+    ['video', 99_999_000, true], ['video', 100_000_000, false], ['audio', 99_999_999, false],
+  ]) {
+    truncateSync(path, size);
+    const preview = await runCli(['send', '--to', 'me', `--${kind}`, path, '--dry-run'], {
+      envOverrides: { GOWA_BASE_URL: '', WA_API_KEY: key, WA_CLIENT_PHONE: OWNER_DIGITS },
+    });
+    assert.equal(preview.code, ok ? 0 : 1);
+    const req = new Request(`https://test/v1/messages/${kind}`, { method: 'POST',
+      headers: { authorization: `Bearer ${key}`, 'content-type': 'multipart/form-data' } });
+    const form = new FormData();
+    form.set('to', OWNER_DIGITS);
+    form.set(kind, new File(['x'], 'sample'));
+    // Model a large parsed file without allocating its contents in the test.
+    Object.defineProperty(form.get(kind), 'size', { value: size });
+    req.formData = async () => form;
+    assert.equal((await serve(req)).status, ok ? 200 : 413);
+  }
+});
+
 test('public media and location use only local recipient and fixed upstream routes', async () => {
   const { gateway } = await import('../dot_config/whatsapp-api/server.mjs');
   const key = 'c'.repeat(64);
