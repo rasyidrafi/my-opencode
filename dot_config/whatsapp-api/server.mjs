@@ -1,12 +1,13 @@
 import { timingSafeEqual } from 'node:crypto';
-import { readFileSync } from 'node:fs';
+import { readFileSync, readdirSync } from 'node:fs';
 
 export function gateway(env, key, request = fetch) {
   const { GOWA_USERNAME: user, GOWA_PASSWORD: password, WHATSAPP_AGENT_DEVICE_ID: device } = env;
-  if (!user || !password || !device || !/^[a-f0-9]{64}$/.test(key)) {
+  const keys = Array.isArray(key) ? key : [key];
+  if (!user || !password || !device || !keys.length || keys.some(k => !/^[a-f0-9]{64}$/.test(k))) {
     throw new Error('Missing or invalid WhatsApp gateway settings');
   }
-  const expected = Buffer.from(`Bearer ${key}`);
+  const expected = keys.map(k => Buffer.from(`Bearer ${k}`));
   const headers = {
     Authorization: `Basic ${Buffer.from(`${user}:${password}`).toString('base64')}`,
     'X-Device-Id': device, 'Content-Type': 'application/json',
@@ -17,7 +18,7 @@ export function gateway(env, key, request = fetch) {
     const call = path === '/v1/calls';
     if (req.method !== 'POST' || (!call && path !== '/v1/messages/send')) return new Response(null, { status: 404 });
     const auth = Buffer.from(req.headers.get('authorization') ?? '');
-    if (auth.length !== expected.length || !timingSafeEqual(auth, expected)) return new Response(null, { status: 401 });
+    if (!expected.some(token => auth.length === token.length && timingSafeEqual(auth, token))) return new Response(null, { status: 401 });
     if (req.headers.get('content-type')?.split(';')[0].trim() !== 'application/json') return new Response(null, { status: 415 });
     const body = await req.json().catch(() => null);
     const phone = body?.to;
@@ -44,7 +45,10 @@ export function gateway(env, key, request = fetch) {
 }
 
 if (import.meta.main) {
-  const key = readFileSync(`${process.env.HOME}/.config/whatsapp-api/key`, 'utf8').trim();
+  const dir = `${process.env.HOME}/.config/whatsapp-api`;
+  const keys = readdirSync(dir, { withFileTypes: true })
+    .filter(file => file.isFile() && /^key(?:-[1-9]\d*)?$/.test(file.name))
+    .map(file => readFileSync(`${dir}/${file.name}`, 'utf8').trim());
   Bun.serve({ hostname: '127.0.0.1', port: 28468, maxRequestBodySize: 32768,
-    development: false, fetch: gateway(process.env, key) });
+    development: false, fetch: gateway(process.env, keys) });
 }

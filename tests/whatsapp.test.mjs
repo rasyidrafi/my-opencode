@@ -297,6 +297,18 @@ async function runCli(argv, { gowaState = {}, dbState = {}, envOverrides = {}, s
   return { code, out, err, logs, errors, gowa, db, clock };
 }
 
+test('gateway accepts independent keys and rejects revoked keys before processing payloads', async () => {
+  const { gateway } = await import('../dot_config/whatsapp-api/server.mjs');
+  const keys = ['a', 'b', 'c'].map(c => c.repeat(64));
+  const probe = (serve, key) => serve(new Request('https://test/v1/calls', {
+    method: 'POST', headers: { authorization: `Bearer ${key}` },
+  }));
+  const serve = gateway(syntheticEnv(), keys);
+  for (const key of keys) assert.equal((await probe(serve, key)).status, 415);
+  assert.equal((await probe(gateway(syntheticEnv(), keys.slice(1)), keys[0])).status, 401);
+  assert.throws(() => gateway(syntheticEnv(), []));
+});
+
 test('public mode requires client settings even with an internal owner configured', async () => {
   for (const settings of [{}, { WA_API_KEY: 'secret' }, { WA_CLIENT_PHONE: '6281000000003' },
     { WA_API_KEY: 'secret', WA_CLIENT_PHONE: 'me' }]) {
