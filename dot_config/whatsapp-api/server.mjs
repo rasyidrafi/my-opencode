@@ -1,7 +1,7 @@
 import { createHash, timingSafeEqual } from 'node:crypto';
 import { mkdirSync, readFileSync, readdirSync, writeFileSync } from 'node:fs';
 
-const MAX_FILE = 16 * 1024 * 1024;
+const MAX_FILE = 100_000_000;
 const validPhone = value => typeof value === 'string' && /^[1-9]\d{6,14}$/.test(value);
 const coordinate = (value, limit) => typeof value === 'string' && /^-?\d{1,3}(?:\.\d{1,15})?$/.test(value) && Math.abs(Number(value)) <= limit;
 

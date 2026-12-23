@@ -1598,8 +1598,8 @@ async function publicWrite(deps: EnvDeps, args: ParsedArgs): Promise<number> {
     const { basename } = await import('node:path');
     const { stat, readFile } = await import('node:fs/promises');
     const info = await stat(path).catch(() => null);
-    if (!info?.isFile() || !info.size || info.size > 16 * 1024 * 1024) {
-      fail('USAGE', 'Choose a non-empty local file up to 16 MiB.');
+    if (!info?.isFile() || !info.size || info.size > 100_000_000) {
+      fail('USAGE', 'Choose a non-empty local file up to 100 MB.');
     }
     body = new FormData();
     body.set('to', to);
