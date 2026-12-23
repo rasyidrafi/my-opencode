@@ -297,6 +297,78 @@ async function runCli(argv, { gowaState = {}, dbState = {}, envOverrides = {}, s
   return { code, out, err, logs, errors, gowa, db, clock };
 }
 
+test('first valid hit binds each key across restarts, routes and upstream failures', async t => {
+  const { gateway, fileBindings } = await import('../dot_config/whatsapp-api/server.mjs');
+  const { mkdtempSync, rmSync, readdirSync } = await import('node:fs');
+  const { tmpdir } = await import('node:os');
+  const dir = mkdtempSync(`${tmpdir()}/wa-bind-`);
+  t.after(() => rmSync(dir, { recursive: true, force: true }));
+  const keys = ['a'.repeat(64), 'b'.repeat(64)];
+  let writes = 0;
+  const start = () => gateway(syntheticEnv(), keys, async () => {
+    writes++;
+    return Response.json({}, { status: 500 });
+  }, fileBindings(dir));
+  let serve = start();
+  const hit = async (key, to, route = 'calls', extra = {}) => (await serve(new Request(`https://test/v1/${route}`, {
+    method: 'POST', headers: { authorization: `Bearer ${key}`, 'content-type': 'application/json' },
+    body: JSON.stringify({ to, ...extra }),
+  }))).status;
+  assert.equal(await hit('bad', OWNER_DIGITS), 401);
+  assert.equal(await hit(keys[0], OWNER_DIGITS, 'messages/location', { latitude: '91', longitude: '0' }), 400);
+  assert.deepEqual(readdirSync(dir), []);
+  const other = '6281000000003';
+  const race = await Promise.all([hit(keys[0], other), hit(keys[0], OWNER_DIGITS)]);
+  assert.deepEqual([...race].sort(), [403, 502]);
+  const bound = race[0] === 502 ? other : OWNER_DIGITS;
+  const different = bound === other ? OWNER_DIGITS : other;
+  serve = start();
+  assert.equal(await hit(keys[0], different, 'messages/send', { message: 'test' }), 403);
+  assert.equal(await hit(keys[0], bound), 502);
+  assert.equal(await hit(keys[1], different), 502);
+  assert.equal(writes, 3);
+});
+
+test('public media and location use only local recipient and fixed upstream routes', async () => {
+  const { gateway } = await import('../dot_config/whatsapp-api/server.mjs');
+  const key = 'c'.repeat(64);
+  const writes = [];
+  const serve = gateway(syntheticEnv(), key, async (url, init) => {
+    writes.push({ url, ...init });
+    return Response.json({ results: { message_id: 'ok' } });
+  });
+  const run = (...flags) => runCli(['send', '--to', 'me', ...flags], {
+    envOverrides: { GOWA_BASE_URL: '', WA_API_KEY: key, WA_CLIENT_PHONE: OWNER_DIGITS },
+    fetchFn: (url, init) => serve(new Request(url, init)),
+  });
+  const path = new URL(import.meta.url).pathname;
+  for (const kind of ['image', 'video', 'audio', 'file']) {
+    const flags = [`--${kind}`, path];
+    if (kind !== 'audio') flags.push('--caption', 'hello');
+    assert.equal((await run(...flags, '--dry-run')).out.dry_run, true);
+    assert.equal((await run(...flags)).out.accepted, true);
+    const write = writes.at(-1);
+    assert.equal(write.url, `http://127.0.0.1:28467/send/${kind}`);
+    assert.equal(write.headers['X-Device-Id'], AGENT_SLOT);
+    assert.equal(write.body.get('phone'), OWNER_DIGITS);
+    assert.equal(write.body.get(kind).name, 'whatsapp.test.mjs');
+    assert.equal(write.body.get('caption'), kind === 'audio' ? null : 'hello');
+  }
+  assert.equal((await run('--location', '-6.2,106.8')).out.accepted, true);
+  assert.deepEqual(JSON.parse(writes.at(-1).body), { phone: OWNER_DIGITS, latitude: '-6.2', longitude: '106.8' });
+  assert.equal((await run('--location', '91,0')).code, 1);
+  assert.equal((await run('--image', path, '--message', 'no')).code, 1);
+  assert.equal((await run('--file', 'https://example.test/file')).code, 1);
+  const form = new FormData();
+  form.set('to', OWNER_DIGITS);
+  form.set('image', new Blob(['test']), 'test.png');
+  form.set('image_url', 'https://example.test/remote');
+  assert.equal((await serve(new Request('https://test/v1/messages/image', {
+    method: 'POST', headers: { authorization: `Bearer ${key}` }, body: form,
+  }))).status, 400);
+  assert.equal(writes.length, 5);
+});
+
 test('gateway accepts independent keys and rejects revoked keys before processing payloads', async () => {
   const { gateway } = await import('../dot_config/whatsapp-api/server.mjs');
   const keys = ['a', 'b', 'c'].map(c => c.repeat(64));

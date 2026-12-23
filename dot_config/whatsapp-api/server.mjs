@@ -1,41 +1,104 @@
-import { timingSafeEqual } from 'node:crypto';
-import { readFileSync, readdirSync } from 'node:fs';
+import { createHash, timingSafeEqual } from 'node:crypto';
+import { mkdirSync, readFileSync, readdirSync, writeFileSync } from 'node:fs';
 
-export function gateway(env, key, request = fetch) {
+const MAX_FILE = 16 * 1024 * 1024;
+const validPhone = value => typeof value === 'string' && /^[1-9]\d{6,14}$/.test(value);
+const coordinate = (value, limit) => typeof value === 'string' && /^-?\d{1,3}(?:\.\d{1,15})?$/.test(value) && Math.abs(Number(value)) <= limit;
+
+// Bind the credential, not its filename. Exclusive creation prevents two first
+// requests from claiming different recipients. Never overwrite a damaged record.
+export function fileBindings(dir) {
+  mkdirSync(dir, { recursive: true, mode: 0o700 });
+  return (id, phone) => {
+    const path = `${dir}/${id}`;
+    try {
+      writeFileSync(path, phone, { flag: 'wx', mode: 0o600 });
+      return true;
+    } catch (error) {
+      if (error.code !== 'EEXIST') throw error;
+      return readFileSync(path, 'utf8') === phone;
+    }
+  };
+}
+
+function memoryBindings() {
+  const numbers = new Map();
+  return (id, phone) => {
+    if (!numbers.has(id)) numbers.set(id, phone);
+    return numbers.get(id) === phone;
+  };
+}
+
+async function parseSend(req, kind) {
+  const type = req.headers.get('content-type')?.split(';')[0].trim();
+  if (['image', 'video', 'audio', 'file'].includes(kind)) {
+    if (type !== 'multipart/form-data') return 415;
+    const input = await req.formData();
+    const phone = input.get('to');
+    const file = input.get(kind);
+    const caption = input.get('caption');
+    if (!validPhone(phone) || !(file instanceof File) || !file.size || file.size > MAX_FILE ||
+        !file.name || /[\\/\x00-\x1f]/.test(file.name) ||
+        (caption !== null && (kind === 'audio' || typeof caption !== 'string' || caption.length > 1024)) ||
+        [...input.keys()].length !== (caption === null ? 2 : 3)) return 400;
+    // Rebuild instead of forwarding remote URLs, device IDs or arbitrary fields.
+    const body = new FormData();
+    body.set('phone', phone);
+    body.set(kind, file, file.name);
+    if (caption !== null) body.set('caption', caption);
+    return { phone, body };
+  }
+  if (type !== 'application/json') return 415;
+  const input = await req.json();
+  const phone = input?.to;
+  if (!validPhone(phone)) return 400;
+  const count = Object.keys(input).length;
+  if (kind === 'call' && count === 1) return { phone, body: JSON.stringify({ target: phone }) };
+  if (kind === 'location' && count === 3 && coordinate(input.latitude, 90) && coordinate(input.longitude, 180)) {
+    return { phone, body: JSON.stringify({ phone, latitude: input.latitude, longitude: input.longitude }) };
+  }
+  if (kind === 'message' && count === 2 && typeof input.message === 'string' && input.message.trim() && input.message.length <= 4096) {
+    return { phone, body: JSON.stringify({ phone, message: input.message }) };
+  }
+  return 400;
+}
+
+export function gateway(env, key, request = fetch, bind = memoryBindings()) {
   const { GOWA_USERNAME: user, GOWA_PASSWORD: password, WHATSAPP_AGENT_DEVICE_ID: device } = env;
   const keys = Array.isArray(key) ? key : [key];
   if (!user || !password || !device || !keys.length || keys.some(k => !/^[a-f0-9]{64}$/.test(k))) {
     throw new Error('Missing or invalid WhatsApp gateway settings');
   }
-  const expected = keys.map(k => Buffer.from(`Bearer ${k}`));
+  const expected = keys.map(k => ({ token: Buffer.from(`Bearer ${k}`), id: createHash('sha256').update(k).digest('hex') }));
   const headers = {
     Authorization: `Basic ${Buffer.from(`${user}:${password}`).toString('base64')}`,
-    'X-Device-Id': device, 'Content-Type': 'application/json',
+    'X-Device-Id': device,
   };
   const history = { call: [], send: [] };
   return async req => {
     const path = new URL(req.url).pathname;
     const call = path === '/v1/calls';
-    if (req.method !== 'POST' || (!call && path !== '/v1/messages/send')) return new Response(null, { status: 404 });
+    const kind = call ? 'call' : path === '/v1/messages/send' ? 'message' :
+      /^\/v1\/messages\/(image|video|audio|file|location)$/.exec(path)?.[1];
+    if (req.method !== 'POST' || !kind) return new Response(null, { status: 404 });
     const auth = Buffer.from(req.headers.get('authorization') ?? '');
-    if (!expected.some(token => auth.length === token.length && timingSafeEqual(auth, token))) return new Response(null, { status: 401 });
-    if (req.headers.get('content-type')?.split(';')[0].trim() !== 'application/json') return new Response(null, { status: 415 });
-    const body = await req.json().catch(() => null);
-    const phone = body?.to;
-    if (typeof phone !== 'string' || !/^[1-9]\d{6,14}$/.test(phone) ||
-        Object.keys(body).some(k => k !== 'to' && (call || k !== 'message')) ||
-        (!call && (typeof body.message !== 'string' || !body.message.trim() || body.message.length > 4096))) {
-      return new Response(null, { status: 400 });
-    }
+    const credential = expected.find(({ token }) => auth.length === token.length && timingSafeEqual(auth, token));
+    if (!credential) return new Response(null, { status: 401 });
+    const parsed = await parseSend(req, kind).catch(() => 400);
+    if (typeof parsed === 'number') return new Response(null, { status: parsed });
+    const { phone, body } = parsed;
     const times = call ? history.call : history.send;
     const now = Date.now();
     while (times[0] <= now - (call ? 3600000 : 60000)) times.shift();
     if (times.length >= (call ? 3 : 10)) return new Response(null, { status: 429 });
+    try {
+      if (!bind(credential.id, phone)) return new Response(null, { status: 403 });
+    } catch { return new Response(null, { status: 503 }); }
     times.push(now);
     try {
-      const upstream = await request(`http://127.0.0.1:28467/${call ? 'call/start' : 'send/message'}`, {
-        method: 'POST', headers, redirect: 'error', signal: AbortSignal.timeout(15000),
-        body: JSON.stringify(call ? { target: phone } : { phone, message: body.message }),
+      const upstream = await request(`http://127.0.0.1:28467/${call ? 'call/start' : `send/${kind}`}`, {
+        method: 'POST', body, redirect: 'error', signal: AbortSignal.timeout(body instanceof FormData ? 90000 : 15000),
+        headers: typeof body === 'string' ? { ...headers, 'Content-Type': 'application/json' } : headers,
       });
       const data = await upstream.json();
       if (upstream.ok && data?.results?.[call ? 'call_id' : 'message_id']) return Response.json({ accepted: true });
@@ -49,6 +112,6 @@ if (import.meta.main) {
   const keys = readdirSync(dir, { withFileTypes: true })
     .filter(file => file.isFile() && /^key(?:-[1-9]\d*)?$/.test(file.name))
     .map(file => readFileSync(`${dir}/${file.name}`, 'utf8').trim());
-  Bun.serve({ hostname: '127.0.0.1', port: 28468, maxRequestBodySize: 32768,
-    development: false, fetch: gateway(process.env, keys) });
+  Bun.serve({ hostname: '127.0.0.1', port: 28468, maxRequestBodySize: MAX_FILE + 65536, idleTimeout: 120,
+    development: false, fetch: gateway(process.env, keys, fetch, fileBindings(`${dir}/bindings`)) });
 }

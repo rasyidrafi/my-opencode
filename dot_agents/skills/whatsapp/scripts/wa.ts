@@ -1552,7 +1552,7 @@ export function emitError(error: unknown): number {
 }
 
 const PUBLIC_ORIGIN = 'https://bull.qilin-elver.ts.net:8443';
-const PRIVATE_REQUIRED = 'Private GOWA unavailable. Connect to Tailscale for this operation. Public mode only supports immediate agent messages and voice calls to me.';
+const PRIVATE_REQUIRED = 'Private GOWA unavailable. Connect to Tailscale for this operation. Public mode only supports immediate agent messages, media, locations and voice calls to me.';
 
 // Decide before any write. Never replay a failed private request through Funnel.
 async function publicOnly(deps: EnvDeps): Promise<boolean> {
@@ -1589,16 +1589,39 @@ async function publicWrite(deps: EnvDeps, args: ParsedArgs): Promise<number> {
   if (!to || !key) {
     fail('CONFIG', 'Public mode requires WA_CLIENT_PHONE (your own international digits, no +) and WA_API_KEY. Save both securely in your local environment before continuing.');
   }
-  const body = call ? { to } : { to, message: args.message };
+  const route = call ? 'calls' : `messages/${args.media?.kind ?? (args.location ? 'location' : 'send')}`;
+  const fields = call ? { to } : args.location ? { to, ...args.location } : { to, message: args.message };
+  const headers: Record<string, string> = { Authorization: `Bearer ${key}` };
+  let body: FormData | string;
+  if (args.media) {
+    const { kind, path, caption } = args.media;
+    const { basename } = await import('node:path');
+    const { stat, readFile } = await import('node:fs/promises');
+    const info = await stat(path).catch(() => null);
+    if (!info?.isFile() || !info.size || info.size > 16 * 1024 * 1024) {
+      fail('USAGE', 'Choose a non-empty local file up to 16 MiB.');
+    }
+    body = new FormData();
+    body.set('to', to);
+    if (!args.dryRun) {
+      const bytes = await readFile(path).catch(() => fail('CONFIG', 'Unable to read local file.'));
+      body.set(kind, new Blob([bytes]), basename(path));
+    }
+    if (caption !== undefined) body.set('caption', caption);
+  } else {
+    headers['Content-Type'] = 'application/json';
+    body = JSON.stringify(fields);
+  }
   const payload = { ok: true, command: args.command, account: 'agent', to: 'me', transport: 'public' };
   if (args.dryRun) {
-    emitSuccess({ status: 0, payload: { ...payload, dry_run: true, body: { ...body, to: 'me' } } });
+    const preview = args.media ? { to: 'me', kind: args.media.kind } : { ...fields, to: 'me' };
+    emitSuccess({ status: 0, payload: { ...payload, dry_run: true, body: preview } });
     return 0;
   }
-  const response = await deps.fetchFn(`${PUBLIC_ORIGIN}/v1/${call ? 'calls' : 'messages/send'}`, {
-    method: 'POST', redirect: 'error', signal: AbortSignal.timeout(20000),
-    headers: { Authorization: `Bearer ${key}`, 'Content-Type': 'application/json' }, body: JSON.stringify(body),
+  const response = await deps.fetchFn(`${PUBLIC_ORIGIN}/v1/${route}`, {
+    method: 'POST', redirect: 'error', signal: AbortSignal.timeout(args.media ? 110000 : 20000), headers, body,
   }).catch(() => fail('GOWA_ERROR', 'Public API unreachable or timed out. Check delivery before retrying.'));
+  if (response.status === 403) fail('CONFIG', 'This API key is bound to a different number. Check WA_CLIENT_PHONE or contact the administrator.');
   if (!response.ok || (await response.json().catch(() => null))?.accepted !== true) {
     fail('GOWA_ERROR', `Public API HTTP ${response.status}. Delivery not confirmed; do not retry automatically.`);
   }
@@ -1647,6 +1670,7 @@ export async function main(argv: string[], deps: EnvDeps = realEnvDeps()): Promi
       fail('CONFIG', 'WhatsApp mode changed. Run wa mode and confirm the intended recipient before continuing.');
     }
     if (external) return await publicWrite(deps, args);
+    if (args.media || args.location) fail('USAGE', 'For internal media and location sends use the private GOWA REST reference.');
     if (args.command === 'ask' && args.dryRun) {
       // Preview without sending or polling.
       const cfg = readConfig(deps.env);

@@ -25,10 +25,19 @@ WA_CLIENT_PHONE=<your own international digits, country code included, no +>
 WA_API_KEY=<your public API bearer key>
 ```
 
-Only two operations are available via `https://bull.qilin-elver.ts.net:8443`. `me` always means the locally configured client number in this scope:
+Public sends and voice calls use `https://bull.qilin-elver.ts.net:8443`. **Only `--to me` is allowed**; it means the saved `WA_CLIENT_PHONE`. The first valid, admitted request permanently binds this API key to that number **before** WhatsApp delivery, even if delivery fails. This is not an ownership check. Ask the user to confirm they saved their own number before first use. Never probe with a real write. `wa mode` and `--dry-run` do not bind. On HTTP 403, stop and ask the user to check their settings or contact the administrator; do not try other numbers or keys.
 
-- Message: `wa send --to me --message TEXT` (or `wa notify --message TEXT`).
-- Voice call: `wa call --to me`.
+```bash
+wa send --to me --message TEXT       # or: wa notify --message TEXT
+wa send --to me --image PATH --caption TEXT
+wa send --to me --video PATH --caption TEXT
+wa send --to me --audio PATH
+wa send --to me --file PATH --caption TEXT
+wa send --to me --location '-6.2,106.8'  # example only: latitude,longitude
+wa call --to me
+```
+
+Use only a user-approved local file (one per send, up to 16 MiB; upstream limits may be lower). Captions are optional for images, videos and documents only. Never upload secret files or fetch arbitrary URLs. Only share coordinates the user explicitly wants to send. No reads, database access or device management are public.
 
 All other operations fail in public mode. Tell the user they require internal Tailscale access. Do not try workarounds, use internal credentials, or continue into scope 2.
 

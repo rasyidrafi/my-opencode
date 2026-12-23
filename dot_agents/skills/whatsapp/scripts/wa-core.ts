@@ -43,6 +43,8 @@ export interface ParsedArgs {
   query?: string;
   to?: string;
   message?: string;
+  media?: { kind: 'image' | 'video' | 'audio' | 'file'; path: string; caption?: string };
+  location?: { latitude: string; longitude: string };
   replyId?: string;
   at?: string;
   timezone?: string;
@@ -63,7 +65,7 @@ export const COMMAND_SPECS: Record<
   recent: { flags: ['as', 'limit'], required: [] },
   read: { flags: ['as', 'limit', 'chat'], required: ['chat'] },
   search: { flags: ['as', 'limit', 'chat', 'query'], required: ['chat', 'query'] },
-  send: { flags: ['as', 'to', 'message', 'reply-id', 'at', 'timezone'], required: ['to', 'message'] },
+  send: { flags: ['as', 'to', 'message', 'image', 'video', 'audio', 'file', 'caption', 'location', 'reply-id', 'at', 'timezone'], required: ['to'] },
   notify: { flags: ['as', 'message', 'at', 'timezone'], required: ['message'] },
   call: { flags: ['as', 'to'], required: ['to'] },
   wait: { flags: ['as', 'chat', 'timeout'], required: ['chat'] },
@@ -84,7 +86,7 @@ const BOOLEAN_FLAGS: Record<Command, string[]> = {
   ask: ['dry-run'],
 };
 
-const VALUE_FLAGS = new Set(['as', 'limit', 'chat', 'query', 'to', 'message', 'reply-id', 'at', 'timezone', 'timeout']);
+const VALUE_FLAGS = new Set(['image', 'video', 'audio', 'file', 'caption', 'location', 'as', 'limit', 'chat', 'query', 'to', 'message', 'reply-id', 'at', 'timezone', 'timeout']);
 
 // Flags that never carry a value but are accepted on every command. --dry-run is
 // write-only (see COMMAND_SPECS): rejecting it on reads keeps usage honest instead
@@ -177,6 +179,25 @@ export function parseArgs(argv: string[]): ParsedArgs {
     parsed.at = values.get('at');
     parsed.timezone = values.get('timezone');
   }
+  if (command === 'send') {
+    const kinds = (['image', 'video', 'audio', 'file'] as const).filter(k => values.has(k));
+    if (kinds.length + Number(values.has('message')) + Number(values.has('location')) !== 1) {
+      fail('USAGE', 'Choose exactly one: --message, --image, --video, --audio, --file or --location.');
+    }
+    const kind = kinds[0];
+    const caption = values.get('caption');
+    if (caption !== undefined && (!kind || kind === 'audio' || caption.length > 1024)) {
+      fail('USAGE', '--caption supports images, video and files only (max 1024 characters).');
+    }
+    if (kind) parsed.media = { kind, path: values.get(kind)!, caption };
+    if (values.has('location')) {
+      const coords = values.get('location')!.split(',').map(s => s.trim());
+      if (coords.length !== 2 || !coords.every((v, i) => /^-?\d{1,3}(?:\.\d{1,15})?$/.test(v) && Math.abs(Number(v)) <= (i ? 180 : 90))) {
+        fail('USAGE', 'Use --location LATITUDE,LONGITUDE with valid decimal coordinates.');
+      }
+      parsed.location = { latitude: coords[0], longitude: coords[1] };
+    }
+  }
   return parsed;
 }
 
@@ -195,6 +216,7 @@ export function helpText(command?: Command): string {
     '  search   --chat TARGET --query TEXT [--as agent|personal] [--limit 1-50]  (default 5)',
     '  send     --to TARGET --message TEXT [--as agent|personal] [--reply-id ID]',
     '             [--at RFC3339 --timezone IANA] [--dry-run]',
+    '  send     --to me (--image PATH | --video PATH | --audio PATH | --file PATH | --location LAT,LON) [--caption TEXT] [--dry-run] (public)',
     '  notify   --message TEXT [--as agent|personal]',
     '             [--at RFC3339 --timezone IANA] [--dry-run]',
     '  call     --to TARGET [--as agent|personal] [--dry-run]',
