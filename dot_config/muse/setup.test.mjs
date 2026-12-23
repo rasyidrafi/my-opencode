@@ -3,6 +3,7 @@ import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
 import { test } from 'node:test';
+import { execFileSync } from 'node:child_process';
 import { setup } from './setup.mjs';
 
 function fixture(t) {
@@ -37,12 +38,17 @@ test('Linux installs through the official installer without editing shell profil
   const messages = [];
   const file = path.join(f.home, '.config/muse/settings.json');
   fs.mkdirSync(path.dirname(file), { recursive: true });
-  fs.writeFileSync(file, JSON.stringify({ telemetry: { enabled: false }, model_catalog: [{ model_id: 'other' }], contributor_mode_enabled: true, agents: { execution_capacity: 5 } }));
-  const env = { HOME: f.home, RAWROUTE_BASE_URL: 'https://default.example/v1/', RAWROUTE_API_KEY: 'synthetic-secret' };
-  const install = () => setup({ env, platform: 'linux', execute, log: m => messages.push(m), warn: () => {} });
-  install();
+  fs.writeFileSync(file, JSON.stringify({ telemetry: { enabled: false }, model_catalog: [{ model_id: 'other' }], contributor_mode_enabled: true, agents: { execution_capacity: 5 },
+    tools: { custom: {}, web_search: { mode: 'client' }, web_fetch: { enabled: true } } }));
+  const original = fs.readFileSync(file, 'utf8');
+  setup({ env: { HOME: f.home }, platform: 'linux', execute, log: m => messages.push(m), warn: () => {} });
+  assert.equal(fs.readFileSync(file, 'utf8'), original);
+  const env = { ...process.env, HOME: f.home, RAWROUTE_BASE_URL: 'https://default.example/v1/', RAWROUTE_API_KEY: 'synthetic-secret' };
+  delete env.RAWROUTE_LOCAL_BASE_URL;
+  const apply = () => execFileSync('chezmoi', ['--source', path.resolve(import.meta.dirname, '../..'), '--destination', f.home, 'apply', '--force', file], { env, cwd: f.home });
+  apply();
   const first = fs.readFileSync(file, 'utf8');
-  install();
+  apply();
   assert.equal(fs.readFileSync(file, 'utf8'), first);
   assert.doesNotMatch(first + messages.join(''), /synthetic-secret/);
   const settings = JSON.parse(first);
@@ -50,6 +56,7 @@ test('Linux installs through the official installer without editing shell profil
   assert.equal(settings.telemetry.enabled, false);
   assert.equal(settings.contributor_mode_enabled, false);
   assert.equal(settings.agents.execution_capacity, 1);
+  assert.deepEqual(settings.tools, { custom: {}, web_search: { mode: 'off' }, web_fetch: { enabled: false } });
   for (const name of ['goal', 'todo', 'scope', 'skill', 'memory', 'verify']) {
     assert.equal(settings.run.reminder_observers[`${name}-reminder`].enabled, false);
   }
@@ -59,9 +66,10 @@ test('Linux installs through the official installer without editing shell profil
   assert.deepEqual(settings.endpoint_transport, { auth: 'command', base_url: 'https://default.example/v1', bearer_command: ['printenv', 'RAWROUTE_API_KEY'] });
   fs.mkdirSync(path.join(f.home, '.config/rawroute'));
   fs.writeFileSync(path.join(f.home, '.config/rawroute/local-enabled'), '1');
-  assert.throws(install, /RAWROUTE_LOCAL_BASE_URL/);
+  apply();
+  assert.equal(fs.readFileSync(file, 'utf8'), first);
   env.RAWROUTE_LOCAL_BASE_URL = 'http://localhost:4000/v1';
-  install();
+  apply();
   assert.deepEqual(JSON.parse(fs.readFileSync(file)).endpoint_transport, { auth: 'command', base_url: env.RAWROUTE_LOCAL_BASE_URL, bearer_command: ['printenv', 'RAWROUTE_LOCAL_API_KEY'] });
   const installer = calls.find(call => call.command === 'bash');
   assert.equal(installer.args[0].endsWith('install.sh'), true);

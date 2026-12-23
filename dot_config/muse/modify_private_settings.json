@@ -1,0 +1,36 @@
+{{- /* chezmoi:modify-template */ -}}
+{{- $s := dict -}}
+{{- if ne (trim .chezmoi.stdin) "" -}}
+  {{- $s = mustFromJson .chezmoi.stdin -}}
+{{- end -}}
+{{- if or (not (kindIs "map" $s)) (and (hasKey $s "schema_version") (ne (toJson $s.schema_version) "1")) -}}
+  {{- fail "Unsupported Muse settings.json; expected schema version 1." -}}
+{{- end -}}
+{{- $route := includeTemplate "rawroute-endpoint" . | fromJson -}}
+{{- $url := env $route.urlEnv | trim -}}
+{{- if $url -}}
+  {{- if not (regexMatch `^https?://[^@/?#\\\s]+(/[^?#\\\s]*)?$` $url) -}}
+    {{- fail (printf "Set %s to a RawRoute URL without credentials, query or fragment." $route.urlEnv) -}}
+  {{- end -}}
+  {{- $endpoint := dict "auth" "command" "base_url" (trimSuffix "/" $url) "bearer_command" (list "printenv" $route.envKey) -}}
+  {{- $_ := set $s "endpoint_transport" $endpoint -}}
+{{- end -}}
+{{- $model := "muse-ember-1-1" -}}
+{{- $efforts := list -}}
+{{- range list "minimal" "low" "medium" "high" "xhigh" "max" -}}
+  {{- $efforts = append $efforts (dict "tier" .) -}}
+{{- end -}}
+{{- $_ := set $s "schema_version" 1 -}}
+{{- $_ := set $s "provider" "meta" -}}
+{{- $_ := set $s "model" $model -}}
+{{- $_ := set $s "model_catalog" (list (dict "provider_id" "meta" "profile_id" "muse" "model_id" $model "is_default" true "display_label" "Muse Ember 1.1" "context_limit" 1007997 "output_limit" 524288 "reasoning_effort_variants" $efforts)) -}}
+{{- $_ := set $s "contributor_mode_enabled" false -}}
+{{- $s = setValueAtPath (list "model_reasoning_efforts" $model) "xhigh" $s -}}
+{{- $s = setValueAtPath "tools.web_search.mode" "off" $s -}}
+{{- $s = setValueAtPath "tools.web_fetch.enabled" false $s -}}
+{{- /* The root occupies one slot. Reminder observers run outside the child pool. */ -}}
+{{- $s = setValueAtPath "agents.execution_capacity" 1 $s -}}
+{{- range list "goal" "todo" "scope" "skill" "memory" "verify" -}}
+  {{- $s = setValueAtPath (printf "run.reminder_observers.%s-reminder.enabled" .) false $s -}}
+{{- end -}}
+{{ $s | toPrettyJson }}

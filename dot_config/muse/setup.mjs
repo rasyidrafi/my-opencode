@@ -4,8 +4,6 @@ import path from 'node:path';
 import { spawnSync } from 'node:child_process';
 import { fileURLToPath } from 'node:url';
 import { requireTaskPlatform } from '../my-opencode/platform.mjs';
-import { modes } from '../rawroute/setup.mjs';
-import { configureMuse, readSettings, transport } from './settings.mjs';
 
 const TASK = 'muse:setup';
 const PLATFORMS = ['linux'];
@@ -57,8 +55,6 @@ function hasBwrap(execute) {
 export function setup({ env = process.env, platform = process.platform, execute = spawnSync, log = console.log, warn = console.warn } = {}) {
   requireTaskPlatform(TASK, PLATFORMS, platform, env);
   const home = env.HOME || env.USERPROFILE || os.homedir();
-  const route = fs.existsSync(path.join(home, '.config/rawroute/local-enabled')) ? modes.local : modes.default;
-  const endpoint = transport(route, env);
   const installDir = path.join(home, '.local', 'bin');
   const launcher = launcherPath(installDir, platform);
   const tempDir = fs.mkdtempSync(path.join(os.tmpdir(), 'muse-install-'));
@@ -75,9 +71,7 @@ export function setup({ env = process.env, platform = process.platform, execute 
   if (platform === 'linux' && !hasBwrap(execute)) {
     warn('bwrap was not found on PATH; Muse Code shell commands need it for the sandbox. Install it with your package manager (for example, sudo apt install bubblewrap) and rerun muse:setup.');
   }
-  configureMuse(home, readSettings(home), endpoint);
   log(`Muse Code is installed at ${launcher}.`);
-  log(`Muse Ember 1.1 configured for RawRoute. Export ${route.envKey} before running muse.`);
 }
 
 if (process.argv[1] && path.resolve(process.argv[1]) === fileURLToPath(import.meta.url)) {
