@@ -283,7 +283,7 @@
       },
       {
         "name": "t3code:setup",
-        "description": "Install or update community T3 Code, disable default Claude and link managed Codex, Pi and Muse CLIs",
+        "description": "Install or update community T3 Code (default) or official stable (--upstream), and configure managed providers",
         "script": "t3code/setup.mjs",
         "args": "",
         "platforms": [

@@ -5,18 +5,29 @@ import { createHash } from 'node:crypto';
 const repo = 'rasyidrafi/t3code-deployment';
 const latest = 'https://api.github.com/repos/' + repo + '/releases/latest';
 const community = /^(0|[1-9]\d*)\.(0|[1-9]\d*)\.(0|[1-9]\d*)-c\.([1-9]\d*)$/;
+const stable = /^(0|[1-9]\d*)\.(0|[1-9]\d*)\.(0|[1-9]\d*)$/;
+const officialLatest = 'https://github.com/pingdotgg/t3code/releases/latest';
 
 export function checkVersion(current, target, source) {
   const normalized = String(current).replace(/-(?:deployment\.\d+|source\.g[0-9a-f]{7,40})$/, '');
-  const parts = community.exec(normalized) ?? community.exec(normalized + '-c.1');
+  const parts = community.exec(normalized) ?? stable.exec(normalized);
   if (!parts) throw new Error('Invalid T3 Code version in ' + source);
-  const wanted = community.exec(target);
-  for (let i = 1; i <= (normalized === parts[0] ? 4 : 3); i++) {
+  const wanted = community.exec(target) ?? stable.exec(target);
+  // Compare community revisions only when both versions are community builds.
+  for (let i = 1; i < Math.min(parts.length, wanted.length); i++) {
     if (BigInt(parts[i]) < BigInt(wanted[i])) return;
     if (BigInt(parts[i]) > BigInt(wanted[i])) {
       throw new Error(`Refusing to downgrade T3 Code from ${current} (${source}) to ${target}.`);
     }
   }
+}
+
+export function officialRelease(fetch) {
+  const tag = JSON.parse(fetch(officialLatest))?.tag_name;
+  if (typeof tag !== 'string' || !tag.startsWith('v') || !stable.test(tag.slice(1))) {
+    throw new Error('Expected a stable T3 Code release from ' + officialLatest);
+  }
+  return tag.slice(1);
 }
 
 export function release(fetch) {

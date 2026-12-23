@@ -1,6 +1,7 @@
 import { spawnSync } from 'node:child_process';
 import { activate } from './service.mjs';
-import { release, install, checkVersion } from './release.mjs';
+import { release, install, checkVersion, officialRelease } from './release.mjs';
+import { activateUpstream } from './upstream.mjs';
 import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
@@ -155,7 +156,7 @@ export function configureProviders(base, home, options) {
 }
 
 function prepare(task, { platform = process.platform, env = process.env, execute = spawnSync } = {},
-  { tailscale = false } = {}) {
+  { tailscale = false, upstream = false } = {}) {
   requireTaskPlatform(task, ['linux'], platform, env);
   const home = env.HOME || os.homedir();
   const config = env.XDG_CONFIG_HOME || path.join(home, '.config');
@@ -165,11 +166,16 @@ function prepare(task, { platform = process.platform, env = process.env, execute
   const bin = path.resolve(env.T3CODE_INSTALL_BIN_DIR || defaultBin);
   const launcher = path.join(bin, 't3');
   fs.accessSync(wrapper, fs.constants.R_OK);
-  const target = release(url => run('curl', [...CURL, '--location', '--max-time', '25', url],
-    { execute, env, ...CAPTURE }));
-  const { version } = target;
+  const fetch = (url, args, extra) => run('curl', [...CURL, '--location', ...args, url],
+    { execute, env, ...CAPTURE, ...extra });
+  const target = upstream ? undefined : release(url => fetch(url, ['--max-time', '25']));
+  const version = target?.version ?? officialRelease(url => fetch(url,
+    ['--max-time', '20', '--max-filesize', '65536', '--header', 'Accept: application/json'], { maxBuffer: 65536 }));
   const options = { execute, env: { ...env, HOME: home, T3CODE_HOME: base, T3CODE_INSTALL_BIN_DIR: bin,
     T3CODE_VERSION: version, T3CODE_CHANNEL: 'stable', NO_COLOR: '1' } };
+  // The official installer compares the unit definition, including whether the
+  // bin directory is explicitly set. Keep the implicit default out of it.
+  if (upstream && bin === defaultBin) delete options.env.T3CODE_INSTALL_BIN_DIR;
   for (const key of OVERRIDES) delete options.env[key];
   const cli = (args, extra) => run('/bin/sh', [wrapper, launcher, ...args], { ...options, ...extra });
 
@@ -183,9 +189,29 @@ function prepare(task, { platform = process.platform, env = process.env, execute
   if (selection !== undefined) checkVersion(state?.activeVersion, version, stateFile);
   if (runtime.serverVersion !== undefined) checkVersion(runtime.serverVersion, version, runtimeFile);
 
-  if (fs.existsSync(launcher)) {
-    const current = cli(['--version'], CAPTURE).trim().replace(/^t3 v/, '');
-    checkVersion(current, version, launcher);
+  const readCliVersion = () => cli(['--version'], CAPTURE).trim().replace(/^t3 v/, '');
+  const current = fs.existsSync(launcher) ? readCliVersion() : undefined;
+  if (current !== undefined) checkVersion(current, version, launcher);
+  const ctl = (...args) => run('systemctl', ['--user', ...args], { ...options, ...CAPTURE, timeout: 180_000 });
+  let clientChanged = !fs.existsSync(path.join(config, 'systemd/user/t3code-patched.service'));
+  const configure = () => {
+    const restoreEnv = cleanServiceEnv(base, version);
+    clientChanged ||= Boolean(restoreEnv);
+    try {
+      const restoreProviders = configureProviders(base, home, options);
+      return () => { restoreProviders?.(); restoreEnv?.(); };
+    } catch (error) { restoreEnv?.(); throw error; }
+  };
+  if (upstream) {
+    activateUpstream({ config, base, wrapper, launcher, version, current, stateFile, state,
+      ctl, cli, readCliVersion, configure, timeout: INSTALLER_TIMEOUT, capture: CAPTURE,
+      downloadInstaller: output => run('curl', [...CURL, '--location', '--max-time', '120',
+        '--max-filesize', '1048576', 'https://t3.codes/install.sh', '--output', output], { ...options, timeout: 125_000 }),
+      runInstaller: file => run('sh', [file], { ...options, timeout: INSTALLER_TIMEOUT }),
+    });
+    retireTestService(options);
+    console.log(`T3 Code ${version} (official stable) is configured.`);
+    return;
   }
   const entry = install(base, target,
     (url, output) => run('curl', [...CURL, '--location', '--output', output, url], { ...options, timeout: INSTALLER_TIMEOUT }),
@@ -194,7 +220,6 @@ function prepare(task, { platform = process.platform, env = process.env, execute
       if (run(process.execPath, [file, '--version'], { ...options, ...CAPTURE }).trim() !== 't3 v' + version)
         throw new Error('Community CLI version mismatch');
     });
-  const ctl = (...args) => run('systemctl', ['--user', ...args], { ...options, ...CAPTURE, timeout: 180_000 });
   const existingData = fs.existsSync(path.join(base, 'userdata'));
   const ready = () => {
     const deadline = Date.now() + 60000;
@@ -210,15 +235,7 @@ function prepare(task, { platform = process.platform, env = process.env, execute
     throw new Error('Check systemctl --user status t3code-patched.service: startup failed.');
   };
   const restart = () => { ctl('restart', 't3code-patched.service'); ready(); };
-  let clientChanged = !fs.existsSync(path.join(config, 'systemd/user/t3code-patched.service'));
-  activate({ config, base, wrapper, launcher, entry, ctl, ready, configure() {
-    const restoreEnv = cleanServiceEnv(base, version);
-    clientChanged ||= Boolean(restoreEnv);
-    try {
-      const restoreProviders = configureProviders(base, home, options);
-      return () => { restoreProviders?.(); restoreEnv?.(); };
-    } catch (error) { restoreEnv?.(); throw error; }
-  } });
+  activate({ config, base, wrapper, launcher, entry, ctl, ready, configure });
   retireTestService(options);
   const status = (allowMigration = false) => {
     const result = json(cli(['connect', 'status', '--json'], CAPTURE), 'T3 Connect status');
@@ -245,9 +262,9 @@ function prepare(task, { platform = process.platform, env = process.env, execute
   return { base, cli, link, status, restart };
 }
 
-export function setup(options) {
-  prepare('t3code:setup', options);
-  console.log('To link this machine, run mise run t3code:connect.');
+export function setup(options, { upstream = false } = {}) {
+  prepare('t3code:setup', options, { upstream });
+  if (!upstream) console.log('To link this machine, run mise run t3code:connect.');
 }
 
 export async function connect(options, { tailscale = false } = {}) {
@@ -298,11 +315,13 @@ export async function connect(options, { tailscale = false } = {}) {
 if (process.argv[1] && path.resolve(process.argv[1]) === fileURLToPath(import.meta.url)) {
   try {
     const [command, flag, ...extra] = process.argv.slice(2);
-    if (command === undefined) setup();
+    if (command === undefined || (command === '--upstream' && flag === undefined)) {
+      setup(undefined, { upstream: command === '--upstream' });
+    }
     else if (command === '--connect' && extra.length === 0 && (flag === undefined || flag === '--tailscale')) {
       await connect(undefined, { tailscale: flag === '--tailscale' });
     } else {
-      throw new Error('Usage: mise run t3code:setup or mise run t3code:connect [--tailscale]');
+      throw new Error('Usage: mise run t3code:setup [--upstream] or mise run t3code:connect [--tailscale]');
     }
   } catch (error) { console.error(error.message); process.exitCode = 1; }
 }

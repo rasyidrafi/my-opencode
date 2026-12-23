@@ -4,8 +4,26 @@ import path from 'node:path';
 const unit = 't3code-patched.service';
 const original = 't3code.service';
 const literal = value => '"' + value.replace(/[\\"]/g, '\\$&').replaceAll('%', '%%') + '"';
-const quote = value => literal(value).replaceAll('$', () => '$$');
+export const quote = value => literal(value).replaceAll('$', () => '$$');
 const shell = value => "'" + value.replaceAll("'", "'\\''") + "'";
+const launcherArgs = entry => ` ${shell(entry)} "$@"\n`;
+
+export function ownsCommunityLauncher(launcher, base, version) {
+  const stat = fs.lstatSync(launcher, { throwIfNoEntry: false });
+  if (!stat?.isFile() || stat.size > 4096 || !/^\d+\.\d+\.\d+-c\.\d+$/.test(version)) return false;
+  const suffix = launcherArgs(path.join(base, 'runtime/community', version, 'bin.mjs'));
+  const contents = fs.readFileSync(launcher, 'utf8');
+  // A Mise Node upgrade can change process.execPath since we wrote this launcher.
+  return contents.endsWith(suffix) && /^#!\/bin\/sh\nexec '(?:[^'\n]|'\\'')+'$/.test(contents.slice(0, -suffix.length));
+}
+
+export function checkServiceHome(file, base) {
+  if (!fs.existsSync(file)) return;
+  const declared = /^Environment="?T3CODE_HOME=(.+)$/m.exec(fs.readFileSync(file, 'utf8'))?.[1];
+  if (declared && declared.replace(/"$/, '').replaceAll('%%', '%').replace(/\\([\\"])/g, '$1') !== base) {
+    throw new Error(`T3 service uses a different data directory: ${file}`);
+  }
+}
 
 export function activate({ config, base, wrapper, launcher, entry, ctl, ready, configure }) {
   const dir = path.join(config, 'systemd/user');
@@ -13,11 +31,7 @@ export function activate({ config, base, wrapper, launcher, entry, ctl, ready, c
   const old = path.join(dir, original);
   if ([base, launcher, wrapper, entry].some(value => /[\r\n]/.test(value)))
     throw new Error('Invalid path in T3 service configuration');
-  if (fs.existsSync(old)) {
-    const declared = /^Environment="?T3CODE_HOME=(.+)$/m.exec(fs.readFileSync(old, 'utf8'))?.[1];
-    if (declared && declared.replace(/^"|"$/g, '').replaceAll('%%', '%') !== base)
-      throw new Error('Original T3 service uses a different data directory.');
-  }
+  checkServiceHome(old, base);
   const backup = [];
   const active = name => !['inactive', 'failed'].includes(ctl('show', name, '--property=ActiveState', '--value').trim());
   const wasActive = active(unit);
@@ -61,7 +75,7 @@ WantedBy=default.target
     if (wasActive) ctl('stop', unit);
     restore = configure();
     replace(file, contents, 0o600);
-    replace(launcher, '#!/bin/sh\nexec ' + [process.execPath, entry].map(shell).join(' ') + ' "$@"\n', 0o755);
+    replace(launcher, '#!/bin/sh\nexec ' + shell(process.execPath) + launcherArgs(entry), 0o755);
     ctl('daemon-reload');
     ctl('enable', unit);
     started = true;

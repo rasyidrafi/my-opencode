@@ -10,6 +10,8 @@ import { connect, setup } from '../dot_config/t3code/setup.mjs';
 
 const release = '0.1.17-c.1';
 const latest = 'https://api.github.com/repos/rasyidrafi/t3code-deployment/releases/latest';
+const officialLatest = 'https://github.com/pingdotgg/t3code/releases/latest';
+const officialInstaller = 'https://t3.codes/install.sh';
 const relay = 'https://relay.t3.codes';
 const unlinked = { desired: false, linked: false, authenticated: false, revoked: false, relayUrl: null };
 const linked = { desired: true, linked: true, authenticated: true, revoked: false, relayUrl: relay };
@@ -42,15 +44,17 @@ function machine(t, { customPaths = false } = {}) {
   const launcher = path.join(env.T3CODE_INSTALL_BIN_DIR || path.join(home, '.local/bin'), 't3');
   const wrapper = path.join(config, 't3code/service.sh');
   const override = path.join(config, 'systemd/user/t3code-patched.service');
+  const officialUnit = path.join(config, 'systemd/user/t3code.service');
+  const dropIn = officialUnit + '.d/secrets-loader.conf';
   const serviceEnv = path.join(base, 'service.env');
   const serviceState = path.join(base, 'runtime/service-state.json');
   const runtime = path.join(base, 'userdata/server-runtime.json');
   write(wrapper, fs.readFileSync(new URL('../dot_config/t3code/service.sh', import.meta.url)));
   const calls = [];
   const m = {
-    home, env, launcher, wrapper, override, serviceState, serviceEnv, runtime, base, calls,
+    home, env, launcher, wrapper, override, officialUnit, dropIn, serviceState, serviceEnv, runtime, base, calls,
     prefix: path.join(home, 'node'), settings: path.join(base, 'userdata/settings.json'),
-    release, target: release, links: [], activations: 0, legacy: false,
+    release, target: release, upstreamTarget: '0.1.17', links: [], activations: 0, legacy: false,
     setCli(version) { write(launcher, version); },
     activate(version) {
       write(runtime, JSON.stringify({ serverVersion: version, port: 3774, pid: 42 }));
@@ -61,6 +65,15 @@ function machine(t, { customPaths = false } = {}) {
   const execute = (command, args, options) => {
     if (command === 'mise') return success(m.prefix);
     if (command === 'curl') {
+      if (args.includes(officialLatest)) {
+        calls.push('official latest');
+        return success(JSON.stringify({ tag_name: 'v' + m.upstreamTarget }));
+      }
+      if (args.includes(officialInstaller)) {
+        calls.push('download installer');
+        write(args[args.indexOf('--output') + 1], '#!/bin/sh\n');
+        return success();
+      }
       if (args.includes(latest)) {
         calls.push('latest');
         return success(JSON.stringify({ tag_name: 'v' + m.target, assets: [{
@@ -82,12 +95,29 @@ function machine(t, { customPaths = false } = {}) {
       return success();
     }
     if (command === process.execPath) return success('t3 v' + fs.readFileSync(args[0], 'utf8'));
+    if (command === 'sh') {
+      calls.push('official installer');
+      assert.ok(fs.existsSync(args[0]));
+      assert.equal(options.env.T3CODE_VERSION, m.upstreamTarget);
+      assert.equal(options.env.T3CODE_INSTALL_BIN_DIR, customPaths ? path.dirname(launcher) : undefined);
+      assert.equal(options.env.T3CODE_HOME, base);
+      assert.equal(options.env.T3CODE_RELEASE_BASE_URL, undefined);
+      assert.equal(options.env.T3CODE_CHANNEL, 'stable');
+      if (m.installerResult) return m.installerResult;
+      assert.ok(!fs.existsSync(launcher), 'the official installer will not replace the community launcher');
+      m.installed = m.upstreamTarget;
+      m.setCli(m.installed);
+      return success();
+    }
     if (command === 'systemctl') {
       assert.equal(args[0], '--user');
       if (args[1] === 'show') {
         if (args.includes('--property=MainPID')) return success('42');
-        if (args.includes('--property=LoadState')) return success(m.legacy ? 'loaded' : 'not-found');
-        return success(fs.existsSync(path.join(config, 'systemd/user', args[2])) ? 'active' : 'inactive');
+        const present = args[2] === 't3-self-host-connect.service' ? m.legacy :
+          fs.existsSync(path.join(config, 'systemd/user', args[2]));
+        if (args.includes('--property=LoadState')) return success(present ? 'loaded' : 'not-found');
+        if (args.includes('--property=UnitFileState')) return success(present ? 'enabled' : '');
+        return success(present ? 'active' : 'inactive');
       }
       if (args.includes('t3-self-host-connect.service')) {
         calls.push('retire legacy');
@@ -107,6 +137,17 @@ function machine(t, { customPaths = false } = {}) {
     const op = args.slice(2).join(' ');
     calls.push(op);
     if (op === '--version') return success('t3 v' + (m.installed ?? release));
+    if (op === 'service install' || op === 'service restart') {
+      assert.match(fs.readFileSync(dropIn, 'utf8'), /^# Managed T3 Code service wrapper [a-f0-9]{64}\n/);
+      assert.ok(fs.readFileSync(dropIn, 'utf8').endsWith(`ExecStart=/bin/sh "${wrapper}" "${launcher}" __service-launcher\n`));
+      write(officialUnit, 'official unit');
+      write(serviceState, JSON.stringify({ activeVersion: m.upstreamTarget }));
+      if (m.upstreamInstallResult) return m.upstreamInstallResult;
+      return success();
+    }
+    if (op === 'status --json') return success(JSON.stringify({
+      service: { supported: true, installed: true, installedVersion: m.upstreamTarget },
+    }));
     if (op === 'connect status --json') {
       const status = m.links.shift() ?? unlinked;
       return typeof status === 'string' ? success(status) : success(JSON.stringify(status));
@@ -140,6 +181,80 @@ test('replaces the old service after verification and restarts a cached release'
   setup(m.options);
   assert.ok(!m.calls.includes('download'));
   assert.equal(m.activations, 2);
+});
+
+test('upstream replaces the community launcher and service, preserving data and restarting on rerun', t => {
+  const m = machine(t, { customPaths: true });
+  setup(m.options);
+  const data = path.join(m.base, 'userdata', 'session.sqlite');
+  write(data, 'shared session data');
+  m.calls.length = 0;
+  setup(m.options, { upstream: true });
+  assert.ok(m.calls.includes('official installer'));
+  assert.ok(!m.calls.includes('latest') && !m.calls.includes('download'));
+  assert.ok(m.calls.indexOf('stop t3code-patched.service') < m.calls.indexOf('service install'));
+  assert.ok(m.calls.includes('disable t3code-patched.service'));
+  assert.ok(!fs.existsSync(m.override));
+  assert.ok(fs.existsSync(m.officialUnit));
+  assert.equal(fs.readFileSync(m.launcher, 'utf8'), m.upstreamTarget);
+  assert.equal(fs.readFileSync(data, 'utf8'), 'shared session data');
+  assert.ok(!m.calls.includes('connect logout'));
+
+  const inode = fs.statSync(m.dropIn).ino;
+  m.calls.length = 0;
+  setup(m.options, { upstream: true });
+  assert.ok(m.calls.includes('service restart'));
+  assert.ok(!m.calls.includes('official installer'));
+  assert.equal(fs.statSync(m.dropIn).ino, inode);
+
+  setup(m.options);
+  assert.ok(fs.existsSync(m.override));
+  assert.ok(!fs.existsSync(m.officialUnit) && !fs.existsSync(m.dropIn));
+  assert.equal(fs.readFileSync(data, 'utf8'), 'shared session data');
+});
+
+test('failed upstream service install restores the community launcher and brings the patched unit back', t => {
+  const m = machine(t);
+  setup(m.options);
+  const oldLauncher = fs.readFileSync(m.launcher, 'utf8');
+  const oldEnv = 'T3CODE_RELAY_URL=https://old.example.test\n';
+  write(m.serviceEnv, oldEnv);
+  m.calls.length = 0;
+  m.upstreamInstallResult = fail;
+  assert.throws(() => setup(m.options, { upstream: true }), /service install.*failed/);
+  assert.ok(fs.existsSync(m.override));
+  assert.ok(!fs.existsSync(m.officialUnit) && !fs.existsSync(m.dropIn));
+  assert.ok(!fs.existsSync(m.serviceState));
+  assert.equal(fs.readFileSync(m.launcher, 'utf8'), oldLauncher);
+  assert.equal(fs.readFileSync(m.serviceEnv, 'utf8'), oldEnv);
+  assert.ok(m.calls.indexOf('stop t3code.service') < m.calls.indexOf('start t3code-patched.service'));
+  assert.ok(m.calls.includes('enable t3code-patched.service'));
+});
+
+test('failed official installer restores the launcher without stopping the patched service', t => {
+  const m = machine(t);
+  setup(m.options);
+  const oldLauncher = fs.readFileSync(m.launcher, 'utf8');
+  m.calls.length = 0;
+  m.installerResult = fail;
+  assert.throws(() => setup(m.options, { upstream: true }), /install\.sh.*failed/);
+  assert.equal(fs.readFileSync(m.launcher, 'utf8'), oldLauncher);
+  assert.ok(fs.existsSync(m.override));
+  assert.ok(!m.calls.includes('stop t3code-patched.service') && !m.calls.includes('service install'));
+});
+
+test('upstream supports fresh installs and rejects older official release trains before touching the service', t => {
+  const m = machine(t);
+  m.upstreamTarget = '0.1.16';
+  setup(m.options, { upstream: true });
+  assert.ok(!m.calls.includes('stop t3code-patched.service'));
+  assert.ok(fs.existsSync(m.officialUnit));
+
+  setup(m.options);
+  m.calls.length = 0;
+  assert.throws(() => setup(m.options, { upstream: true }), /downgrade.*0\.1\.17-c\.1.*0\.1\.16/);
+  assert.deepEqual(m.calls, ['official latest']);
+  assert.ok(fs.existsSync(m.override));
 });
 
 function installProvider(m, bin) {
@@ -346,7 +461,8 @@ test('Tailscale mode pairs the managed service directly without changing a relay
 
 test('CLI rejects invalid combinations rather than starting a setup or sign-in', () => {
   const script = new URL('../dot_config/t3code/setup.mjs', import.meta.url);
-  for (const args of [['--tailscale'], ['--connect', '--unknown'], ['--connect', '--tailscale', '--tailscale']]) {
+  for (const args of [['--tailscale'], ['--upstream', '--tailscale'], ['--upstream', '--upstream'],
+    ['--connect', '--upstream'], ['--connect', '--unknown'], ['--connect', '--tailscale', '--tailscale']]) {
     const result = spawnSync(process.execPath, [fileURLToPath(script), ...args], { encoding: 'utf8' });
     assert.equal(result.status, 1, result.stderr);
     assert.match(result.stderr, /Usage: mise run t3code:setup/);
