@@ -94,7 +94,20 @@ function machine(t, { customPaths = false } = {}) {
       write(path.join(args.at(-1), 'bin.mjs'), m.target);
       return success();
     }
-    if (command === process.execPath) return success('t3 v' + fs.readFileSync(args[0], 'utf8'));
+    const preflight = (parameters, version) => {
+      const [, flag, database, protocol, value] = parameters;
+      assert.deepEqual([flag, protocol, value], ['--database-path', '--launcher-protocol', '4']);
+      calls.push('preflight ' + version);
+      const blocked = m.blockedMigrations && database === path.join(base, 'userdata/statev2.sqlite');
+      return success(JSON.stringify(blocked
+        ? { version, status: 'blocked', reason: m.blockedMigrations }
+        : { version, status: 'ready', launcherProtocol: 4 }));
+    };
+    if (command === process.execPath) {
+      const version = fs.readFileSync(args[0], 'utf8');
+      if (args[1] === '__service-preflight') return preflight(args.slice(1), version);
+      return success('t3 v' + version);
+    }
     if (command === 'sh') {
       calls.push('official installer');
       assert.ok(fs.existsSync(args[0]));
@@ -137,6 +150,7 @@ function machine(t, { customPaths = false } = {}) {
     const op = args.slice(2).join(' ');
     calls.push(op);
     if (op === '--version') return success('t3 v' + (m.installed ?? release));
+    if (args[2] === '__service-preflight') return preflight(args.slice(2), m.installed);
     if (op === 'service install' || op === 'service restart') {
       assert.match(fs.readFileSync(dropIn, 'utf8'), /^# Managed T3 Code service wrapper [a-f0-9]{64}\n/);
       assert.ok(fs.readFileSync(dropIn, 'utf8').endsWith(`ExecStart=/bin/sh "${wrapper}" "${launcher}" __service-launcher\n`));
@@ -211,6 +225,78 @@ test('upstream replaces the community launcher and service, preserving data and 
   assert.ok(fs.existsSync(m.override));
   assert.ok(!fs.existsSync(m.officialUnit) && !fs.existsSync(m.dropIn));
   assert.equal(fs.readFileSync(data, 'utf8'), 'shared session data');
+});
+
+const migration179 = 'This T3 Code build does not support database migration 179_ContextHandoffWindowIndex. Its latest migration is 164.';
+
+for (const upstream of [false, true]) {
+  test(`stable-based ${upstream ? 'upstream' : 'community'} archives the c.1 database, WAL and legacy database`, t => {
+    const m = machine(t);
+    setup(m.options);
+    const userdata = path.join(m.base, 'userdata');
+    const database = path.join(userdata, 'statev2.sqlite');
+    write(database, 'advanced database');
+    write(database + '-wal', 'matching WAL');
+    write(path.join(userdata, 'state.sqlite'), 'legacy database');
+    m.blockedMigrations = migration179;
+    m.calls.length = 0;
+    m.target = '0.1.17-c.2';
+    setup(m.options, { upstream });
+    const archive = fs.readdirSync(userdata).find(name => name.startsWith('db-before-stable-'));
+    assert.equal(fs.readFileSync(path.join(userdata, archive, 'statev2.sqlite'), 'utf8'), 'advanced database');
+    assert.equal(fs.readFileSync(path.join(userdata, archive, 'statev2.sqlite-wal'), 'utf8'), 'matching WAL');
+    assert.equal(fs.readFileSync(path.join(userdata, archive, 'state.sqlite'), 'utf8'), 'legacy database');
+    assert.equal(fs.existsSync(database), false, 'the target service will create a new database');
+    assert.ok(fs.existsSync(m.settings), 'settings and the data home stay in place');
+    assert.ok(m.calls.findIndex(op => op.startsWith('preflight ')) < m.calls.indexOf('stop t3code-patched.service'));
+  });
+}
+
+test('explicit stable SQLite backup is restored in place and failed startup restores the pre-switch database', t => {
+  const m = machine(t);
+  setup(m.options);
+  const userdata = path.join(m.base, 'userdata');
+  const database = path.join(userdata, 'statev2.sqlite');
+  write(database, 'advanced database');
+  write(database + '-wal', 'matching WAL');
+  m.env.T3CODE_DB_RESTORE = path.join(m.home, 'stable.sqlite');
+  write(m.env.T3CODE_DB_RESTORE, 'stable backup');
+  m.blockedMigrations = migration179;
+  m.target = '0.1.17-c.2';
+  m.serviceInstall = () => {
+    assert.equal(fs.readFileSync(database, 'utf8'), 'stable backup');
+    assert.ok(!fs.existsSync(database + '-wal'));
+    return fail;
+  };
+  assert.throws(() => setup(m.options), /restart .*failed/);
+  assert.equal(fs.readFileSync(database, 'utf8'), 'advanced database');
+  assert.equal(fs.readFileSync(database + '-wal', 'utf8'), 'matching WAL');
+  assert.ok(!fs.readdirSync(userdata).some(name => name.startsWith('db-before-stable-')));
+});
+
+test('a preflight failure unrelated to the c.1 downgrade does not stop the service or change its database', t => {
+  const m = machine(t);
+  setup(m.options);
+  const database = path.join(m.base, 'userdata/statev2.sqlite');
+  write(database, 'leave intact');
+  m.blockedMigrations = 'Could not read this database.';
+  m.calls.length = 0;
+  assert.throws(() => setup(m.options, { upstream: true }), /Could not read this database.*No service was stopped/);
+  assert.ok(!m.calls.includes('stop t3code-patched.service'));
+  assert.equal(fs.readFileSync(database, 'utf8'), 'leave intact');
+});
+
+test('connect does not archive an incompatible c.1 database', async t => {
+  const m = machine(t);
+  setup(m.options);
+  const database = path.join(m.base, 'userdata/statev2.sqlite');
+  write(database, 'leave intact');
+  m.target = '0.1.17-c.2';
+  m.blockedMigrations = migration179;
+  m.calls.length = 0;
+  await assert.rejects(connect(m.options, { tailscale: true }), /Run mise run t3code:setup to recover/);
+  assert.ok(!m.calls.includes('stop t3code-patched.service'));
+  assert.equal(fs.readFileSync(database, 'utf8'), 'leave intact');
 });
 
 test('failed upstream service install restores the community launcher and brings the patched unit back', t => {

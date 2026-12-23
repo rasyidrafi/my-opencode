@@ -9,7 +9,7 @@ const official = 't3code.service';
 const patched = 't3code-patched.service';
 
 export function activateUpstream({ config, base, wrapper, launcher, version, current, stateFile, state,
-  ctl, cli, readCliVersion, downloadInstaller, runInstaller, configure, timeout, capture }) {
+  ctl, cli, readCliVersion, downloadInstaller, runInstaller, configure, checkDatabase, timeout, capture }) {
   const dir = path.join(config, 'systemd/user');
   const officialFile = path.join(dir, official);
   const patchedFile = path.join(dir, patched);
@@ -39,6 +39,7 @@ ExecStart=/bin/sh ${quote(wrapper)} ${quote(launcher)} __service-launcher
   const property = (unit, name) => ctl('show', unit, `--property=${name}`, '--value').trim();
   const running = unit => !['inactive', 'failed'].includes(property(unit, 'ActiveState'));
   let stoppedPatched = false;
+  let stoppedOfficial = false;
   let disabledPatched = false;
   let officialAttempt = false;
   let officialRunning, officialEnabled;
@@ -54,6 +55,7 @@ ExecStart=/bin/sh ${quote(wrapper)} ${quote(launcher)} __service-launcher
         throw new Error(`Official installer did not select T3 Code ${version}.`);
       }
     }
+    const recoverDatabase = checkDatabase(args => cli(args, { ...capture, timeout: 180_000 }));
     officialRunning = running(official);
     officialEnabled = property(official, 'UnitFileState') === 'enabled';
     if (running(patched)) {
@@ -64,7 +66,12 @@ ExecStart=/bin/sh ${quote(wrapper)} ${quote(launcher)} __service-launcher
       ctl('disable', patched);
       disabledPatched = true;
     }
+    if (recoverDatabase && officialRunning) {
+      ctl('stop', official);
+      stoppedOfficial = true;
+    }
     rollback.push(configure());
+    if (recoverDatabase) rollback.push(recoverDatabase());
     if (!fs.existsSync(dropIn) || fs.readFileSync(dropIn, 'utf8') !== desired) {
       remember(dropIn);
       writeAtomic(dropIn, desired);
@@ -91,7 +98,7 @@ ExecStart=/bin/sh ${quote(wrapper)} ${quote(launcher)} __service-launcher
     }
     for (const undo of rollback.reverse()) undo();
     ctl('daemon-reload');
-    if (officialAttempt && officialRunning) ctl('start', official);
+    if ((officialAttempt || stoppedOfficial) && officialRunning) ctl('start', official);
     if (disabledPatched) ctl('enable', patched);
     if (stoppedPatched) ctl('start', patched);
     throw error;

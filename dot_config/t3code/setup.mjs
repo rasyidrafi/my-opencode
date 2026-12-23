@@ -2,6 +2,7 @@ import { spawnSync } from 'node:child_process';
 import { activate } from './service.mjs';
 import { release, install, checkVersion, officialRelease } from './release.mjs';
 import { activateUpstream } from './upstream.mjs';
+import { prepareDatabase } from './database.mjs';
 import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
@@ -193,6 +194,8 @@ function prepare(task, { platform = process.platform, env = process.env, execute
   const current = fs.existsSync(launcher) ? readCliVersion() : undefined;
   if (current !== undefined) checkVersion(current, version, launcher);
   const ctl = (...args) => run('systemctl', ['--user', ...args], { ...options, ...CAPTURE, timeout: 180_000 });
+  const checkDatabase = invoke => prepareDatabase({ base, version, sources: [runtime.serverVersion, current],
+    recover: task === 't3code:setup', backup: env.T3CODE_DB_RESTORE, invoke });
   let clientChanged = !fs.existsSync(path.join(config, 'systemd/user/t3code-patched.service'));
   const configure = () => {
     const restoreEnv = cleanServiceEnv(base, version);
@@ -204,7 +207,7 @@ function prepare(task, { platform = process.platform, env = process.env, execute
   };
   if (upstream) {
     activateUpstream({ config, base, wrapper, launcher, version, current, stateFile, state,
-      ctl, cli, readCliVersion, configure, timeout: INSTALLER_TIMEOUT, capture: CAPTURE,
+      ctl, cli, readCliVersion, configure, checkDatabase, timeout: INSTALLER_TIMEOUT, capture: CAPTURE,
       downloadInstaller: output => run('curl', [...CURL, '--location', '--max-time', '120',
         '--max-filesize', '1048576', 'https://t3.codes/install.sh', '--output', output], { ...options, timeout: 125_000 }),
       runInstaller: file => run('sh', [file], { ...options, timeout: INSTALLER_TIMEOUT }),
@@ -220,6 +223,8 @@ function prepare(task, { platform = process.platform, env = process.env, execute
       if (run(process.execPath, [file, '--version'], { ...options, ...CAPTURE }).trim() !== 't3 v' + version)
         throw new Error('Community CLI version mismatch');
     });
+  const recoverDatabase = checkDatabase(args => run(process.execPath, [entry, ...args],
+    { ...options, ...CAPTURE, timeout: 180_000 }));
   const existingData = fs.existsSync(path.join(base, 'userdata'));
   const ready = () => {
     const deadline = Date.now() + 60000;
@@ -235,7 +240,13 @@ function prepare(task, { platform = process.platform, env = process.env, execute
     throw new Error('Check systemctl --user status t3code-patched.service: startup failed.');
   };
   const restart = () => { ctl('restart', 't3code-patched.service'); ready(); };
-  activate({ config, base, wrapper, launcher, entry, ctl, ready, configure });
+  activate({ config, base, wrapper, launcher, entry, ctl, ready, configure() {
+    const undoConfig = configure();
+    try {
+      const undoDatabase = recoverDatabase?.();
+      return () => { undoDatabase?.(); undoConfig(); };
+    } catch (error) { undoConfig(); throw error; }
+  } });
   retireTestService(options);
   const status = (allowMigration = false) => {
     const result = json(cli(['connect', 'status', '--json'], CAPTURE), 'T3 Connect status');
