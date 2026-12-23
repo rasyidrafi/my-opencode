@@ -29,8 +29,6 @@
 .agents/skills/simulator-hub
 .agents/skills/communication-style/SKILL.md
 workspace/custom-skills/communication-style
-.agents/skills/t3code-delegation/SKILL.md
-workspace/custom-skills/t3code-delegation
 .agents/skills/classification
 workspace/custom-skills/classification
 .agents/skills/delegation

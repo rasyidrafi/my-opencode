@@ -105,7 +105,7 @@ test('chezmoi retires the OpenCode coding-workflow and delegation skills', t => 
   assert.equal(fs.existsSync(path.join(home, '.config/opencode/skills/delegation-rule')), false);
 });
 
-test('chezmoi removes the delegation skill and workspace symlink', t => {
+test('chezmoi restores t3code-delegation but retires the generic delegation skill', t => {
   const { applyAll, home } = fixture(t);
   const legacy = path.join(home, '.agents/skills/t3code-delegation');
   const target = path.join(home, '.agents/skills/delegation');
@@ -121,10 +121,10 @@ test('chezmoi removes the delegation skill and workspace symlink', t => {
 
   for (let i = 0; i < 2; i++) {
     applyAll();
-    assert.equal(fs.existsSync(path.join(legacy, 'SKILL.md')), false);
+    assert.match(fs.readFileSync(path.join(legacy, 'SKILL.md'), 'utf8'), /^name: t3code-delegation$/m);
     assert.equal(fs.readFileSync(path.join(legacy, 'local.txt'), 'utf8'), 'keep');
     assert.equal(fs.existsSync(path.join(target, 'SKILL.md')), false);
-    assert.throws(() => fs.lstatSync(path.join(workspace, 't3code-delegation')), { code: 'ENOENT' });
+    assert.equal(fs.readlinkSync(path.join(workspace, 't3code-delegation')), legacy);
     assert.throws(() => fs.lstatSync(path.join(workspace, 'delegation')), { code: 'ENOENT' });
     assert.equal(fs.existsSync(path.join(repository, 'dot_agents/skills/delegation/SKILL.md')), false);
     assert.equal(fs.existsSync(path.join(repository, 'workspace/custom-skills/symlink_delegation.tmpl')), false);
