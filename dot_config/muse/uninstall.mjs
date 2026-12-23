@@ -3,10 +3,11 @@ import os from 'node:os';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { requireTaskPlatform } from '../my-opencode/platform.mjs';
+import { unlinkManagedProvider } from '../t3code/managed-providers.mjs';
 
 export function uninstall({ env = process.env, platform = process.platform, log = console.log } = {}) {
   requireTaskPlatform('muse:uninstall', ['linux'], platform, env);
-  const home = env.HOME || os.homedir();
+  const home = path.resolve(env.HOME || os.homedir());
   const bin = path.join(home, '.local', 'bin');
   const names = fs.existsSync(bin) ? fs.readdirSync(bin) : [];
   for (const name of names) {
@@ -34,6 +35,9 @@ export function uninstall({ env = process.env, platform = process.platform, log 
         }
       }
     } else fs.rmSync(dir, { recursive: true, force: true });
+  }
+  if (unlinkManagedProvider('muse', { home, env, matchesBinary: binary => binary === path.join(bin, 'muse') })) {
+    log('Removed the linked Muse provider from T3 Code.');
   }
   log('Muse Code and its local data have been removed.');
 }

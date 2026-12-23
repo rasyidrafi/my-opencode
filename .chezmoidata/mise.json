@@ -247,7 +247,7 @@
       },
       {
         "name": "muse:uninstall",
-        "description": "Remove Muse Code and its local data",
+        "description": "Remove Muse Code and its local data, and unlink its managed T3 Code provider",
         "script": "muse/uninstall.mjs",
         "args": "",
         "platforms": [
@@ -424,7 +424,7 @@
       },
       {
         "name": "codex:uninstall",
-        "description": "Uninstall Codex and delete its local configuration, credentials, sessions, threads and app data",
+        "description": "Uninstall Codex, delete its local data, and unlink its managed T3 Code provider",
         "script": "codex/uninstall.mjs",
         "args": "",
         "platforms": [
@@ -433,8 +433,17 @@
       },
       {
         "name": "pi:setup",
-        "description": "Install or update the Pi coding agent and apply its managed settings and RawRoute extension",
+        "description": "Install or update Pi, install its GPT patch package, and apply managed RawRoute settings",
         "script": "pi/setup.mjs",
+        "args": "",
+        "platforms": [
+          "linux"
+        ]
+      },
+      {
+        "name": "pi:uninstall",
+        "description": "Uninstall Pi, delete its default agent data, and unlink its managed T3 Code provider",
+        "script": "pi/uninstall.mjs",
         "args": "",
         "platforms": [
           "linux"

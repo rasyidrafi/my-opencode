@@ -26,6 +26,14 @@ test('stops daemon and uninstalls all discovered Node packages and local data', 
   put('.local/share/codex/a');
   put('.local/state/codex/a');
   put('.config/other/keep');
+  const custom = { driver: 'codex', enabled: true, config: { setupMode: 'managed' } };
+  const settings = put('.t3/userdata/settings.json', JSON.stringify({
+    providerInstances: {
+      codex: { driver: 'codex', enabled: true, config: { setupMode: 'existing', binaryPath: path.join(prefixes[0], 'bin/codex'), homePath: path.join(home, '.codex'), customModels: [] } },
+      custom,
+    },
+    projectSettingsOverrides: { project: { providerInstances: { codex: { enabled: true }, custom: { enabled: true } } } },
+  }));
   const calls = [];
   const execute = (cmd, args, options) => {
     calls.push([cmd, args, options.env]);
@@ -39,7 +47,13 @@ test('stops daemon and uninstalls all discovered Node packages and local data', 
   assert.equal(calls.filter(([, args]) => args.includes('uninstall')).length, 2);
   for (const item of ['.codex', 'custom-codex', '.cache/codex', '.config/codex', '.local/share/codex', '.local/state/codex']) assert.equal(fs.existsSync(path.join(home, item)), false);
   assert.equal(fs.existsSync(path.join(home, '.config/other/keep')), true);
+  const updated = fs.readFileSync(settings, 'utf8');
+  assert.deepEqual(JSON.parse(updated), {
+    providerInstances: { codex: { driver: 'codex', enabled: false, config: {} }, custom },
+    projectSettingsOverrides: { project: { providerInstances: { custom: { enabled: true } } } },
+  });
   uninstall(options);
+  assert.equal(fs.readFileSync(settings, 'utf8'), updated);
 });
 
 test('refuses unsafe CODEX_HOME and does not remove files', t => {

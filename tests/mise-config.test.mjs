@@ -25,6 +25,9 @@ test('Linux catalog renders all configured tools and tasks, excluding Codex from
   assert.ok(!catalog.tools.some(tool => tool.package.includes('codex')));
   assert.equal(catalog.tasks.find(task => task.name === 'codex:setup').script, 'codex/setup.mjs');
   assert.equal(catalog.tasks.find(task => task.name === 'pi:setup').script, 'pi/setup.mjs');
+  for (const app of ['codex', 'muse', 'pi']) {
+    assert.equal(catalog.tasks.find(task => task.name === `${app}:uninstall`).script, `${app}/uninstall.mjs`);
+  }
 });
 for (const [platform, env] of [['windows', {}], ['android', {}], ['linux', { TERMUX_VERSION: '1' }], ['linux', { PREFIX: '/data/data/com.termux/files/usr' }]]) {
   test(`Mise exposes no tools or tasks on unsupported ${platform} ${JSON.stringify(env)}`, { skip: !available }, () => {

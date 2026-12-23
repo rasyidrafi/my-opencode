@@ -1,0 +1,12 @@
+{{- /* chezmoi:modify-template */ -}}
+{{- $settings := dict -}}
+{{- if ne (trim .chezmoi.stdin) "" -}}
+  {{- $settings = fromJson .chezmoi.stdin -}}
+{{- end -}}
+{{- $settings = setValueAtPath "applyPatchAddMode" "gpt-only" $settings -}}
+{{- $settings = setValueAtPath "applyPatchFreeform" false $settings -}}
+{{- /* The companion extension swaps edit/write only while Codex is available. */ -}}
+{{- $settings = setValueAtPath "disableEdit" false $settings -}}
+{{- $settings = setValueAtPath "disableWrite" false $settings -}}
+{{- $settings = setValueAtPath "disableRead" "off" $settings -}}
+{{ $settings | toPrettyJson }}

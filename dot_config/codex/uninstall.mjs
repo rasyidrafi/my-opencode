@@ -4,6 +4,8 @@ import path from 'node:path';
 import { spawnSync } from 'node:child_process';
 import { fileURLToPath } from 'node:url';
 import { requireTaskPlatform } from '../my-opencode/platform.mjs';
+import { findNpmInstalls, uninstallNpmInstalls } from '../my-opencode/npm-uninstall.mjs';
+import { unlinkManagedProvider } from '../t3code/managed-providers.mjs';
 
 function run(command, args, env, execute, options = {}) {
   const result = execute(command, args, { env, stdio: 'inherit', ...options });
@@ -23,19 +25,9 @@ export function uninstall({ platform = process.platform, env = process.env, exec
   }
 
   const dataHome = path.resolve(env.XDG_DATA_HOME || path.join(home, '.local/share'));
-  const nodeInstalls = path.join(dataHome, 'mise/installs/node');
-  const prefixes = new Set();
-  const query = execute('mise', ['exec', '--', 'npm', 'prefix', '-g'], { env, encoding: 'utf8' });
-  if (!query.error && query.status === 0 && query.stdout?.trim()) prefixes.add(path.resolve(query.stdout.trim()));
-  if (fs.existsSync(nodeInstalls)) {
-    for (const entry of fs.readdirSync(nodeInstalls, { withFileTypes: true })) {
-      if (entry.isDirectory()) prefixes.add(path.join(nodeInstalls, entry.name));
-    }
-  }
-  const installed = [...new Set([...prefixes]
-    .filter(prefix => fs.existsSync(path.join(prefix, 'lib/node_modules/@openai/codex')))
-    .map(prefix => fs.realpathSync(prefix)))];
-  const binaries = installed.map(prefix => path.join(prefix, 'bin/codex')).filter(file => fs.existsSync(file));
+  const name = '@openai/codex';
+  const { prefixes, matchesBinary } = findNpmInstalls({ home, env, execute, name, bin: 'codex' });
+  const binaries = prefixes.map(prefix => path.join(prefix, 'bin/codex')).filter(file => fs.existsSync(file));
   // The daemon also retains its own CLI even if the npm package was removed.
   for (const base of new Set([codexHome, defaultHome])) {
     const releases = path.join(base, 'packages/app-server-daemon/releases');
@@ -51,13 +43,7 @@ export function uninstall({ platform = process.platform, env = process.env, exec
     }
   }
 
-  for (const prefix of installed) {
-    const node = path.join(prefix, 'bin/node');
-    const npm = path.join(prefix, 'lib/node_modules/npm/bin/npm-cli.js');
-    if (!fs.existsSync(node) || !fs.existsSync(npm)) throw new Error(`Cannot uninstall Codex from ${prefix}: Node or npm is missing.`);
-    run(node, [npm, 'uninstall', '-g', '--prefix', prefix, '@openai/codex'], env, execute);
-    if (fs.existsSync(path.join(prefix, 'lib/node_modules/@openai/codex'))) throw new Error(`Codex package remains installed in ${prefix}.`);
-  }
+  uninstallNpmInstalls({ prefixes, name, env, execute });
   for (const directory of new Set([
     codexHome, defaultHome,
     path.join(path.resolve(env.XDG_CONFIG_HOME || path.join(home, '.config')), 'codex'),
@@ -65,6 +51,7 @@ export function uninstall({ platform = process.platform, env = process.env, exec
     path.join(path.resolve(env.XDG_CACHE_HOME || path.join(home, '.cache')), 'codex'),
     path.join(path.resolve(env.XDG_STATE_HOME || path.join(home, '.local/state')), 'codex'),
   ])) fs.rmSync(directory, { recursive: true, force: true });
+  if (unlinkManagedProvider('codex', { home, env, matchesBinary })) log('Disabled the linked Codex provider in T3 Code.');
   log('Codex uninstalled; local configuration, credentials, sessions, threads and app data removed.');
 }
 

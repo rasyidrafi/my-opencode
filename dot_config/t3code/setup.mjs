@@ -8,6 +8,7 @@ import { fileURLToPath } from 'node:url';
 import { isDeepStrictEqual, parseEnv } from 'node:util';
 import { requireTaskPlatform } from '../my-opencode/platform.mjs';
 import { npmGlobalPrefix, readInstalled } from '../my-opencode/npm-package.mjs';
+import { writeAtomic } from './managed-providers.mjs';
 
 const OFFICIAL_RELAY = 'https://relay.t3.codes';
 const OVERRIDES = ['T3CODE_HOSTED_APP_URL', 'T3CODE_RELAY_URL', 'T3CODE_RELEASE_BASE_URL',
@@ -95,20 +96,6 @@ function installCli({ env, execute }) {
 function systemdArgument(value) {
   return '"' + value.replaceAll('\\', '\\\\').replaceAll('"', '\\"')
     .replaceAll('%', '%%').replaceAll('$', '$$') + '"';
-}
-
-function writeAtomic(file, contents) {
-  const target = fs.existsSync(file) ? fs.realpathSync(file) : file;
-  const directory = path.dirname(target);
-  fs.mkdirSync(directory, { recursive: true });
-  const temporary = fs.mkdtempSync(path.join(directory, '.setup-'));
-  try {
-    const next = path.join(temporary, path.basename(target));
-    fs.writeFileSync(next, contents, { mode: 0o600 });
-    fs.renameSync(next, target);
-  } finally {
-    fs.rmSync(temporary, { recursive: true, force: true });
-  }
 }
 
 // The T3 launcher applies service.env *after* the wrapper. Remove stale client

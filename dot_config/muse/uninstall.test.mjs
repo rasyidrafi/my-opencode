@@ -17,9 +17,19 @@ test('removes Muse installation and data, preserves unrelated files, and is repe
     fs.mkdirSync(path.dirname(target), { recursive: true });
     fs.writeFileSync(target, 'data');
   }
-  const options = { env: { HOME: home, XDG_CONFIG_HOME: path.join(home, 'custom-config') }, platform: 'linux', log() {} };
+  const t3Home = path.join(home, 'custom-t3');
+  const settings = path.join(t3Home, 'userdata/settings.json');
+  fs.mkdirSync(path.dirname(settings), { recursive: true });
+  const anotherMuse = { driver: 'muse', config: { binaryPath: path.join(home, 'other/muse') } };
+  fs.writeFileSync(settings, JSON.stringify({ theme: 'dark', providerInstances: {
+    muse: { driver: 'muse', enabled: true, config: { binaryPath: path.join(home, '.local/bin/muse'), customModels: [] } },
+    anotherMuse,
+  } }));
+  const options = { env: { HOME: home, XDG_CONFIG_HOME: path.join(home, 'custom-config'), T3CODE_HOME: t3Home }, platform: 'linux', log() {} };
   uninstall(options);
   uninstall(options);
+  assert.deepEqual(JSON.parse(fs.readFileSync(settings, 'utf8')), { theme: 'dark', providerInstances: { anotherMuse } });
+  assert.equal(fs.existsSync(path.join(home, '.t3')), false);
   for (const script of scripts) assert.equal(fs.existsSync(path.join(home, script)), true, script);
   for (const file of files) assert.equal(fs.existsSync(path.join(home, file)), false, file);
   assert.equal(fs.existsSync(path.join(home, '.local/bin/unrelated')), true);
