@@ -5,8 +5,8 @@ import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { requireTaskPlatform } from '../my-opencode/platform.mjs';
 
-const UNITS = ['t3code.service', 't3-self-host-connect.service'];
-const T3_PROXY = 'http://127.0.0.1:3773';
+const UNITS = ['t3code-patched.service', 't3code.service', 't3-self-host-connect.service'];
+const T3_PROXIES = ['http://127.0.0.1:3773', 'http://127.0.0.1:3774'];
 const CAPTURE = { stdio: ['ignore', 'pipe', 'inherit'], encoding: 'utf8' };
 
 function run(command, args, { execute, env, timeout = 35_000, ...options }) {
@@ -102,7 +102,7 @@ function findTailscaleRoute(config) {
     if (state.TCP?.['443']?.HTTPS !== true) continue;
     for (const [host, route] of Object.entries(state.Web)) {
       if (typeof host === 'string' && host.endsWith(':443') &&
-          route?.Handlers?.['/']?.Proxy === T3_PROXY) {
+          T3_PROXIES.includes(route?.Handlers?.['/']?.Proxy)) {
         matches.push({ host, state, service });
       }
     }

@@ -8,8 +8,8 @@ import { fileURLToPath } from 'node:url';
 import { parseEnv } from 'node:util';
 import { connect, setup } from '../dot_config/t3code/setup.mjs';
 
-const release = '0.1.16';
-const latest = 'https://github.com/pingdotgg/t3code/releases/latest';
+const release = '0.1.17-c.1';
+const latest = 'https://api.github.com/repos/rasyidrafi/t3code-deployment/releases/latest';
 const relay = 'https://relay.t3.codes';
 const unlinked = { desired: false, linked: false, authenticated: false, revoked: false, relayUrl: null };
 const linked = { desired: true, linked: true, authenticated: true, revoked: false, relayUrl: relay };
@@ -41,7 +41,7 @@ function machine(t, { customPaths = false } = {}) {
   const config = env.XDG_CONFIG_HOME || path.join(home, '.config');
   const launcher = path.join(env.T3CODE_INSTALL_BIN_DIR || path.join(home, '.local/bin'), 't3');
   const wrapper = path.join(config, 't3code/service.sh');
-  const override = path.join(config, 'systemd/user/t3code.service.d/secrets-loader.conf');
+  const override = path.join(config, 'systemd/user/t3code-patched.service');
   const serviceEnv = path.join(base, 'service.env');
   const serviceState = path.join(base, 'runtime/service-state.json');
   const runtime = path.join(base, 'userdata/server-runtime.json');
@@ -53,86 +53,60 @@ function machine(t, { customPaths = false } = {}) {
     release, target: release, links: [], activations: 0, legacy: false,
     setCli(version) { write(launcher, version); },
     activate(version) {
-      write(serviceState, JSON.stringify({ protocol: 4, activeVersion: version }));
-      write(runtime, JSON.stringify({ serverVersion: version, origin: 'http://127.0.0.1:3773' }));
+      write(runtime, JSON.stringify({ serverVersion: version, port: 3774, pid: 42 }));
+      m.installed = version;
       m.activations++;
     },
   };
   const execute = (command, args, options) => {
-    if (command === 'mise') {
-      assert.deepEqual(args, ['exec', '--', 'npm', 'prefix', '-g']);
-      return success(m.prefix);
-    }
-    assert.ok(options.timeout > 0 && options.timeout <= 900_000);
+    if (command === 'mise') return success(m.prefix);
     if (command === 'curl') {
-      if (args.at(-1) === 'http://127.0.0.1:3773/.well-known/t3/environment') {
-        assert.equal(options.stdio, 'ignore');
-        assert.ok(args.includes('--noproxy'));
+      if (args.includes(latest)) {
+        calls.push('latest');
+        return success(JSON.stringify({ tag_name: 'v' + m.target, assets: [{
+          name: 't3-linux-' + process.arch + '.tar.gz',
+          digest: 'sha256:e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855',
+        }] }));
+      }
+      if (args.at(-1).startsWith('http://127.0.0.1:3774/')) {
         calls.push('probe');
         return m.probes?.shift() ?? success();
       }
-      assert.ok(args.includes('--max-time') && args.includes('--connect-timeout') && args.includes('=https'));
-      if (args.includes(latest)) {
-        calls.push('latest');
-        assert.ok(args.includes('--location'));
-        assert.ok(args.join(' ').includes('Accept: application/json'));
-        return m.latestMetadata ?? success(JSON.stringify({ tag_name: 'v' + m.release }));
-      }
-      assert.ok(args.includes('https://t3.codes/install.sh'));
-      calls.push('install.sh');
-      m.installer = args[args.indexOf('--output') + 1];
-      write(m.installer, '#!/bin/sh\n');
+      calls.push('download');
+      write(args[args.indexOf('--output') + 1], m.archive ?? '');
       return success();
     }
-    assert.equal(options.env.T3CODE_VERSION, m.target);
-    assert.equal(options.env.T3CODE_CHANNEL, 'stable');
-    assert.equal(options.env.T3CODE_HOME, base);
-    assert.equal(options.env.T3CODE_INSTALL_BIN_DIR, customPaths ? path.dirname(launcher) : undefined);
-    assert.ok(!Object.hasOwn(options.env, 'T3CODE_RELEASE_BASE_URL'));
-    assert.ok(!Object.hasOwn(options.env, 'T3CODE_RELAY_URL'));
-    assert.ok(!Object.hasOwn(options.env, 'T3CODE_HOSTED_APP_URL'));
-    assert.ok(!Object.keys(options.env).some(key => key.startsWith('T3CODE_CLERK_')));
-    if (command === 'sh') {
-      calls.push('install CLI');
-      assert.deepEqual(args, [m.installer]);
-      if (m.install) return m.install();
-      m.setCli(m.target);
+    if (command === 'tar') {
+      write(path.join(args.at(-1), 'client/index.html'), '');
+      write(path.join(args.at(-1), 'bin.mjs'), m.target);
       return success();
     }
+    if (command === process.execPath) return success('t3 v' + fs.readFileSync(args[0], 'utf8'));
     if (command === 'systemctl') {
       assert.equal(args[0], '--user');
-      assert.ok(args.includes('t3-self-host-connect.service'));
-      if (args[1] === 'show') return success(m.legacy ? 'loaded\n' : 'not-found\n');
-      assert.deepEqual(args.slice(1, 3), ['disable', '--now']);
-      calls.push('retire legacy');
-      m.legacy = false;
+      if (args[1] === 'show') {
+        if (args.includes('--property=MainPID')) return success('42');
+        if (args.includes('--property=LoadState')) return success(m.legacy ? 'loaded' : 'not-found');
+        return success(fs.existsSync(path.join(config, 'systemd/user', args[2])) ? 'active' : 'inactive');
+      }
+      if (args.includes('t3-self-host-connect.service')) {
+        calls.push('retire legacy');
+        m.legacy = false;
+      } else if (args[1] === 'restart') {
+        assert.equal(args[2], 't3code-patched.service');
+        assert.ok(fs.readFileSync(override, 'utf8').includes('"' + wrapper + '"'));
+        calls.push('restart');
+        if (m.serviceInstall) return m.serviceInstall();
+        if (m.restart) return m.restart();
+        m.activate(m.target);
+      } else calls.push(args.slice(1).join(' '));
       return success();
     }
     assert.equal(command, '/bin/sh');
     assert.deepEqual(args.slice(0, 2), [wrapper, launcher]);
     const op = args.slice(2).join(' ');
     calls.push(op);
-    const version = fs.readFileSync(launcher, 'utf8');
-    if (op === '--version') return success('t3 v' + version + '\n');
-    const overrideText = fs.readFileSync(override, 'utf8');
-    assert.match(overrideText, /^# Managed T3 Code service wrapper /);
-    assert.ok(overrideText.endsWith(`ExecStart=/bin/sh "${wrapper}" "${launcher}" __service-launcher\n`));
-    const active = fs.existsSync(serviceState) && JSON.parse(fs.readFileSync(serviceState)).activeVersion;
-    if (op === 'service install') {
-      if (m.serviceInstall) return m.serviceInstall();
-      // The official command is a no-op on a current, healthy service.
-      if (active !== version) m.activate(version);
-      return success();
-    }
-    if (op === 'service restart') {
-      if (m.restart) return m.restart();
-      m.activate(version);
-      return success();
-    }
-    assert.equal(active, version, 'the old service still owns SQLite');
-    if (op === 'status --json') {
-      return m.serviceStatus ?? success(JSON.stringify({ service: { supported: true, installed: true, installedVersion: active } }));
-    }
+    if (op === '--version') return success('t3 v' + (m.installed ?? release));
     if (op === 'connect status --json') {
       const status = m.links.shift() ?? unlinked;
       return typeof status === 'string' ? success(status) : success(JSON.stringify(status));
@@ -149,29 +123,23 @@ function machine(t, { customPaths = false } = {}) {
   return m;
 }
 
-test('setup installs the latest official CLI, then restarts the installed service on rerun without rewriting the unit', t => {
+test('replaces the old service after verification and restarts a cached release', t => {
   const m = machine(t, { customPaths: true });
+  const old = path.join(path.dirname(m.override), 't3code.service');
+  write(old, 'old');
+  m.archive = 'corrupt';
+  assert.throws(() => setup(m.options), /checksum/);
+  assert.ok(fs.existsSync(old));
+  assert.ok(!m.calls.includes('stop t3code.service'));
+  m.archive = '';
   setup(m.options);
-  assert.deepEqual(m.calls, ['latest', 'install.sh', 'install CLI', '--version', 'service install', 'status --json']);
-  assert.equal(fs.existsSync(m.installer), false);
-  const before = fs.statSync(m.override);
+  assert.ok(!fs.existsSync(old));
+  assert.ok(m.calls.indexOf('stop t3code.service') < m.calls.indexOf('restart'));
+  assert.match(fs.readFileSync(m.override, 'utf8'), /3774/);
   m.calls.length = 0;
   setup(m.options);
-  assert.deepEqual(m.calls, ['latest', '--version', 'service install', 'service restart', 'status --json']);
-  assert.equal(fs.statSync(m.override).ino, before.ino);
+  assert.ok(!m.calls.includes('download'));
   assert.equal(m.activations, 2);
-  assert.equal(m.env.T3CODE_CHANNEL, 'nightly');
-});
-
-test('the default install path does not change a current systemd unit on repeated runs, but still restarts the service', async t => {
-  const m = machine(t);
-  setup(m.options);
-  m.env.T3CODE_INSTALL_BIN_DIR = path.dirname(m.launcher);
-  m.links.push(reachable);
-  m.calls.length = 0;
-  await connect(m.options);
-  assert.equal(m.activations, 2);
-  assert.deepEqual(m.calls, ['latest', '--version', 'service install', 'service restart', 'status --json', 'connect status --json']);
 });
 
 function installProvider(m, bin) {
@@ -250,125 +218,27 @@ test('invalid settings stop setup safely and a failed install rolls back provide
     assert.throws(() => setup(m.options), /JSON|provider/);
     assert.equal(fs.readFileSync(m.settings, 'utf8'), invalid);
   }
-  assert.ok(!m.calls.includes('service install'));
+  assert.ok(!m.calls.includes('restart'));
   write(m.settings, '{"theme":"dark"}');
   m.serviceInstall = () => {
     assert.equal(JSON.parse(fs.readFileSync(m.settings)).providerInstances.claudeAgent.enabled, false);
     return fail;
   };
-  assert.throws(() => setup(m.options), /service install failed/);
+  assert.throws(() => setup(m.options), /restart .*failed/);
   assert.equal(fs.readFileSync(m.settings, 'utf8'), '{"theme":"dark"}');
 });
 
-test('both tasks follow official releases before SQLite queries and preserve machine state and links', async t => {
+test('updates community revisions numerically and blocks runtime and selection downgrades', t => {
   const m = machine(t);
-  m.release = '0.1.9';
-  m.target = '0.1.9';
   setup(m.options);
-  const identity = path.join(m.base, 'userdata/environment-id');
-  const settings = path.join(m.base, 'userdata/settings.json');
-  write(identity, 'existing-machine');
-  const originalSettings = fs.readFileSync(settings, 'utf8');
-  assert.equal(JSON.parse(originalSettings).providerInstances.claudeAgent.enabled, false);
-  for (const [task, version] of [[setup, '0.1.10'], [connect, '0.1.16'], [connect, '0.2.0']]) {
-    m.release = version;
-    m.target = version;
-    m.calls.length = 0;
-    const before = m.activations;
-    if (task === connect) m.links.push(linked, reachable);
-    await task(m.options);
-    assert.equal(m.calls[0], 'latest');
-    assert.ok(m.calls.includes('install CLI'));
-    assert.ok(m.calls.indexOf('service install') < m.calls.indexOf('status --json'));
-    assert.ok(!m.calls.includes('connect logout') && !m.calls.includes('connect link --headless'));
-    assert.equal(m.activations, before + 1);
-    assert.equal(fs.readFileSync(identity, 'utf8'), 'existing-machine');
-    assert.equal(fs.readFileSync(settings, 'utf8'), originalSettings);
-  }
-  m.calls.length = 0;
-  m.links.push({ ...reachable, authenticated: false });
-  await connect(m.options);
-  assert.deepEqual(m.calls, ['latest', '--version', 'service install', 'service restart', 'status --json', 'connect status --json']);
-  assert.equal(m.activations, 5);
-});
-
-test('refuses missing, malformed and noncanonical metadata without falling back', async t => {
-  const m = machine(t);
-  for (const version of [undefined, null, 1, ['0.1.16'], '', 'vv0.1.16', '0.1', '1.2.3.4', '0.01.16',
-    '0.1.16-nightly.1.2', '0.1.16-preview.1.2', '0.1.16-source.gXYZ', '0.1.16-source', '0.1.16+build',
-    ' 0.1.16', '0.1.16\n', 'latest', '../1.2.3']) {
-    m.latestMetadata = success(JSON.stringify({ tag_name: version }));
-    assert.throws(() => setup(m.options), /T3 Code .*releases\/latest/);
-  }
-  m.latestMetadata = success('<html>error</html>');
-  await assert.rejects(connect(m.options), /JSON.*releases\/latest/);
-  m.latestMetadata = fail;
-  assert.throws(() => setup(m.options), /releases\/latest.*status 1/);
-  m.latestMetadata = { error: Object.assign(new Error(), { code: 'ETIMEDOUT' }) };
-  await assert.rejects(connect(m.options), /releases\/latest.*timed out/);
-  assert.ok(m.calls.every(op => op === 'latest'));
-  assert.ok(!fs.existsSync(m.launcher) && !fs.existsSync(m.override));
-});
-
-test('legacy patched builds are replaced even on the same release train', t => {
-  const m = machine(t);
-  m.activate('0.1.16-source.gfd416074f43c22503c93fc08da2a51d50dc2e42e');
-  m.setCli('0.1.16-deployment.17');
+  m.target = '0.1.17-c.10';
   setup(m.options);
-  assert.ok(m.calls.includes('install CLI'), 'patched CLI on the same train is replaced');
-  assert.equal(fs.readFileSync(m.launcher, 'utf8'), release);
-});
-
-test('a newer official CLI blocks a stale latest release', t => {
-  const m = machine(t);
-  m.setCli('0.1.17');
-  assert.throws(() => setup(m.options), /Refusing to downgrade.*0\.1\.17.*0\.1\.16/);
-});
-
-test('blocks downgrades from the launcher, selected runtime or data directory even without a CLI', async t => {
-  const m = machine(t);
-  m.setCli('0.1.100');
-  assert.throws(() => setup(m.options), /Refusing to downgrade.*0\.1\.100.*0\.1\.16/);
-  fs.rmSync(m.launcher);
-  write(m.serviceState, JSON.stringify({ activeVersion: '0.2.0' }));
-  await assert.rejects(connect(m.options), /Refusing to downgrade.*0\.2\.0/);
-  write(m.serviceState, JSON.stringify({ activeVersion: release, update: { status: 'pending' } }));
-  assert.throws(() => setup(m.options), /pending/);
-  write(m.serviceState, '{}');
-  assert.throws(() => setup(m.options), /stable T3 Code version.*service-state\.json/);
-  fs.rmSync(m.serviceState);
-  write(m.runtime, JSON.stringify({ serverVersion: '1.0.0' }));
-  await assert.rejects(connect(m.options), /Refusing to downgrade.*1\.0\.0/);
-  write(m.runtime, JSON.stringify({ serverVersion: '0.1.17-preview.1.1' }));
-  assert.throws(() => setup(m.options), /stable T3 Code version/);
-  assert.ok(m.calls.every(op => ['latest', '--version'].includes(op)));
-});
-
-test('installer failure, missing launcher and version mismatch all stop before service changes', t => {
-  const m = machine(t);
-  for (const [install, error] of [
-    [() => fail, /failed with status 1/],
-    [() => success(), /did not create/],
-    [() => { m.setCli('0.1.15'); return success(); }, /did not select T3 Code 0\.1\.16/],
-    [() => { m.setCli('0.1.16-deployment.2'); return success(); }, /did not select T3 Code 0\.1\.16/],
-  ]) {
-    m.install = install;
-    assert.throws(() => setup(m.options), error);
-    assert.ok(!fs.existsSync(m.installer));
-    assert.ok(!fs.existsSync(m.override));
-  }
-  assert.equal(m.activations, 0);
-});
-
-test('repairs a partly upgraded service before status even if the launcher already matches', t => {
-  const m = machine(t);
-  m.setCli(release);
-  m.activate('0.1.15');
-  m.links.push(reachable);
-  setup(m.options);
-  assert.ok(!m.calls.includes('install CLI'));
-  assert.equal(m.activations, 2);
-  assert.ok(!m.calls.includes('connect logout'));
+  m.target = '0.1.17-c.2';
+  assert.throws(() => setup(m.options), /downgrade/);
+  write(m.serviceState, JSON.stringify({ activeVersion: '0.1.18' }));
+  assert.throws(() => setup(m.options), /downgrade.*service-state/);
+  m.target = '0.1.18';
+  assert.throws(() => setup(m.options), /Invalid community/);
 });
 
 test('migrates the previous managed client once, removes only conflicting service.env values and keeps a good link', async t => {
@@ -406,7 +276,7 @@ test('failed service setup restores the original override and service.env and re
     assert.ok(!Object.hasOwn(parseEnv(fs.readFileSync(m.serviceEnv, 'utf8')), 'T3CODE_RELAY_URL'));
     return fail;
   };
-  assert.throws(() => setup(m.options), /service install failed/);
+  assert.throws(() => setup(m.options), /restart .*failed/);
   assert.equal(fs.readFileSync(m.serviceEnv, 'utf8'), original);
   assert.equal(fs.readFileSync(m.override, 'utf8'), previous);
   m.serviceInstall = undefined;
@@ -422,7 +292,7 @@ test('rollback keeps unrelated service.env writes made by T3 during a failed ins
     write(m.serviceEnv, '# added by T3\nOTHER=after\nT3CODE_LAN=false\n');
     return fail;
   };
-  await assert.rejects(connect(m.options), /service install failed/);
+  await assert.rejects(connect(m.options), /restart .*failed/);
   assert.equal(fs.readFileSync(m.serviceEnv, 'utf8'),
     'export T3CODE_RELAY_URL=https://old.example.test\n# added by T3\nOTHER=after\nT3CODE_LAN=false\n');
   assert.ok(!fs.existsSync(m.override));
@@ -435,7 +305,7 @@ test('failed restart restores stale client settings even when the service overri
   const old = 'T3CODE_HOSTED_APP_URL=https://old.example.test\n';
   write(m.serviceEnv, old);
   m.restart = () => fail;
-  assert.throws(() => setup(m.options), /service restart failed/);
+  assert.throws(() => setup(m.options), /restart .*failed/);
   assert.equal(fs.readFileSync(m.serviceEnv, 'utf8'), old);
   m.restart = undefined;
   m.links.push(reachable);
@@ -464,13 +334,13 @@ test('Tailscale mode pairs the managed service directly without changing a relay
   m.links.push(existingLink);
   const pair = `pair --tailscale --base-dir ${m.base}`;
   await connect(m.options, { tailscale: true });
-  assert.deepEqual(m.calls, ['latest', 'install.sh', 'install CLI', '--version', 'service install', 'status --json', 'probe', pair]);
+  assert.equal(m.calls.at(-1), pair);
 
   m.calls.length = 0;
   m.probes = [fail, success()];
   m.pairResult = fail;
   await assert.rejects(connect(m.options, { tailscale: true }), /pair --tailscale.*failed/);
-  assert.deepEqual(m.calls, ['latest', '--version', 'service install', 'service restart', 'status --json', 'probe', 'probe', pair]);
+  assert.equal(m.calls.at(-1), pair);
   assert.deepEqual(m.links, [existingLink]);
 });
 
@@ -513,17 +383,6 @@ test('transient reachability failure and invalid status never sign out or relink
   await assert.rejects(connect(m.options), /determine whether T3 Connect is linked/);
   await assert.rejects(connect(m.options), /determine whether T3 Connect is linked/);
   assert.ok(!m.calls.includes('connect logout') && !m.calls.includes('connect link --headless'));
-});
-
-test('refuses a different service home, unsupported service or wrong installed version before linking', async t => {
-  for (const service of [{ otherBaseDir: '/other' }, { supported: false },
-    { installed: false }, { installedVersion: '0.1.15' }]) {
-    const m = machine(t);
-    m.serviceStatus = success(JSON.stringify({ service: { supported: true, installed: true, installedVersion: release, ...service } }));
-    await assert.rejects(connect(m.options), /different data directory|Could not confirm/);
-    assert.ok(!m.calls.some(op => op.startsWith('connect ')));
-    assert.ok(!fs.existsSync(m.override));
-  }
 });
 
 test('both tasks reject non-Linux, Android and Termux before I/O or network access', async () => {

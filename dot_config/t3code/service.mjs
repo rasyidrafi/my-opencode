@@ -1,0 +1,91 @@
+import fs from 'node:fs';
+import path from 'node:path';
+
+const unit = 't3code-patched.service';
+const original = 't3code.service';
+const literal = value => '"' + value.replace(/[\\"]/g, '\\$&').replaceAll('%', '%%') + '"';
+const quote = value => literal(value).replaceAll('$', () => '$$');
+const shell = value => "'" + value.replaceAll("'", "'\\''") + "'";
+
+export function activate({ config, base, wrapper, launcher, entry, ctl, ready, configure }) {
+  const dir = path.join(config, 'systemd/user');
+  const file = path.join(dir, unit);
+  const old = path.join(dir, original);
+  if ([base, launcher, wrapper, entry].some(value => /[\r\n]/.test(value)))
+    throw new Error('Invalid path in T3 service configuration');
+  if (fs.existsSync(old)) {
+    const declared = /^Environment="?T3CODE_HOME=(.+)$/m.exec(fs.readFileSync(old, 'utf8'))?.[1];
+    if (declared && declared.replace(/^"|"$/g, '').replaceAll('%%', '%') !== base)
+      throw new Error('Original T3 service uses a different data directory.');
+  }
+  const backup = [];
+  const active = name => !['inactive', 'failed'].includes(ctl('show', name, '--property=ActiveState', '--value').trim());
+  const wasActive = active(unit);
+  const oldActive = active(original);
+  const legacy = oldActive || fs.existsSync(old);
+  const command = [wrapper, process.execPath, entry, 'serve', '--base-dir', base,
+    '--lan', '--port', '3774', '--no-browser'];
+  const contents = `[Unit]
+Description=T3 Code community server
+
+[Service]
+WorkingDirectory=%h
+Environment=NODE_ENV=production
+Environment=${literal('T3CODE_HOME=' + base)}
+Environment=T3_OPENAI_TRANSCRIPTION_MODEL=codex/codex-transcribe
+EnvironmentFile=-${path.join(base, 'service.env').replaceAll('%', '%%')}
+ExecStart=/bin/sh ${command.map(quote).join(' ')}
+Restart=on-failure
+RestartSec=5
+StandardOutput=null
+
+[Install]
+WantedBy=default.target
+`;
+  function replace(target, data, mode) {
+    if (fs.lstatSync(target, { throwIfNoEntry: false })?.isDirectory())
+      throw new Error('Refusing to replace directory: ' + target);
+    fs.mkdirSync(path.dirname(target), { recursive: true });
+    const temp = fs.mkdtempSync(path.join(path.dirname(target), '.t3-'));
+    const saved = path.join(temp, 'previous');
+    fs.writeFileSync(path.join(temp, 'next'), data, { mode });
+    if (fs.lstatSync(target, { throwIfNoEntry: false })) fs.renameSync(target, saved);
+    backup.push({ target, temp, saved });
+    fs.renameSync(path.join(temp, 'next'), target);
+  }
+  const enabled = ctl('show', unit, '--property=UnitFileState', '--value').trim() === 'enabled';
+  let restore;
+  let started = false;
+  try {
+    if (oldActive) ctl('stop', original);
+    if (wasActive) ctl('stop', unit);
+    restore = configure();
+    replace(file, contents, 0o600);
+    replace(launcher, '#!/bin/sh\nexec ' + [process.execPath, entry].map(shell).join(' ') + ' "$@"\n', 0o755);
+    ctl('daemon-reload');
+    ctl('enable', unit);
+    started = true;
+    ctl('restart', unit);
+    ready();
+  } catch (error) {
+    if (started) ctl('stop', unit);
+    if (started && !enabled) ctl('disable', unit);
+    restore?.();
+    for (const { target, saved } of backup.reverse()) {
+      fs.rmSync(target, { force: true });
+      if (fs.lstatSync(saved, { throwIfNoEntry: false })) fs.renameSync(saved, target);
+      fs.rmdirSync(path.dirname(saved));
+    }
+    ctl('daemon-reload');
+    if (wasActive) ctl('start', unit);
+    if (oldActive && fs.existsSync(old)) ctl('start', original);
+    throw error;
+  }
+  for (const { temp } of backup) fs.rmSync(temp, { recursive: true });
+  if (legacy) {
+    ctl('disable', original);
+    fs.rmSync(old, { force: true });
+    fs.rmSync(old + '.d/secrets-loader.conf', { force: true });
+    ctl('daemon-reload');
+  }
+}

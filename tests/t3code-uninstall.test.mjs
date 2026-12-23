@@ -38,6 +38,7 @@ function machine(t, { customPaths = false } = {}) {
   const logs = [];
   let tailscale = { status: 'missing' };
   const unitStates = new Map([
+    ['t3code-patched.service', { load: 'not-found', active: 'inactive' }],
     ['t3code.service', { load: 'not-found', active: 'inactive' }],
     ['t3-self-host-connect.service', { load: 'not-found', active: 'inactive' }],
   ]);
@@ -241,7 +242,7 @@ test('Tailscale cleanup handles funnel and services status formats without touch
   }
   for (const config of [
     {},
-    { TCP: { 443: { HTTPS: true } }, Web: { 't3.example.ts.net:443': { Handlers: { '/': { Proxy: 'http://127.0.0.1:3774' } } } } },
+    { TCP: { 443: { HTTPS: true } }, Web: { 't3.example.ts.net:443': { Handlers: { '/': { Proxy: 'http://127.0.0.1:3775' } } } } },
     {
       Services: {
         'svc:a': { TCP: { 443: { HTTPS: true } }, Web: { 'a.example.ts.net:443': { Handlers: { '/': { Proxy: T3_PROXY } } } } },

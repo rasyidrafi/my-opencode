@@ -283,7 +283,7 @@
       },
       {
         "name": "t3code:setup",
-        "description": "Install or update official stable T3 Code, disable default Claude and link managed Codex and Pi CLIs",
+        "description": "Install or update community T3 Code, disable default Claude and link managed Codex, Pi and Muse CLIs",
         "script": "t3code/setup.mjs",
         "args": "",
         "platforms": [
@@ -292,7 +292,7 @@
       },
       {
         "name": "t3code:connect",
-        "description": "Sync official stable T3 Code and link via T3 Connect (default) or pair over Tailscale (--tailscale)",
+        "description": "Sync community T3 Code and link via T3 Connect (default) or pair over Tailscale (--tailscale)",
         "script": "t3code/setup.mjs",
         "args": " --connect",
         "platforms": [
