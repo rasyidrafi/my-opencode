@@ -11,26 +11,67 @@ const binary = process.env.CHEZMOI_TEST_BINARY || 'chezmoi';
 const available = spawnSync(binary, ['--version']).status === 0;
 const resolvedBinary = path.isAbsolute(binary) ? binary : spawnSync('which', [binary], { encoding: 'utf8' }).stdout?.trim();
 
-test('DSH home is managed only when the executable and ACP profile are present', { skip: !available }, t => {
+test('opt-in app config stays out of base apply and DSH requires an ACP profile', { skip: !available }, t => {
   const home = fs.mkdtempSync(path.join(os.tmpdir(), 'chezmoi-dsh-'));
   t.after(() => fs.rmSync(home, { recursive: true, force: true }));
   const bin = path.join(home, 'bin');
   fs.mkdirSync(bin);
-  const render = () => {
+  const render = (setup = '') => {
     const result = spawnSync(resolvedBinary, ['execute-template', '--source', source, '--override-data', JSON.stringify({ chezmoi: { homeDir: home } })], {
-      input: fs.readFileSync(path.join(source, '.chezmoiignore')), encoding: 'utf8', env: { ...process.env, PATH: bin },
+      input: fs.readFileSync(path.join(source, '.chezmoiignore')), encoding: 'utf8', env: { ...process.env, PATH: bin, MY_OPENCODE_SETUP_CONFIG: setup },
     });
     assert.equal(result.status, 0, result.stderr);
     return result.stdout;
   };
-  assert.match(render(), /^\.dsh\/\*\*$/m);
-  fs.writeFileSync(path.join(bin, 'dsh'), '#!/bin/sh\n', { mode: 0o755 });
-  assert.match(render(), /^\.dsh\/\*\*$/m);
+  assert.match(render('dsh'), /^\.dsh\/\*\*$/m);
   const profile = path.join(home, '.dsh', 'profiles', 'acp');
   fs.mkdirSync(profile, { recursive: true });
   fs.writeFileSync(path.join(profile, 'package.json'), '{}');
-  assert.doesNotMatch(render(), /^\.dsh\/\*\*$/m);
-  fs.unlinkSync(path.join(bin, 'dsh'));
-  assert.match(render(), /^\.dsh\/\*\*$/m);
-  assert.match(render(), /^m4$/m);
+  assert.doesNotMatch(render('dsh'), /^\.dsh\/\*\*$/m);
+  const base = render().split('\n');
+  for (const [setup, target] of [
+    ['dsh', '.dsh/**'], ['codex', '.codex/**'], ['pi', '.pi/**'], ['muse', '.config/muse/settings.json'],
+    ['opencode', '.config/opencode/opencode.json'], ['openchamber', '.config/openchamber/preferences.json'],
+  ]) {
+    assert.ok(base.includes(target), `${target} should be ignored on base apply`);
+    assert.ok(!render(setup).split('\n').includes(target), `${target} should be included for ${setup}`);
+  }
+  assert.ok(base.includes('m4'));
+});
+
+test('base apply configures a Mise gh shim without provisioning opt-in app configs', {
+  skip: !available || process.platform !== 'linux' || spawnSync('git', ['--version']).status !== 0,
+}, t => {
+  const home = fs.mkdtempSync(path.join(os.tmpdir(), 'chezmoi-mise-config-'));
+  t.after(() => fs.rmSync(home, { recursive: true, force: true }));
+  const bin = path.join(home, 'bin');
+  const miseData = path.join(home, 'mise');
+  const shim = path.join(miseData, 'shims/gh');
+  fs.mkdirSync(bin);
+  fs.mkdirSync(path.dirname(shim), { recursive: true });
+  fs.writeFileSync(path.join(bin, 'mise'), `#!/bin/sh\nprintf '%s\\n' ${JSON.stringify(process.execPath)}\n`, { mode: 0o755 });
+  const env = {
+    ...process.env, HOME: home, PATH: `${bin}:${process.env.PATH}`, MISE_DATA_DIR: miseData, MY_OPENCODE_SETUP_CONFIG: '',
+    XDG_CONFIG_HOME: path.join(home, '.config'), XDG_CACHE_HOME: path.join(home, '.cache'),
+    XDG_DATA_HOME: path.join(home, '.local/share'), XDG_STATE_HOME: path.join(home, '.local/state'),
+    GIT_CONFIG_GLOBAL: path.join(home, '.gitconfig'),
+  };
+  const apply = () => {
+    const result = spawnSync(resolvedBinary, ['--source', source, '--destination', home, '--no-tty', 'apply', '--force'], { env, encoding: 'utf8' });
+    assert.equal(result.status, 0, result.stderr);
+  };
+  const git = (...args) => spawnSync('git', ['config', '--global', ...args], { env, encoding: 'utf8' });
+  apply();
+  assert.equal(fs.existsSync(env.GIT_CONFIG_GLOBAL), false);
+  fs.writeFileSync(shim, '#!/bin/sh\n', { mode: 0o755 });
+  apply();
+  for (const host of ['github.com', 'gist.github.com']) {
+    assert.equal(git('--get-all', `credential.https://${host}.helper`).stdout, `\n!'${shim}' auth git-credential\n`);
+  }
+  assert.equal(git('--replace-all', 'credential.https://github.com.helper', 'custom').status, 0);
+  apply();
+  assert.equal(git('--get-all', 'credential.https://github.com.helper').stdout, 'custom\n');
+  for (const target of ['.codex', '.pi', '.dsh', '.config/muse/settings.json', '.config/opencode/opencode.json', '.config/openchamber/settings.json']) {
+    assert.ok(!fs.existsSync(path.join(home, target)), `${target} should not exist`);
+  }
 });

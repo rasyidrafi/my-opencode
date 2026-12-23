@@ -6,6 +6,7 @@ import { fileURLToPath } from 'node:url';
 import { spawnSync } from 'node:child_process';
 import { assertSafe, privateWrite } from '../shell/integration.mjs';
 import { readSettings, settingsPath, transport } from '../muse/settings.mjs';
+import { setupConfigEnv } from '../my-opencode/setup-config.mjs';
 
 export const modes = {
   local: { urlEnv: 'RAWROUTE_LOCAL_BASE_URL', envKey: 'RAWROUTE_LOCAL_API_KEY' },
@@ -37,12 +38,11 @@ export function configure({ mode, home = os.homedir(), env = process.env, source
   const reference = `{env:${urlEnv}}`;
   const urlValue = env[urlEnv]?.trim();
   const baseURL = urlValue || reference;
-  const warning = urlValue ? null : `${urlEnv} is empty or unset; Codex and DSH base URLs will contain ${reference}. Reapply when the URL is available.`;
   home = path.resolve(home);
   const flags = ['--destination', home, '--no-tty', '--no-pager'];
   const cm = (args, input) => {
     const sourceFlags = source ? ['--source', source] : [];
-    const r = execute(chezmoi, [...flags, ...sourceFlags, ...args], { env: { ...env, HOME: home }, cwd: home, input });
+    const r = execute(chezmoi, [...flags, ...sourceFlags, ...args], { env: { ...env, HOME: home, [setupConfigEnv]: 'rawroute' }, cwd: home, input });
     // Chezmoi errors/diffs can contain existing credentials; never forward them.
     if (r.error || r.status !== 0) throw new Error('Chezmoi command failed; output withheld because configuration may contain credentials.');
     return (r.stdout || '').trim();
@@ -64,10 +64,14 @@ export function configure({ mode, home = os.homedir(), env = process.env, source
   if (typeof source !== 'string' || !path.isAbsolute(source)) throw new Error('The chezmoi source must be an absolute path.');
   source = path.resolve(source);
   const dshAvailable = fs.existsSync(path.join(home, '.dsh/profiles/acp/package.json')) &&
+    !!fs.lstatSync(path.join(home, targets[2]), { throwIfNoEntry: false }) &&
     (env.PATH || '').split(path.delimiter).some(dir => {
       try { fs.accessSync(path.resolve(home, dir || '.', 'dsh'), fs.constants.X_OK); return true; } catch { return false; }
     });
-  const paths = targets.slice(0, dshAvailable ? 3 : 2).map(name => path.join(home, name));
+  const selected = targets.map((target, index) => ({ target: path.join(home, target), source: sources[index] }))
+    .filter(({ target }, index) => index === 2 ? dshAvailable : fs.lstatSync(target, { throwIfNoEntry: false }));
+  const paths = selected.map(({ target }) => target);
+  const warning = urlValue ? null : `${urlEnv} is empty or unset; export it before using RawRoute and rerun this task to refresh clients that store a base URL.`;
   const marker = path.join(home, '.config/rawroute/local-enabled');
   const legacyMarker = path.join(home, '.config/rawroute/rawroute-local-enabled');
   const managedPaths = [...paths, marker, legacyMarker];
@@ -79,9 +83,9 @@ export function configure({ mode, home = os.homedir(), env = process.env, source
   const endpoint = museAvailable && transport(modes[mode], env);
   if (museAvailable) managedPaths.push(settingsPath(home));
   for (const target of managedPaths) assertSafe(home, target);
-  for (let i = 0; i < paths.length; i++) {
-    const expected = path.join(source, sources[i]);
-    if (!fs.existsSync(expected) || path.resolve(cm(['source-path', paths[i]])) !== expected) throw new Error('Source ownership does not match the expected Codex/OpenCode targets.');
+  for (const { target, source: file } of selected) {
+    const expected = path.join(source, file);
+    if (!fs.existsSync(expected) || path.resolve(cm(['source-path', target])) !== expected) throw new Error('Source ownership does not match the expected Codex/OpenCode targets.');
   }
   if (dryRun) return { mode, urlEnv, envKey, warning, dryRun: true, backup: null };
 
@@ -106,17 +110,18 @@ export function configure({ mode, home = os.homedir(), env = process.env, source
       else if (fs.existsSync(marker)) fs.unlinkSync(marker);
       if (fs.existsSync(legacyMarker)) fs.unlinkSync(legacyMarker);
       for (const target of paths) fs.mkdirSync(path.dirname(target), { recursive: true, mode: 0o700 });
-      cm(['apply', '--force', ...paths]);
+      if (paths.length) cm(['apply', '--force', ...paths]);
       if (museAvailable) {
         const settings = { ...readSettings(home), endpoint_transport: endpoint };
         privateWrite(home, settingsPath(home), JSON.stringify(settings, null, 2) + '\n');
       }
-      const [codexPath, , dshPath] = paths;
+      const codexPath = path.join(home, targets[0]);
+      const dshPath = path.join(home, targets[2]);
       const query = '{{ $p := index (fromToml .chezmoi.stdin) "model_providers" "rawroute" }}{{ dict "baseURL" $p.base_url "envKey" $p.env_key | toJson }}';
-      const codex = JSON.parse(cm(['execute-template', '--with-stdin', query], fs.readFileSync(codexPath, 'utf8')));
+      const codex = paths.includes(codexPath) && JSON.parse(cm(['execute-template', '--with-stdin', query], fs.readFileSync(codexPath, 'utf8')));
       const dshQuery = '{{ range (fromYaml .chezmoi.stdin) }}{{ if eq .id "llm-pi-ai" }}{{ index .config.providers "rawroute" | toJson }}{{ end }}{{ end }}';
-      const dsh = dshPath && JSON.parse(cm(['execute-template', '--with-stdin', dshQuery], fs.readFileSync(dshPath, 'utf8')));
-      if (codex.baseURL !== baseURL || codex.envKey !== envKey ||
+      const dsh = dshAvailable && JSON.parse(cm(['execute-template', '--with-stdin', dshQuery], fs.readFileSync(dshPath, 'utf8')));
+      if ((codex && (codex.baseURL !== baseURL || codex.envKey !== envKey)) ||
           (dsh && (dsh.baseURL !== baseURL || dsh.apiKeyEnv !== envKey))) {
         throw new Error('Rendered provider settings do not match the requested mode.');
       }
@@ -133,7 +138,9 @@ export function configure({ mode, home = os.homedir(), env = process.env, source
       }
       throw new Error(`Rawroute switch failed; ${rollbackFailed ? 'rollback incomplete—restore from private backup' : 'previous configs and marker restored'}. Backup: ${backup}. Sensitive output withheld.`);
     }
-    return { mode, urlEnv, envKey, warning, dryRun: false, backup, dshAvailable, museAvailable };
+    const updated = ['Codex', 'OpenCode', 'DSH'].filter((_, i) => paths.includes(path.join(home, targets[i])));
+    if (museAvailable) updated.push('Muse Code');
+    return { mode, urlEnv, envKey, warning, dryRun: false, backup, dshAvailable, museAvailable, updated };
   } finally {
     fs.closeSync(fd);
     fs.unlinkSync(lock);
@@ -143,7 +150,7 @@ export function configure({ mode, home = os.homedir(), env = process.env, source
 if (process.argv[1] && path.resolve(process.argv[1]) === fileURLToPath(import.meta.url)) {
   try {
     const result = configure(options(process.argv.slice(2)));
-    console.log(`${result.dryRun ? 'Dry run; no changes' : `Updated Codex, OpenCode${result.dshAvailable ? ', DSH' : ''}${result.museAvailable ? ', Muse Code' : ''}`}: ${result.mode}, ${result.urlEnv}, ${result.envKey}.`);
+    console.log(`${result.dryRun ? 'Dry run; no changes' : `Set RawRoute mode${result.updated.length ? `; updated ${result.updated.join(', ')}` : ''}`}: ${result.mode}, ${result.urlEnv}, ${result.envKey}.`);
     if (result.warning) console.warn(`Warning: ${result.warning}`);
     if (result.backup) console.log(`Private backup: ${result.backup}. Restart existing applications/services separately if needed.`);
   } catch (error) { console.error(error.message); process.exitCode = 1; }

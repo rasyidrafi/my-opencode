@@ -112,7 +112,7 @@
       },
       {
         "name": "cloudflared:setup",
-        "description": "Integrate an existing cloudflared service with global Mise using a systemd drop-in",
+        "description": "Point an existing cloudflared tunnel service at the global Mise pin and restart it",
         "script": "cloudflared/setup.mjs",
         "args": "",
         "platforms": [
@@ -157,7 +157,7 @@
       },
       {
         "name": "github:setup",
-        "description": "Configure GitHub HTTPS credentials through the stable Mise gh shim",
+        "description": "Manually apply GitHub HTTPS helpers through the Mise gh shim (normally handled by Chezmoi)",
         "script": "github/setup.mjs",
         "args": "",
         "platforms": [
@@ -238,7 +238,7 @@
       },
       {
         "name": "muse:setup",
-        "description": "Install or update Muse Code and verify the CLI",
+        "description": "Install or update Muse Code and apply its managed settings",
         "script": "muse/setup.mjs",
         "args": "",
         "platforms": [
@@ -256,7 +256,7 @@
       },
       {
         "name": "dsh:setup",
-        "description": "Install DeepSeek harness and its ACP bridge, and offer T3 Code integration on Linux",
+        "description": "Install DeepSeek harness and its ACP bridge, apply the managed profile, and offer T3 Code integration",
         "script": "dsh/setup.mjs",
         "args": "",
         "platforms": [
@@ -433,7 +433,7 @@
       },
       {
         "name": "pi:setup",
-        "description": "Install the Pi coding agent globally with npm if missing or outdated",
+        "description": "Install or update the Pi coding agent and apply its managed settings and RawRoute extension",
         "script": "pi/setup.mjs",
         "args": "",
         "platforms": [
@@ -442,7 +442,7 @@
       },
       {
         "name": "playwriter:setup",
-        "description": "Start the Playwriter relay daemon, or restart it if already running",
+        "description": "Install or update Playwriter and start or restart its relay",
         "script": "services/playwriter-setup.mjs",
         "args": "",
         "platforms": [
@@ -460,7 +460,7 @@
       },
       {
         "name": "opencode:setup",
-        "description": "Install OpenCode globally with npm",
+        "description": "Install OpenCode globally with npm and apply its managed configuration",
         "script": "opencode/setup.mjs",
         "args": " opencode",
         "platforms": [

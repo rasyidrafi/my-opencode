@@ -106,7 +106,7 @@ function fixture(t) {
   t.after(() => fs.rmSync(home, { recursive: true, force: true }));
   const directory = path.join(home, '.config/openchamber');
   fs.mkdirSync(directory, { recursive: true });
-  const env = { ...process.env, HOME: home, XDG_CONFIG_HOME: path.join(home, '.config'), XDG_DATA_HOME: path.join(home, '.local/share'), XDG_CACHE_HOME: path.join(home, '.cache') };
+  const env = { ...process.env, HOME: home, MY_OPENCODE_SETUP_CONFIG: 'openchamber', XDG_CONFIG_HOME: path.join(home, '.config'), XDG_DATA_HOME: path.join(home, '.local/share'), XDG_CACHE_HOME: path.join(home, '.cache') };
   const run = names => spawnSync(chezmoi, ['--source', repository, '--destination', home,
     '--config', path.join(home, 'chezmoi.toml'), '--persistent-state', path.join(home, 'state.boltdb'),
     '--no-tty', 'apply', '--force', ...names.map(name => path.join(directory, name))], { env, encoding: 'utf8' });

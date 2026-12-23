@@ -7,7 +7,7 @@ import { fileURLToPath } from 'node:url';
 
 const quote = value => `'${value.replaceAll("'", "'\\''")}'`;
 
-export function configure({ home = os.homedir(), env = process.env, platform = process.platform, execute = spawnSync } = {}) {
+export function configure({ home = os.homedir(), env = process.env, platform = process.platform, execute = spawnSync, preserveCustom = false } = {}) {
   requireTaskPlatform('github:setup', ['linux'], platform, env);
   const git = 'git';
   const data = env.MISE_DATA_DIR || path.join(env.XDG_DATA_HOME || path.join(home, '.local', 'share'), 'mise');
@@ -17,15 +17,17 @@ export function configure({ home = os.homedir(), env = process.env, platform = p
   const run = args => execute(git, args, { env, encoding: 'utf8', timeout: 30_000 });
   const keys = ['github.com', 'gist.github.com'].map(host => `credential.https://${host}.helper`);
   // Validate both hosts before writing; do not silently replace custom helpers.
-  const pending = keys.filter(key => {
+  const pending = [];
+  for (const key of keys) {
     const result = run(['config', '--global', '--get-all', key]);
     if (result.error || ![0, 1].includes(result.status)) throw new Error('Cannot read Git credential helper configuration.');
     const values = result.status === 1 ? [] : result.stdout.replace(/\r?\n$/, '').split(/\r?\n/);
     if (values.some(value => value && value !== helper && !/^!.*(?:\/|\\|\s|')gh(?:\.exe)?(?:'|\s)/.test(value))) {
+      if (preserveCustom) return { helper, changed: false, skipped: true };
       throw new Error('Custom GitHub credential helper found; review it manually before setup.');
     }
-    return values.length !== 2 || values[0] !== '' || values[1] !== helper;
-  });
+    if (values.length !== 2 || values[0] !== '' || values[1] !== helper) pending.push(key);
+  }
   for (const key of pending) {
     for (const args of [['config', '--global', '--replace-all', key, ''], ['config', '--global', '--add', key, helper]]) {
       const result = run(args);
@@ -37,8 +39,10 @@ export function configure({ home = os.homedir(), env = process.env, platform = p
 
 if (process.argv[1] && path.resolve(process.argv[1]) === fileURLToPath(import.meta.url)) {
   try {
-    if (process.argv.length > 2) throw new Error('Usage: github:setup (no arguments)');
-    configure();
-    console.log('GitHub HTTPS credential helpers use the stable Mise shim.');
+    const [option, ...extra] = process.argv.slice(2);
+    if (extra.length || (option && option !== '--preserve-custom')) throw new Error('Usage: github:setup (no arguments)');
+    const result = configure({ preserveCustom: option === '--preserve-custom' });
+    if (result.skipped) console.warn('Keeping custom GitHub credential helpers.');
+    else if (result.changed || !option) console.log('GitHub HTTPS credential helpers use the stable Mise shim.');
   } catch (error) { console.error(error.message); process.exitCode = 1; }
 }

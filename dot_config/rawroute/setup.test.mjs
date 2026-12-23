@@ -116,10 +116,13 @@ test('unsupported DSH YAML tags fail the switch and restore all files', { skip: 
   assert.equal(fs.existsSync(path.join(args.home, '.config/rawroute/local-enabled')), false);
 }));
 
-test('failed first opt-in removes newly created files and restores default marker state', () => fixture(({ put, ...args }) => {
-  const execute = fakeRunner(args.home, () => { put('.codex/config.toml', 'partial = true\n'); return { status: 1 }; });
-  assert.throws(() => configure({ ...args, mode: 'local', execute }), /restored/);
-  for (const name of ['.codex/config.toml', '.config/opencode/opencode.json', '.config/rawroute/local-enabled']) assert.equal(fs.existsSync(path.join(args.home, name)), false);
+test('switching on a fresh home sets the mode without provisioning optional apps', () => fixture(args => {
+  const execute = fakeRunner(args.home, () => assert.fail('must not apply optional configs'));
+  assert.deepEqual(configure({ ...args, mode: 'local', execute }).updated, []);
+  assert.equal(fs.readFileSync(path.join(args.home, '.config/rawroute/local-enabled'), 'utf8'), '1\n');
+  for (const name of ['.codex', '.config/opencode', '.dsh', '.config/muse']) {
+    assert.equal(fs.existsSync(path.join(args.home, name)), false);
+  }
 }));
 
 test('symlink targets and concurrent switches are refused', () => fixture(({ put, ...args }) => {
@@ -232,6 +235,7 @@ test('Muse switches its endpoint and key together without persisting credentials
 
 test('switches both modes without an installed DSH profile', { skip: !chezmoi && 'chezmoi is required' }, () => fixture(({ put, ...args }) => {
   put('.dsh/profiles/acp/cordis.patch.yml', 'unmanaged\n');
+  put('.config/opencode/opencode.json', '{}\n');
   for (const mode of ['local', 'default']) {
     const result = configure({ ...args, mode });
     assert.equal(result.dshAvailable, false);
@@ -241,15 +245,17 @@ test('switches both modes without an installed DSH profile', { skip: !chezmoi &&
   }
 }));
 
-test('full apply and switches write references without any Rawroute env', { skip: !chezmoi && 'Set CHEZMOI_TEST_BINARY to a real chezmoi executable.' }, () => fixture(args => {
+test('opt-in config and switches write references without any RawRoute env', { skip: !chezmoi && 'Set CHEZMOI_TEST_BINARY to a real chezmoi executable.' }, () => fixture(args => {
   const env = { ...args.env };
   for (const mode of Object.values(modes)) {
     delete env[mode.urlEnv];
     delete env[mode.envKey];
   }
+  args.put('.codex/config.toml', '');
+  args.put('.config/opencode/opencode.json', '{}');
   const apply = urlEnv => {
     const result = spawnSync(chezmoi, ['--source', repository, '--destination', args.home,
-      '--no-tty', 'apply', '--init', '--force'], { env, encoding: 'utf8', timeout: 60_000 });
+      '--no-tty', 'apply', '--init', '--force'], { env: { ...env, MY_OPENCODE_SETUP_CONFIG: 'rawroute' }, encoding: 'utf8', timeout: 60_000 });
     assert.equal(result.status, 0, result.stderr);
     assert.match(result.stderr, new RegExp(`warning: ${urlEnv} is empty or unset`));
   };

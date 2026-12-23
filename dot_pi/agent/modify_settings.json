@@ -7,5 +7,5 @@
 {{- $settings = setValueAtPath "defaultProvider" "rawroute" $settings -}}
 {{- $settings = setValueAtPath "defaultModel" "gpt-6.2-sol" $settings -}}
 {{- $settings = setValueAtPath "defaultThinkingLevel" "medium" $settings -}}
-{{- $settings = setValueAtPath "enabledModels" (list "rawroute/gpt-6.2-sol" "rawroute/gpt-6.3-astra") $settings -}}
+{{- $settings = setValueAtPath "enabledModels" (list "rawroute/gpt-6.2-sol" "rawroute/gpt-6.3-astra" "rawroute/muse-ember-1-1") $settings -}}
 {{ $settings | toPrettyJson }}

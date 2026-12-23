@@ -202,10 +202,6 @@ def manage(request):
                 path.unlink()
         systemctl('daemon-reload')
         running(state())
-        if operation == 'setup':
-            shutil.rmtree(backup)
-            print('Cloudflared Mise drop-in installed. Run cloudflared:restart to switch the running process.')
-            return
         attempted_restart = True
         systemctl('try-restart', '--job-mode=fail', UNIT)
         updated = state()

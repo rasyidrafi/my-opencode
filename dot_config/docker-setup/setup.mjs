@@ -105,7 +105,7 @@ function installPackages(role, dryRun) {
   }
   const script = `set -eu
 export DEBIAN_FRONTEND=noninteractive
-before=$(dpkg-query -W -f='\${Version}' docker-ce 2>/dev/null || :)
+before=$(dpkg-query -W -f='\${Status}' docker-ce 2>/dev/null || :)
 apt-get update
 apt-get install -y --no-install-recommends ca-certificates curl
 if ! grep -rqs 'https://download.docker.com/linux/${id}' /etc/apt/sources.list /etc/apt/sources.list.d 2>/dev/null; then
@@ -118,9 +118,12 @@ if ! grep -rqs 'https://download.docker.com/linux/${id}' /etc/apt/sources.list /
 fi
 apt-get update
 apt-get --no-remove install -y --no-install-recommends ${packages.join(' ')}
-after=$(dpkg-query -W -f='\${Version}' docker-ce 2>/dev/null || :)
-if [ '${role}' = host ] && [ -n "$before" ] && [ "$before" != "$after" ] && systemctl is-active --quiet docker.service; then
-    systemctl restart docker.service
+if [ '${role}' = host ]; then
+    if [ "$before" = 'install ok installed' ]; then
+        systemctl restart docker.service
+    else
+        systemctl start docker.service
+    fi
 fi
 `;
   privileged('/bin/sh', ['-s'], { input: script });

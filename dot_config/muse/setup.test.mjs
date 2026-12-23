@@ -16,7 +16,7 @@ function mockExecute(platform, installDir, { launcherExists = true } = {}) {
   const calls = [];
   const execute = (command, args, options = {}) => {
     calls.push({ command, args, options });
-    if (command === 'curl') return { status: 0 };
+    if (command === 'curl' || command === 'chezmoi') return { status: 0 };
     if (command === 'bash' || command === 'powershell.exe') {
       if (launcherExists) {
         fs.mkdirSync(installDir, { recursive: true });
@@ -40,12 +40,15 @@ test('Linux installs through the official installer without editing shell profil
   fs.mkdirSync(path.dirname(file), { recursive: true });
   fs.writeFileSync(file, JSON.stringify({ telemetry: { enabled: false }, model_catalog: [{ model_id: 'other' }], contributor_mode_enabled: true, agents: { execution_capacity: 5 },
     tools: { custom: {}, web_search: { mode: 'client' }, web_fetch: { enabled: true } } }));
-  const original = fs.readFileSync(file, 'utf8');
-  setup({ env: { HOME: f.home }, platform: 'linux', execute, log: m => messages.push(m), warn: () => {} });
-  assert.equal(fs.readFileSync(file, 'utf8'), original);
   const env = { ...process.env, HOME: f.home, RAWROUTE_BASE_URL: 'https://default.example/v1/', RAWROUTE_API_KEY: 'synthetic-secret' };
   delete env.RAWROUTE_LOCAL_BASE_URL;
-  const apply = () => execFileSync('chezmoi', ['--source', path.resolve(import.meta.dirname, '../..'), '--destination', f.home, 'apply', '--force', file], { env, cwd: f.home });
+  const apply = () => setup({ env, platform: 'linux', log: m => messages.push(m), warn: () => {},
+    execute: (command, args, options) => {
+      if (command !== 'chezmoi') return execute(command, args, options);
+      execFileSync('chezmoi', ['--source', path.resolve(import.meta.dirname, '../..'), ...args], options);
+      return { status: 0 };
+    },
+  });
   apply();
   const first = fs.readFileSync(file, 'utf8');
   apply();

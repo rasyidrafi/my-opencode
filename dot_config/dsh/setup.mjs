@@ -6,6 +6,7 @@ import { createInterface } from 'node:readline/promises';
 import { fileURLToPath } from 'node:url';
 import { requireTaskPlatform } from '../my-opencode/platform.mjs';
 import { ensureNpmPackage } from '../my-opencode/npm-package.mjs';
+import { applySetupConfig } from '../my-opencode/setup-config.mjs';
 
 const PLUGIN = '@openma/deepseek-harness-acp@latest';
 const T3_PROVIDER_ID = 'acpRegistry_dsh';
@@ -127,6 +128,7 @@ export function setup({ platform = process.platform, home = os.homedir(), env = 
   const installed = ensureNpmPackage({ name: '@deepseek-ai/dsh', bin: 'dsh', env, execute, log, warn });
   if (!installed?.version) throw new Error('DeepSeek harness installation could not be verified.');
   const profile = path.join(home, '.dsh', 'profiles', 'acp');
+  const applyConfig = () => applySetupConfig('dsh', ['.dsh/profiles/acp/cordis.patch.yml'], { home, env, execute });
   let configured = false;
   try {
     const pkg = JSON.parse(fs.readFileSync(path.join(profile, 'package.json'), 'utf8'));
@@ -139,21 +141,25 @@ export function setup({ platform = process.platform, home = os.homedir(), env = 
     const latest = execute('mise', ['exec', '--', 'npm', 'view', '@openma/deepseek-harness-acp', 'version'], { env, encoding: 'utf8' });
     if (latest.error || latest.status !== 0 || !latest.stdout?.trim()) {
       warn('Could not determine the latest ACP bridge version; keeping the installed version.');
-      return;
+      return applyConfig();
     }
-    if (current === latest.stdout.trim()) return log('DeepSeek harness and ACP bridge are already up to date.');
+    if (current === latest.stdout.trim()) {
+      log('DeepSeek harness and ACP bridge are already up to date.');
+      return applyConfig();
+    }
     const update = execute('mise', ['exec', '--', 'npm', 'install', '--prefix', profile, PLUGIN], { env, stdio: 'inherit' });
     if (update.error || update.status !== 0) throw new Error('Failed to update the DeepSeek ACP bridge.');
     const updated = JSON.parse(fs.readFileSync(path.join(profile, 'node_modules', '@openma', 'deepseek-harness-acp', 'package.json'), 'utf8')).version;
     if (updated !== latest.stdout.trim()) throw new Error('Could not verify the updated DeepSeek ACP bridge.');
     log('DeepSeek harness ACP bridge updated.');
-    return;
+    return applyConfig();
   }
   const result = execute(process.execPath, [installed.entry, 'plugin', '--profile', 'acp', 'add', PLUGIN], { env, stdio: 'inherit' });
   if (result.error || result.status !== 0) {
     throw new Error('dsh:setup failed. Check the command output above.');
   }
-  console.log('DeepSeek harness ACP bridge plugin installed into the acp profile.');
+  applyConfig();
+  log('DeepSeek harness ACP bridge plugin installed into the acp profile.');
 }
 
 if (process.argv[1] && path.resolve(process.argv[1]) === fileURLToPath(import.meta.url)) {

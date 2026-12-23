@@ -4,6 +4,7 @@ import path from 'node:path';
 import { spawnSync } from 'node:child_process';
 import { fileURLToPath } from 'node:url';
 import { requireTaskPlatform } from '../my-opencode/platform.mjs';
+import { applySetupConfig } from '../my-opencode/setup-config.mjs';
 
 const TASK = 'muse:setup';
 const PLATFORMS = ['linux'];
@@ -68,6 +69,7 @@ export function setup({ env = process.env, platform = process.platform, execute 
     throw new Error(`Official installer did not create ${launcher}.`);
   }
   verifyLauncher(launcher, platform, { execute });
+  applySetupConfig('muse', ['.config/muse'], { home, env, execute });
   if (platform === 'linux' && !hasBwrap(execute)) {
     warn('bwrap was not found on PATH; Muse Code shell commands need it for the sandbox. Install it with your package manager (for example, sudo apt install bubblewrap) and rerun muse:setup.');
   }

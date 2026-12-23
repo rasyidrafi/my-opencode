@@ -30,7 +30,8 @@ if [ "$(dpkg-query -W -f='${db:Status-Status}:${Version}' inbook-x2-audio 2>/dev
   echo 'Inbook audio installed. The module activates at the next normal boot.'
 fi
 if systemctl --user daemon-reload 2>/dev/null; then
-  systemctl --user enable --now inbook-audio-login.timer
+  systemctl --user enable inbook-audio-login.timer
+  systemctl --user restart inbook-audio-login.timer
 else
   systemctl --user --no-reload enable inbook-audio-login.timer
 fi

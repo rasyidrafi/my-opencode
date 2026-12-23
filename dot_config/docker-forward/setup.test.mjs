@@ -58,11 +58,11 @@ test('failed activation remains pending and an unchanged retry reloads, restarts
   assert.equal(fixture.pending(), null);
 });
 
-test('unchanged healthy assets are enabled and checked without a restart', () => {
+test('unchanged healthy assets still trigger a restart on setup', () => {
   const desired = [['/etc/service.conf', 'same']];
   const fixture = activationFixture({ assets: desired, active: true });
-  assert.deepEqual(activateAssets(desired, fixture.io), { changed: [], restarted: false });
-  assert.deepEqual(fixture.events, ['enable', 'is-active']);
+  assert.deepEqual(activateAssets(desired, fixture.io), { changed: [], restarted: true });
+  assert.deepEqual(fixture.events, ['enable', 'is-active', 'restart', 'is-active']);
 });
 
 test('unchanged inactive service is started, not restarted', () => {

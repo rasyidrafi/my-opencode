@@ -5,9 +5,34 @@ external
 external/**
 m4
 m4/**
-{{ if not (and (lookPath "dsh") (stat (joinPath .chezmoi.homeDir ".dsh" "profiles" "acp" "package.json"))) }}
+{{ $setup := env "MY_OPENCODE_SETUP_CONFIG" }}
+{{ if not (and (has $setup (list "dsh" "rawroute")) (stat (joinPath .chezmoi.homeDir ".dsh" "profiles" "acp" "package.json"))) }}
 .dsh
 .dsh/**
+{{ end }}
+{{ if not (has $setup (list "codex" "rawroute")) }}
+.codex
+.codex/**
+{{ end }}
+{{ if ne $setup "pi" }}
+.pi
+.pi/**
+{{ end }}
+{{ if ne $setup "muse" }}
+.config/muse/settings.json
+{{ end }}
+{{ if not (has $setup (list "opencode" "openchamber" "rawroute")) }}
+.config/opencode/opencode.json
+.config/opencode/agents
+.config/opencode/agents/**
+.config/opencode/plugins
+.config/opencode/plugins/**
+{{ end }}
+{{ if ne $setup "openchamber" }}
+.config/openchamber/settings.json
+.config/openchamber/preferences.json
+.config/openchamber/provider-logos
+.config/openchamber/provider-logos/**
 {{ end }}
 {{ if not (stat (joinPath .chezmoi.homeDir "workspace")) }}
 workspace

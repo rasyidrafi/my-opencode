@@ -18,7 +18,7 @@ This is a **Chezmoi + Mise** source repository. Never edit deployed files in `$H
 | Pinned tools, versions, platform support & `mise` task catalog | [`.chezmoidata/mise.json`](.chezmoidata/mise.json), [`dot_config/mise/config.toml.tmpl`](dot_config/mise/config.toml.tmpl) |
 | Platform detection & task guards | [`dot_config/my-opencode/platform.mjs`](dot_config/my-opencode/platform.mjs), [`dot_config/my-opencode/prerequisites.mjs`](dot_config/my-opencode/prerequisites.mjs) |
 | DSH RawRoute model definitions & Codex/DSH endpoint switching | [`.chezmoidata/rawroute.json`](.chezmoidata/rawroute.json), [`dot_config/rawroute/setup.mjs`](dot_config/rawroute/setup.mjs) |
-| Muse settings (Chezmoi) and CLI installation (Mise) | `dot_config/muse/modify_private_settings.json`, `dot_config/muse/setup.mjs` |
+| Muse settings and CLI installation (`muse:setup`) | `dot_config/muse/modify_private_settings.json`, `dot_config/muse/setup.mjs` |
 | Pi settings & RawRoute provider (reads the mode marker at startup) | [`dot_pi/agent/modify_settings.json`](dot_pi/agent/modify_settings.json), [`dot_pi/agent/extensions/rawroute.ts`](dot_pi/agent/extensions/rawroute.ts) |
 | DSH ACP RawRoute provider | [`dot_dsh/profiles/acp/modify_cordis.patch.yml`](dot_dsh/profiles/acp/modify_cordis.patch.yml), [`dot_config/dsh/acp.mjs`](dot_config/dsh/acp.mjs) |
 | OpenCode config & agent policy | [`dot_config/opencode/plugins/my-opencode/agent-policy.json`](dot_config/opencode/plugins/my-opencode/agent-policy.json), [`.chezmoitemplates/opencode.json.tmpl`](.chezmoitemplates/opencode.json.tmpl), [`.chezmoitemplates/opencode-providers.json`](.chezmoitemplates/opencode-providers.json), [`dot_config/opencode/modify_opencode.json`](dot_config/opencode/modify_opencode.json) |
@@ -43,10 +43,11 @@ This is a **Chezmoi + Mise** source repository. Never edit deployed files in `$H
 - **Ignore & cleanup rules**:
   - Any repository-only file (`AGENTS.md`, `README.md`, tests, `userscripts/**`, generated/lock markers) must be excluded in [`.chezmoiignore`](.chezmoiignore) so `chezmoi apply` does not copy it into `$HOME`.
   - When retiring previously deployed files from `$HOME`, add their target paths to [`.chezmoiremove`](.chezmoiremove).
-  - Manage the DSH home profile only when the `dsh` executable and ACP profile package exist; rerun `chezmoi apply` after DSH setup.
+  - Base `chezmoi apply` deploys setup scripts and configures globally pinned Mise tools, not opt-in app settings. Opt-in tasks install first, use `setup-config.mjs` for targeted Chezmoi merges, then start or restart any service they own. Account/tunnel adoption and one-time migrations do not provision external services.
+  - DSH applies its managed patch after installing or verifying the ACP profile package. RawRoute switching can update configured clients and set the mode marker without provisioning optional apps.
 - **External fork submodules**: Keep `external/` and `.gitmodules` out of the deployed home. Push fork commits before updating their submodule references; when changing a desktop package release, keep its source commit and submodule reference aligned.
 - **OpenChamber setup**: `openchamber:setup` installs community `v*-c.*` releases from `rasyidrafi/openchamber` (never upstream `v*` tags and never the deprecated `rasyidrafi/openchamber-deployment` repo), checksum-verified via `SHA256SUMS` against the installed package version; startup keeps the proxy on port `3000` with upstream `3563`.
-- **OpenCode plugin separation**: `chezmoi apply` generates agent files and `opencode.json` settings from `agent-policy.json`. Do not re-enforce agent prompts/permissions/models inside `dot_config/opencode/plugins/my-opencode/index.js`. Note that edits to transitive ESM imports under `my-opencode/` require an OpenCode server restart due to Bun module caching.
+- **OpenCode plugin separation**: `opencode:setup` and `openchamber:setup` use Chezmoi to generate agent files and `opencode.json` settings from `agent-policy.json`. Do not re-enforce agent prompts/permissions/models inside `dot_config/opencode/plugins/my-opencode/index.js`. Note that edits to transitive ESM imports under `my-opencode/` require an OpenCode server restart due to Bun module caching.
 - **Security & secrets**: Never commit secret values, generated secret files, backups, or tokens. Keep `dot_config/secrets/manifest.json` limited to Bitwarden item references.
 
 ## Verification

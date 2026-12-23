@@ -46,7 +46,11 @@ export function activateAssets(assets, io) {
   }
 
   io.enable();
-  if (io.isActive()) return { changed: [], restarted: false };
+  if (io.isActive()) {
+    io.restart();
+    if (!io.isActive()) throw new Error(`${service} did not become active after restart.`);
+    return { changed: [], restarted: true };
+  }
   io.start();
   if (!io.isActive()) throw new Error(`${service} did not become active after start.`);
   return { changed: [], restarted: false };

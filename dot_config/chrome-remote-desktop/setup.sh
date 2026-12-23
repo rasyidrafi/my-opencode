@@ -25,7 +25,6 @@ unit="chrome-remote-desktop@$(id -un).service"
   if [ "$installed" != "installed:$version" ]; then
     sudo apt-get update
     sudo apt-get install -y --no-install-recommends "$tmpdir/chrome-remote-desktop.deb"
-    updated=yes
   fi
 }
 
@@ -46,12 +45,9 @@ else
 fi
 
 if systemctl is-active --quiet "$unit"; then
-  if [ "${updated:-no}" = yes ]; then
-    sudo systemctl restart "$unit"
-    echo 'Chrome Remote Desktop restarted after the update.'
-  else
-    echo 'Chrome Remote Desktop is already running; leaving the session unchanged.'
-  fi
+  sudo systemctl restart "$unit"
+  systemctl is-active --quiet "$unit"
+  echo 'Chrome Remote Desktop restarted.'
   exit 0
 fi
 for host in "$HOME"/.config/chrome-remote-desktop/host\#*.json; do

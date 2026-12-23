@@ -76,7 +76,7 @@ class Integration(unittest.TestCase):
         self.assertEqual(self.override.stat().st_mode & 0o777, 0o600)
         self.invoke('setup')
         self.assertEqual(content, self.override.read_text())
-        self.assertFalse(any(c[0] in ('try-restart', 'restart') for c in self.calls))
+        self.assertEqual(self.calls.count(('try-restart', '--job-mode=fail', service.UNIT)), 2)
 
     def test_setup_merges_transport_setting_and_removes_extra_dropin(self):
         self.directory.mkdir()
@@ -84,12 +84,12 @@ class Integration(unittest.TestCase):
         self.transport.chmod(0o644)
         self.info['DropInPaths'] = str(self.transport)
         output = self.invoke('setup')
-        self.assertIn('Run cloudflared:restart', output)
+        self.assertIn('restarted using pinned executable', output)
         self.assertIn('Environment=TUNNEL_TRANSPORT_PROTOCOL=http2', self.override.read_text())
         self.assertFalse(self.transport.exists())
         self.assertEqual(self.override.stat().st_mode & 0o777, 0o600)
         self.assertIn(('daemon-reload',), self.calls)
-        self.assertFalse(any(c[0] in ('try-restart', 'restart') for c in self.calls))
+        self.assertIn(('try-restart', '--job-mode=fail', service.UNIT), self.calls)
 
     def test_restart_merges_transport_and_uses_pinned_binary(self):
         self.directory.mkdir()

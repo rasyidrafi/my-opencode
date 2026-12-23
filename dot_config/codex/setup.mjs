@@ -7,6 +7,7 @@ import { requireTaskPlatform } from '../my-opencode/platform.mjs';
 import { ensureNpmPackage } from '../my-opencode/npm-package.mjs';
 import { setup as setupService } from '../services/setup.mjs';
 import { assertSafe } from '../shell/integration.mjs';
+import { applySetupConfig } from '../my-opencode/setup-config.mjs';
 
 function refreshCatalog(binary, env, execute) {
   // --bundled skips normal configuration and discovery, even on first install.
@@ -41,6 +42,7 @@ export function setup({ platform = process.platform, env = process.env, execute 
   requireTaskPlatform('codex:setup', ['linux'], platform, env);
   const { binary } = ensureNpmPackage({ name: '@openai/codex', bin: 'codex', env, execute, log, warn });
   refreshCatalog(binary, env, execute);
+  applySetupConfig('codex', ['.codex'], { env, execute });
   service('codex', { platform, env, execute, codexBinary: binary });
 }
 

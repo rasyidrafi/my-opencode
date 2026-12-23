@@ -10,13 +10,15 @@ Linux personal dotfiles managed with **Chezmoi** and **Mise** for AI coding tool
 chezmoi init --source /abs/path/to/my-opencode
 chezmoi apply
 mise install
+mise reshim
+chezmoi apply
 mise run shell:setup
 mise run secrets:setup
-mise run github:setup
 ```
 
 - Preview or validate setup tasks safely with `--check` or `--dry-run` where supported.
-- After `mise run dsh:setup`, run `chezmoi apply` again to configure the DeepSeek ACP profile.
+- The second `chezmoi apply` configures Git HTTPS credentials once the Mise `gh` shim exists. It preserves custom credential helpers.
+- Opt-in setups install missing apps and apply their managed configuration. Rerun the app's `*:setup` to refresh it; a plain `chezmoi apply` does not provision those apps. Setup tasks that own a daemon also start or restart it.
 - To work on the Docklike or Whisker Menu forks, initialize their pinned sources with `git submodule update --init --recursive`. Desktop setup installs verified release packages and does not require the submodules.
 
 ## Mise Tasks
@@ -28,7 +30,7 @@ Task definitions, arguments, and platform matrices live in [`.chezmoidata/mise.j
 | Task | Platforms | Purpose |
 | --- | --- | --- |
 | `secrets:setup` | linux | Sync Bitwarden secrets (`--check` validates manifest without vault access) |
-| `github:setup` | linux | Configure Git HTTPS credential helpers via Mise `gh` shim |
+| `github:setup` | linux | Manually retry Git HTTPS credential-helper configuration (normally applied by Chezmoi) |
 | `shell:setup` | linux | Install Bash/Fish hooks (`--check`, `--dry-run`) |
 | `tools:cleanup` | linux | Preview/remove unused older Mise installs (`--apply` to uninstall) |
 | `azcli:setup` | linux | Opt in to Azure CLI via Microsoft's Debian/Ubuntu installer |
@@ -39,19 +41,19 @@ Task definitions, arguments, and platform matrices live in [`.chezmoidata/mise.j
 
 | Task | Platforms | Purpose |
 | --- | --- | --- |
-| `provider:default` / `provider:local` | linux | Switch RawRoute endpoints for Codex, OpenCode, Pi, configured Muse Code and the DSH ACP profile when installed |
+| `provider:default` / `provider:local` | linux | Switch the RawRoute mode and update already-configured clients without installing optional apps |
 | `codex:setup` / `codex:uninstall` | linux | Install Codex and start its app-server daemon, or stop the daemon and remove Codex, its local credentials, configuration, sessions, threads and app data |
-| `pi:setup` | linux | Install or update the Pi coding agent (`@earendil-works/pi-coding-agent`) globally with npm for the active Node version and apply managed Pi settings |
-| `opencode:setup` | linux | Install OpenCode globally with npm |
+| `pi:setup` | linux | Install or update the Pi coding agent (`@earendil-works/pi-coding-agent`) globally with npm for the active Node version and apply managed Pi settings and the RawRoute extension |
+| `opencode:setup` | linux | Install OpenCode globally with npm and apply its managed configuration |
 | `openchamber:setup` | linux | Install OpenCode and the community OpenChamber release and manage startup (port `3563` with an Nginx proxy on `3000`) |
 | `openchamber:uninstall` / `opencode:uninstall` | linux | Remove each app and permanently delete its local settings, sessions, and logs |
 | `zcode:setup` | linux | Install the latest ZCode Desktop and ACP server versions on Debian-family amd64 or arm64, only when outdated; open ZCode and sign in to use its account |
 | `t3code:setup` / `t3code:connect` / `t3code:uninstall` | linux | Install or update the T3 Code service, link through T3 Connect or pair over Tailscale, or uninstall and remove local data |
 | `agy:setup` / `agy:uninstall` | linux | Install or update Google's Antigravity CLI, or remove it and its local data, including shared Antigravity configuration and backend data under `~/.gemini` |
-| `muse:setup` | linux | Install or update Muse Code in `~/.local/bin` and verify the CLI; `chezmoi apply` manages settings |
+| `muse:setup` | linux | Install or update Muse Code in `~/.local/bin` and apply its managed settings |
 | `muse:uninstall` | linux | Remove Muse Code from `~/.local/bin` and delete its local settings, credentials, and sessions (no sudo) |
-| `dsh:setup` / `dsh:uninstall` | linux | Install DeepSeek harness globally with npm and its ACP bridge into the `acp` profile; offer to add DeepSeek to a detected T3 Code installation on Linux (`--yes` accepts). Rerun after changing Node versions. Uninstall removes the npm package, all `~/.dsh` state, and the T3 Code registration. |
-| `playwriter:setup` / `playwriter:uninstall` | linux | Start or restart the Playwriter relay daemon, or stop it |
+| `dsh:setup` / `dsh:uninstall` | linux | Install DeepSeek harness and its ACP bridge, apply the managed `acp` profile, and offer to add DeepSeek to a detected T3 Code installation on Linux (`--yes` accepts). Rerun after changing Node versions. Uninstall removes the npm package, all `~/.dsh` state, and the T3 Code registration. |
+| `playwriter:setup` / `playwriter:uninstall` | linux | Install or update Playwriter and start or restart its relay, or stop the relay |
 | `cua:setup` | linux | Install or update Cua Driver and enable its graphical systemd user service |
 | `chrome:setup` | linux | Verify an existing Chromium browser or install Chrome Stable (Debian/Ubuntu amd64) |
 | `code-server:setup` / `code-server:uninstall` | linux | Install standalone `code-server` and restart its localhost service, or remove the managed service and standalone releases while preserving configuration and user data |
@@ -61,19 +63,21 @@ Task definitions, arguments, and platform matrices live in [`.chezmoidata/mise.j
 | Task | Platforms | Purpose |
 | --- | --- | --- |
 | `desktop:setup` | linux | Provision Mint XFCE, fonts, shortcuts, timezone (`Asia/Jakarta`), and audio (`CRD_MINT_THEME=light` on first init) |
-| `crd:setup` / `crd:uninstall` | linux | Install/update or purge Chrome Remote Desktop (Debian/Ubuntu amd64); updates restart active remote sessions |
+| `crd:setup` / `crd:uninstall` | linux | Install/update or purge Chrome Remote Desktop (Debian/Ubuntu amd64); setup restarts active remote sessions |
 | `selkies:setup` / `selkies:uninstall` | linux | Run browser-accessible XFCE desktop at `http://127.0.0.1:8443` |
 | `mpv:setup` | linux | Install or update package-managed `mpv` and configure the latest ModernZ OSC |
-| `docker:setup` | linux | Set up native Docker CE (`--role host`) or SSH-backed CLI (`--role guest ...`) |
+| `docker:setup` | linux | Set up native Docker CE and restart an existing host daemon (`--role host`), or configure SSH-backed clients (`--role guest ...`) |
 | `docker:forward:setup` | linux | Poll remote Docker every 120s and forward published TCP ports to guest localhost |
 | `azure-mnt-cache:setup` | linux | Move host `/var/lib/docker` & `/var/lib/containerd` to `/mnt/docker-storage` and enable `/mnt/cache` |
-| `cloudflared:setup` / `cloudflared:restart` | linux | Point systemd `cloudflared.service` drop-in at global Mise pin and restart |
+| `cloudflared:setup` / `cloudflared:restart` | linux | Adopt an existing running tunnel service, point it at the global Mise pin, and restart it |
 | `tailscale:setup` | linux | Connect/switch existing Tailscale client to `qilin-elver.ts.net` |
+
+Run service setups during a maintenance window if active connections or Docker workloads may be affected. Desktop provisioning leaves existing graphical login sessions alone. Tailscale setup and Cloudflared integration require a separately provisioned client/account or tunnel.
 
 ## AI Tools, Providers & Skills
 
 
-- **Codex**: After `chezmoi apply`, run `mise run codex:setup` even if Codex is already installed. It installs or updates the official `@openai/codex` in the active Node installation, extracts the full `gpt-6-luna` definition from `codex debug models --bundled` into `~/.codex/rawroute-models.json`, then updates and starts the app-server daemon. Chezmoi sets Luna and `max` reasoning. The catalog limits the picker, not explicit model requests. Rerun setup after changing Node versions or to update Codex. `mise run codex:uninstall` irreversibly removes the active and Mise-managed npm installations, default and current `CODEX_HOME`, and Codex XDG data, including credentials, sessions and threads. Reapply Chezmoi before reinstalling.
+- **Codex**: After `chezmoi apply`, run `mise run codex:setup` even if Codex is already installed. It installs or updates the official `@openai/codex` in the active Node installation, extracts the full `gpt-6-luna` definition from `codex debug models --bundled` into `~/.codex/rawroute-models.json`, applies the managed Luna and `max` reasoning settings, then updates and starts the app-server daemon. The catalog limits the picker, not explicit model requests. Rerun setup after changing Node versions or to update Codex. `mise run codex:uninstall` irreversibly removes the active and Mise-managed npm installations, default and current `CODEX_HOME`, and Codex XDG data, including credentials, sessions and threads.
 
 - **T3 Code**: Apply the dotfiles and run `mise run t3code:setup` for the service or `mise run t3code:connect` to link or verify it at [app.t3.codes](https://app.t3.codes). Both tasks use the latest stable [upstream release](https://github.com/pingdotgg/t3code/releases/latest), refuse downgrades, and restart an already-current service to reload managed secrets. Switching to official T3 Connect from a self-hosted relay clears the old sign-in.
   - **Tailnet access**: Run `mise run t3code:connect --tailscale` to publish the service with Tailscale Serve and print a short-lived pairing URL and QR code. This uses the node’s MagicDNS hostname, not Funnel or a separate Tailscale Services registration. It neither signs in to nor logs out of T3 Connect. Tailscale must be running, MagicDNS and HTTPS certificates must be enabled, and the task user must be allowed to configure Serve (`sudo tailscale set --operator="$USER"` if appropriate). Treat the pairing link as a credential. The HTTPS route persists after the token expires.
@@ -81,7 +85,7 @@ Task definitions, arguments, and platform matrices live in [`.chezmoidata/mise.j
   - `mise run t3code:uninstall` removes the service, drop-ins, Tailscale route, launcher, downloaded versions, all `~/.t3` data, caches, and legacy live releases. Chezmoi-managed setup files remain available for reinstallation.
 
 - **OpenCode & OpenChamber**: Run `mise run opencode:setup` for the CLI only, or `mise run openchamber:setup` for both. `opencode:setup` installs the latest `@opencode/cli` npm package; `openchamber:setup` installs the latest community (`v*-c.*`) `@openchamber/web` release tarball from [rasyidrafi/openchamber](https://github.com/rasyidrafi/openchamber) GitHub Releases, checksum-verified. Both install into the active Node installation's global prefix only when missing or outdated; rerun setup after a Node upgrade or to check for a newer version. On Linux, OpenChamber requires Nginx and exposes a proxy on port `3000` (upstream `3563`) to local and Tailscale networks. The Nginx proxy only makes browser access look like localhost (the UI otherwise refuses non-localhost origins); the online pairing link goes through OpenChamber's own relay instead and does not use Nginx. Setup prints direct connection addresses, including when an update is scheduled to restart, and after the restart it generates a fresh single-use online pairing link for another OpenChamber (`openchamber://connect?...`, via `openchamber connect-url --relay --kind hub`) and prints it in the terminal — links expire after about 10 minutes, so rerun `openchamber:setup` for a new one. Configure an OpenChamber UI password to protect access from other devices. The printed addresses are direct connections, not pairing links.
-  - To uninstall both, run `mise run openchamber:uninstall` first, then `mise run opencode:uninstall`. These remove user services, packages, and local app data, not project source, browser storage, or the shared system journal. A later `chezmoi apply` restores the managed configuration files, not deleted sessions or installed binaries.
+  - To uninstall both, run `mise run openchamber:uninstall` first, then `mise run opencode:uninstall`. These remove user services, packages, and local app data, not project source, browser storage, or the shared system journal. Rerun the app’s setup to reinstall and restore its managed configuration; deleted sessions are not restored.
   - Agent profiles (`build` default, `general`, `explore`, `reviewer`; `plan` disabled) are generated from [`dot_config/opencode/plugins/my-opencode/agent-policy.json`](dot_config/opencode/plugins/my-opencode/agent-policy.json).
   - The built-in subagent plugin is disabled globally, including when OpenCode runs through T3 Code. The main agent works alone unless you explicitly ask it to delegate through an available tool such as MCP.
   - The local plugin `local.my-opencode` ([`dot_config/opencode/plugins/my-opencode/`](dot_config/opencode/plugins/my-opencode)) removes `opencode_worktree_remove`. Restart the OpenCode server after editing imported plugin modules.
@@ -91,10 +95,10 @@ Task definitions, arguments, and platform matrices live in [`.chezmoidata/mise.j
   - Provider icons and logos are managed in [`.chezmoitemplates/openchamber/preferences.json`](.chezmoitemplates/openchamber/preferences.json) and [`dot_config/openchamber/provider-logos/`](dot_config/openchamber/provider-logos).
 - **RawRoute**: DSH model metadata lives in [`.chezmoidata/rawroute.json`](.chezmoidata/rawroute.json). Codex defaults (`gpt-6-luna`, `max`) are managed by [`dot_codex/modify_config.toml`](dot_codex/modify_config.toml).
   - DSH is opt-in: `mise run dsh:setup` installs the latest harness into the active Node installation's npm global prefix only when missing or outdated. Rerun setup after a Node upgrade or to check for a newer version; cleanup of the old Node version also removes packages installed under its prefix.
-  - `chezmoi apply` manages `~/.config/muse/settings.json` (Ember 1.1 only, `xhigh`, native agent capacity one, reminders, Contributor mode, web search and web fetch off). Export the selected base URL (including `/v1`) before applying; otherwise the endpoint is left unchanged. Muse reads the matching API key from the environment at runtime; no Meta login is needed. Once configured, switching requires the destination URL. Start a new Muse session after switching.
+  - `mise run muse:setup` manages `~/.config/muse/settings.json` (Ember 1.1 only, `xhigh`, native agent capacity one, reminders, Contributor mode, web search and web fetch off). Export the selected base URL (including `/v1`) before applying; otherwise the endpoint is left unchanged. Muse reads the matching API key from the environment at runtime; no Meta login is needed. Once configured, switching requires the destination URL. Start a new Muse session after switching.
   - `provider:default` uses `RAWROUTE_BASE_URL` / `RAWROUTE_API_KEY`; `provider:local` uses `RAWROUTE_LOCAL_BASE_URL` / `RAWROUTE_LOCAL_API_KEY`.
   - Both tasks use the source checkout from the machine's Chezmoi configuration.
-  - **Pi**: `chezmoi apply` manages Pi's settings and RawRoute extension. Both `chezmoi apply` and `mise run pi:setup` set `defaultProjectTrust` to `always` in `~/.pi/agent/settings.json`. Project extensions and MCP servers can run code without a trust prompt. After `mise run pi:setup`, launch `pi` in a shell with the selected URL and key loaded. Restart Pi after switching endpoints. RawRoute uses Pi's built-in OpenAI Responses definitions for `gpt-6.2-sol` (default) and `gpt-6.3-astra`, with `medium` reasoning by default. No `/login` is needed. Separately authenticated providers can still appear in `/model`.
+  - **Pi**: `mise run pi:setup` applies Pi's settings and RawRoute extension and sets `defaultProjectTrust` to `always` in `~/.pi/agent/settings.json`. Project extensions and MCP servers can run code without a trust prompt. After `mise run pi:setup`, launch `pi` in a shell with the selected URL and key loaded. Restart Pi after switching endpoints. RawRoute uses Pi's built-in Responses definitions for `gpt-6.2-sol` (default), `gpt-6.3-astra`, and Muse Ember 1.1, with `medium` reasoning by default. Select `rawroute/muse-ember-1-1` to use the same model ID as the managed Muse Code setup. No `/login` is needed. Separately authenticated providers can still appear in `/model`.
   - DSH's `acp` profile receives its allowed models from the catalog. Launch it with `node ~/.config/dsh/acp.mjs` to open sessions on RawRoute. The launcher forwards ACP MCP server registrations (such as T3 Code's) to the bridge unchanged, and DSH's MCP resource tools stay enabled. The initial model is `base-flash` unless `DSH_MODEL` is set. Restart an existing DSH process after switching endpoints. DSH stored credentials take precedence over environment variables. The pi-ai adapter supports text and image input.
 - **Skills & Userscripts**:
   - Shared skills are deployed under `~/.agents/skills/` (`whatsapp`, `filen-s3`, `you-search`, `computer-use`, `browser-use`, `opensrc`, `t3code-delegation`). When `~/workspace` exists, `chezmoi apply` also symlinks them into `~/workspace/custom-skills/`.
@@ -108,7 +112,7 @@ Task definitions, arguments, and platform matrices live in [`.chezmoidata/mise.j
 - **Azure CLI**: `mise run azcli:setup` installs or updates the native package using APT. Requires Debian or Ubuntu and sudo. The former Mise installation can be removed with `mise run tools:cleanup -- --apply`.
 - **Google Cloud CLI and kubectl**: `mise run gcloud:setup` installs or updates the native packages using APT. Requires Debian or Ubuntu and sudo. Remove former Mise installations with `mise run tools:cleanup -- --apply` after applying the configuration.
 - **Secrets**: [`dot_config/secrets/manifest.json`](dot_config/secrets/manifest.json) maps Bitwarden to env vars, restricted files (`~/.config/secrets/generated/`), or `gh-auth`. Set `DEFAULT_RECEIVER_PHONE` to your WhatsApp number in international format (country-code digits without `+`) and `DEFAULT_SENDER_DEVICE_ID` to the GOWA device slot. On Linux, GitHub CLI stores its token in plaintext in its user-only configuration file to avoid keyring dependency. Rerun `mise run secrets:setup` after Bitwarden updates; never run `gh auth setup-git` afterwards (it hardcodes a versioned `gh` path).
-- **Provider synchronization**: `openchamber:setup` checks the deployed managed provider definitions against OpenCode's config, updating changed managed fields while preserving additional local providers, models, and settings. It leaves the config untouched when those fields already match. Run `chezmoi apply` after changing the source provider definitions, before running setup.
+- **Provider synchronization**: `openchamber:setup` checks the deployed managed provider definitions against OpenCode's config, updating changed managed fields while preserving additional local providers, models, and settings. It leaves the config untouched when those fields already match. Rerun `openchamber:setup` after changing the source provider definitions.
 - **SSH & Docker**: [`dot_ssh/modify_config`](dot_ssh/modify_config) manages endpoints for `soy`, `soy-wb`, `bull`, `halotec`, and `ono` (Tailscale) while preserving local `IdentityAgent`/`IdentityFile`. The optional Bitwarden agent fallback applies only to those aliases; `ono` selects the public key in `~/.ssh/ono.pub` with `IdentitiesOnly yes`. Docker endpoints are included from `~/.ssh/config.d/docker-*.conf`.
   - Host setup: `mise run docker:setup -- --role host` (authorize guest keys with `--authorize-key /path/to/key.pub`).
   - Guest setup: `mise run docker:setup -- --role guest --context <name> --ssh-alias <alias> --host <ip> --user <user> --identity <key> --known-hosts <file>`.

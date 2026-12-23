@@ -380,7 +380,7 @@ printf '%s' "$value" > "$file"
   assert.equal(fs.readFileSync(path.join(root, 'timezone-calls'), 'utf8'), 'timedatectl set-timezone Asia/Jakarta\n');
 });
 
-test('CRD setup preserves active sessions and starts registered hosts without changing desktop settings', t => {
+test('CRD setup starts and restarts registered hosts without changing custom session configuration', t => {
   const root = fs.mkdtempSync(path.join(os.tmpdir(), 'crd-setup-'));
   t.after(() => fs.rmSync(root, { recursive: true, force: true }));
   const put = (name, contents) => fs.writeFileSync(path.join(root, name), `#!/bin/sh\n${contents}\n`, { mode: 0o755 });
@@ -403,9 +403,10 @@ test('CRD setup preserves active sessions and starts registered hosts without ch
   fs.writeFileSync(session, 'custom session\n');
   const again = run();
   assert.equal(again.status, 0, again.stderr);
-  assert.match(again.stdout, /already running/);
+  assert.match(again.stdout, /restarted/);
   assert.equal(fs.readFileSync(session, 'utf8'), 'custom session\n');
-  assert.equal(fs.readFileSync(path.join(root, 'calls'), 'utf8'), 'systemctl start chrome-remote-desktop@test.service\n');
+  assert.equal(fs.readFileSync(path.join(root, 'calls'), 'utf8'),
+    'systemctl start chrome-remote-desktop@test.service\nsystemctl restart chrome-remote-desktop@test.service\n');
   assert.ok(!fs.existsSync(path.join(root, '.config/xfce4')));
 });
 

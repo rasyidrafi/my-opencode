@@ -1,19 +1,13 @@
-import fs from 'node:fs';
-import os from 'node:os';
 import path from 'node:path';
 import { spawnSync } from 'node:child_process';
 import { fileURLToPath } from 'node:url';
 import { requireTaskPlatform } from '../my-opencode/platform.mjs';
+import { ensureNpmPackage } from '../my-opencode/npm-package.mjs';
 
-export function setup({ platform = process.platform, home = os.homedir(), env = process.env, execute = spawnSync } = {}) {
+export function setup({ platform = process.platform, env = process.env, execute = spawnSync } = {}) {
   requireTaskPlatform('playwriter:setup', ['linux'], platform, env);
-  const data = env.MISE_DATA_DIR || path.join(env.XDG_DATA_HOME || path.join(home, '.local', 'share'), 'mise');
-  const shimNames = ['playwriter'];
-  const shim = shimNames.map(name => path.join(data, 'shims', name))
-    .find(target => fs.existsSync(target) && fs.statSync(target).isFile());
-  if (!shim) throw new Error('Playwriter Mise shim missing. Run mise install and mise reshim first.');
-
-  const result = execute(shim, ['serve', 'restart'], { stdio: 'inherit' });
+  const { binary } = ensureNpmPackage({ name: 'playwriter', bin: 'playwriter', env, execute });
+  const result = execute(binary, ['serve', 'restart'], { env, stdio: 'inherit' });
   if (result.error || result.status !== 0) {
     throw new Error('playwriter:setup failed. Check the command output above.');
   }

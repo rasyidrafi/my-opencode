@@ -34,8 +34,9 @@ for (const present of [false, true]) test(`Codex ${present ? 'reuses' : 'install
     if (args.includes('view')) return { status: 0, stdout: '1.0.0\n' };
     f.install(); return { status: 0 };
   }, service: (app, options) => { assert.equal(app, 'codex'); assert.equal(options.codexBinary, f.binary); calls.push(['service']); } });
-  assert.equal(calls.length, present ? 4 : 5);
-  assert.deepEqual(calls.at(-2), [f.binary, ['debug', 'models', '--bundled']]);
+  assert.equal(calls.length, present ? 5 : 6);
+  assert.deepEqual(calls.at(-3), [f.binary, ['debug', 'models', '--bundled']]);
+  assert.deepEqual(calls.at(-2), ['chezmoi', ['--destination', f.prefix, '--no-tty', 'apply', '--force', path.join(f.prefix, '.codex')]]);
   assert.deepEqual(JSON.parse(fs.readFileSync(f.catalog)), { models: [luna] });
   if (!present) assert.deepEqual(calls[2][1], ['exec', '--', 'npm', 'install', '-g', '@openai/codex@1.0.0']);
 });

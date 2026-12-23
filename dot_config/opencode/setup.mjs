@@ -3,6 +3,7 @@ import { spawnSync } from 'node:child_process';
 import { fileURLToPath } from 'node:url';
 import { requireTaskPlatform } from '../my-opencode/platform.mjs';
 import { ensureNpmPackage } from '../my-opencode/npm-package.mjs';
+import { applySetupConfig } from '../my-opencode/setup-config.mjs';
 import { ensureGithubReleasePackage } from '../my-opencode/github-release-package.mjs';
 import { setup as setupService } from '../services/setup.mjs';
 import { syncProviders } from './providers.mjs';
@@ -62,6 +63,19 @@ export async function setup(app, {
   }
   const opencode = ensureNpmPackage({ ...packages.opencode, env: runtimeEnv, execute, log, warn });
   if (app === 'openchamber') {
+    await ensureGithubReleasePackage({
+      ...packages.openchamber,
+      repo: OPENCHAMBER_RELEASE_REPO,
+      asset: 'openchamber-web.tgz',
+      versionFromTag: openchamberReleaseVersion,
+      releaseTagPattern: OPENCHAMBER_COMMUNITY_TAG,
+      env: runtimeEnv, execute, fetchImpl, log, warn,
+    });
+  }
+  const targets = ['.config/opencode'];
+  if (app === 'openchamber') targets.push('.config/openchamber', '.config/my-opencode/opencode-providers.json');
+  applySetupConfig(app, targets, { env: runtimeEnv, execute });
+  if (app === 'openchamber') {
     restoreOpenCodeCredentials({
       binary: opencode.binary,
       env: runtimeEnv,
@@ -78,14 +92,6 @@ export async function setup(app, {
       voiceKeysFile,
     });
     providers({ env: runtimeEnv, log });
-    await ensureGithubReleasePackage({
-      ...packages.openchamber,
-      repo: OPENCHAMBER_RELEASE_REPO,
-      asset: 'openchamber-web.tgz',
-      versionFromTag: openchamberReleaseVersion,
-      releaseTagPattern: OPENCHAMBER_COMMUNITY_TAG,
-      env: runtimeEnv, execute, fetchImpl, log, warn,
-    });
     const serviceEnv = { ...runtimeEnv };
     const existingPath = Object.entries(runtimeEnv).find(([key]) => key.toLowerCase() === 'path')?.[1] || '';
     for (const key of Object.keys(serviceEnv)) if (key.toLowerCase() === 'path') delete serviceEnv[key];

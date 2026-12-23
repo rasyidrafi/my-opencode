@@ -74,6 +74,7 @@ for (const platform of ['linux']) {
     const requests = [], calls = [], services = [], providerSyncs = [];
     const execute = (command, args) => {
       calls.push([command, ...args]);
+      if (command === 'chezmoi') return { status: 0 };
       assert.equal(command, 'mise');
       if (args.includes('prefix')) return { status: 0, stdout: prefix };
       if (args.includes('view')) return { status: 0, stdout: '1.0.0\n' };
@@ -122,10 +123,10 @@ for (const platform of ['linux']) {
     const options = {
       platform,
       providers: options => providerSyncs.push(options),
-      env: { PATH: '/original', XDG_DATA_HOME: dataHome, OPENCODE_CREDENTIALS_KEY: credentialsKey },
+      env: { HOME: directory, PATH: '/original', XDG_DATA_HOME: dataHome, OPENCODE_CREDENTIALS_KEY: credentialsKey },
       execute, fetchImpl, service, log: () => {}, warn: () => {},
       credentialsFile: path.join(directory, 'unused-encrypted-credentials.json'),
-      voiceKeysFile: path.join(directory, 'unused-voice-keys.enc.json'),
+      voiceKeysFile: encryptedVoiceKeysFixture(t),
     };
     await setup('opencode', options);
     assert.equal(calls.filter(c => c.includes('install')).length, 1);
@@ -141,6 +142,11 @@ for (const platform of ['linux']) {
     assert.equal(requests.filter(url => url.includes('/releases/latest')).length, 0);
     assert.equal(services.length, 2);
     assert.equal(providerSyncs.length, 2);
+    const applies = calls.filter(c => c[0] === 'chezmoi');
+    assert.equal(applies.length, 3);
+    assert.ok(applies.every(c => c.includes(path.join(directory, '.config/opencode'))));
+    assert.ok(!applies[0].includes(path.join(directory, '.config/openchamber')));
+    assert.ok(applies.slice(1).every(c => c.includes(path.join(directory, '.config/openchamber'))));
     assert.ok(providerSyncs.every(({ env }) => !Object.hasOwn(env, 'OPENCODE_CREDENTIALS_KEY')));
     assert.equal(services[0].options.opencodeBinary, path.join(bin, 'opencode'));
     assert.ok(services[0].options.env.PATH.startsWith(bin + ':'));
@@ -221,6 +227,7 @@ test('openchamber:setup decrypts and imports credentials into an empty OpenCode 
       if (args.includes('view')) return { status: 0, stdout: '1.0.0\n' };
       throw new Error(`Unexpected mise invocation: ${args.join(' ')}`);
     }
+    if (command === 'chezmoi') return { status: 0 };
     if (command === installed.opencodeBinary && args.join(' ') === '--standalone auth import') {
       importedInput = options.input;
       return { status: 0, stdout: 'Imported 1 credentials' };
@@ -272,7 +279,8 @@ test('openchamber:setup does not start the service when the encrypted bundle can
       if (command === 'mise' && args.includes('view')) return { status: 0, stdout: '1.0.0\n' };
       return { status: 0 };
     },
-    fetchImpl: async () => { throw new Error('Unexpected fetch'); },
+    fetchImpl: async () => Response.json([{ tag_name: 'v1.0.0-c.1' }]),
+    providers: () => {},
     service: () => { serviceCalled = true; },
     log: () => {}, warn: () => {},
     credentialsFile,

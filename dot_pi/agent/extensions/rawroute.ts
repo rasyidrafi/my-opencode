@@ -11,13 +11,19 @@ export default function (pi: ExtensionAPI) {
   const baseUrl = process.env[`${prefix}_BASE_URL`]?.trim();
   if (!baseUrl || !process.env[`${prefix}_API_KEY`]?.trim()) return;
 
-  const models = ['gpt-6.2-sol', 'gpt-6.3-astra'].map(id => {
-    const model = getBuiltinModel('openai', id);
-    if (!model) throw new Error(`Update Pi for ${id} support.`);
-    // Inherit OpenAI's Responses capabilities, but never its routing or headers.
+  const catalog = [
+    ['openai', 'gpt-6.2-sol', 'gpt-6.2-sol'],
+    ['openai', 'gpt-6.3-astra', 'gpt-6.3-astra'],
+    // Use the same RawRoute model ID as the managed Muse Code catalog.
+    ['meta', 'muse-ember-1.1', 'muse-ember-1-1'],
+  ] as const;
+  const models = catalog.map(([sourceProvider, sourceId, id]) => {
+    const model = getBuiltinModel(sourceProvider, sourceId);
+    if (!model) throw new Error(`Update Pi for ${sourceProvider}/${sourceId} support.`);
+    // Inherit the built-in model's capabilities, but never its routing or headers.
     const { provider, baseUrl, headers, ...definition } = model;
     // RawRoute reads reasoning.effort directly, not in-conversation updates.
-    return { ...definition, compat: { ...definition.compat, supportsMidConvoEffort: false } };
+    return { ...definition, id, compat: { ...definition.compat, supportsMidConvoEffort: false } };
   });
   pi.registerProvider('rawroute', {
     name: 'RawRoute',
