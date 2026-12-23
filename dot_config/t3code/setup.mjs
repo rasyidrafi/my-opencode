@@ -194,8 +194,8 @@ function prepare(task, { platform = process.platform, env = process.env, execute
   const current = fs.existsSync(launcher) ? readCliVersion() : undefined;
   if (current !== undefined) checkVersion(current, version, launcher);
   const ctl = (...args) => run('systemctl', ['--user', ...args], { ...options, ...CAPTURE, timeout: 180_000 });
-  const checkDatabase = invoke => prepareDatabase({ base, version, sources: [runtime.serverVersion, current],
-    recover: task === 't3code:setup', backup: env.T3CODE_DB_RESTORE, invoke });
+  const checkDatabase = invoke => prepareDatabase({ base, version,
+    recover: task === 't3code:setup', invoke });
   let clientChanged = !fs.existsSync(path.join(config, 'systemd/user/t3code-patched.service'));
   const configure = () => {
     const restoreEnv = cleanServiceEnv(base, version);
@@ -243,8 +243,8 @@ function prepare(task, { platform = process.platform, env = process.env, execute
   activate({ config, base, wrapper, launcher, entry, ctl, ready, configure() {
     const undoConfig = configure();
     try {
-      const undoDatabase = recoverDatabase?.();
-      return () => { undoDatabase?.(); undoConfig(); };
+      recoverDatabase?.();
+      return undoConfig;
     } catch (error) { undoConfig(); throw error; }
   } });
   retireTestService(options);

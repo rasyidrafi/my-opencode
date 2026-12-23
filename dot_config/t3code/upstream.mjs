@@ -71,7 +71,7 @@ ExecStart=/bin/sh ${quote(wrapper)} ${quote(launcher)} __service-launcher
       stoppedOfficial = true;
     }
     rollback.push(configure());
-    if (recoverDatabase) rollback.push(recoverDatabase());
+    recoverDatabase?.();
     if (!fs.existsSync(dropIn) || fs.readFileSync(dropIn, 'utf8') !== desired) {
       remember(dropIn);
       writeAtomic(dropIn, desired);
