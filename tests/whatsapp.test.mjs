@@ -257,7 +257,7 @@ function canonicalRow(overrides = {}) {
   };
 }
 
-async function runCli(argv, { gowaState = {}, dbState = {}, envOverrides = {}, sleepImpl } = {}) {
+async function runCli(argv, { gowaState = {}, dbState = {}, envOverrides = {}, sleepImpl, fetchFn } = {}) {
   const gowa = makeFakeGowa(gowaState);
   const db = makeFakeDb(dbState);
   const logs = [];
@@ -267,7 +267,7 @@ async function runCli(argv, { gowaState = {}, dbState = {}, envOverrides = {}, s
   const clock = { t: new Date('2026-06-01T00:00:00Z').getTime() };
   const deps = {
     env: syntheticEnv(envOverrides),
-    fetchFn: gowa.fetchFn,
+    fetchFn: fetchFn ?? gowa.fetchFn,
     sleep: sleepImpl ? (() => sleepImpl(clock)) : (async () => { clock.t += 2000; }),
     now: () => new Date(clock.t),
     openDb: async () => ({
@@ -296,6 +296,53 @@ async function runCli(argv, { gowaState = {}, dbState = {}, envOverrides = {}, s
   const err = errors.length ? tryParse(errors[errors.length - 1]) : null;
   return { code, out, err, logs, errors, gowa, db, clock };
 }
+
+test('public mode requires client settings even with an internal owner configured', async () => {
+  for (const settings of [{}, { WA_API_KEY: 'secret' }, { WA_CLIENT_PHONE: '6281000000003' },
+    { WA_API_KEY: 'secret', WA_CLIENT_PHONE: 'me' }]) {
+    const options = { envOverrides: { GOWA_BASE_URL: '', ...settings } };
+    assert.equal((await runCli(['mode'], options)).out.mode, 'public');
+    for (const argv of [['notify', '--message', 'hello'], ['call', '--to', 'me']]) {
+      assert.match((await runCli(argv, options)).err.message, /WA_CLIENT_PHONE.*WA_API_KEY/);
+    }
+  }
+  assert.deepEqual((await runCli(['mode'])).out, { mode: 'internal' });
+});
+
+test('off-tailnet CLI and gateway use the client phone, never server owner', async () => {
+  const { gateway } = await import('../dot_config/whatsapp-api/server.mjs');
+  const key = 'a'.repeat(64);
+  const writes = [];
+  const serve = gateway(syntheticEnv(), key, async (url, init) => {
+    writes.push([url, init.headers['X-Device-Id'], JSON.parse(init.body)]);
+    return Response.json({ results: { message_id: 'm', call_id: 'c' } });
+  });
+  const run = argv => runCli(argv, {
+    envOverrides: { GOWA_BASE_URL: 'https://private.example.ts.net', WA_API_KEY: key, WA_CLIENT_PHONE: '6281000000003' },
+    fetchFn: async (url, init) => {
+      if (init.method === 'HEAD') throw Error('offline');
+      assert.equal(init.redirect, 'error');
+      assert.equal(new URL(url).origin, 'https://bull.qilin-elver.ts.net:8443');
+      return serve(new Request(url, init));
+    },
+  });
+  for (const argv of [['accounts'], ['recent'], ['messages', '123'], ['call', '--to', '123'],
+    ['notify', '--message', 'x', '--as', 'personal'], ['send', '--to', 'me', '--message', 'x', '--reply-id', 'y']]) {
+    assert.match((await run(argv)).err.message, /Connect to Tailscale/);
+  }
+  assert.deepEqual((await run(['mode'])).out, { mode: 'public', phoneConfigured: true, keyConfigured: true });
+  assert.equal((await run(['call', '--to', 'me', '--dry-run'])).out.dry_run, true);
+  assert.equal((await run(['send', '--to', 'me', '--message', 'hello'])).out.accepted, true);
+  assert.equal((await run(['call', '--to', 'me'])).out.accepted, true);
+  assert.deepEqual(writes, [
+    ['http://127.0.0.1:28467/send/message', AGENT_SLOT, { phone: '6281000000003', message: 'hello' }],
+    ['http://127.0.0.1:28467/call/start', AGENT_SLOT, { target: '6281000000003' }],
+  ]);
+  assert.equal((await serve(new Request('https://test/v1/calls', { method: 'POST' }))).status, 401);
+  assert.equal((await serve(new Request('https://test/devices', { method: 'POST' }))).status, 404);
+  assert.equal((await serve(new Request('https://test/v1/calls', { method: 'POST',
+    headers: { authorization: `Bearer ${key}`, 'content-type': 'application/json' }, body: '{"to":"me"}' }))).status, 400);
+});
 
 // ---------------------------------------------------------------------------
 // Pure core: parsing

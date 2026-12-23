@@ -1551,13 +1551,77 @@ export function emitError(error: unknown): number {
   return 1;
 }
 
+const PUBLIC_ORIGIN = 'https://bull.qilin-elver.ts.net:8443';
+const PRIVATE_REQUIRED = 'Private GOWA unavailable. Connect to Tailscale for this operation. Public mode only supports immediate agent messages and voice calls to me.';
+
+// Decide before any write. Never replay a failed private request through Funnel.
+async function publicOnly(deps: EnvDeps): Promise<boolean> {
+  const base = deps.env.GOWA_BASE_URL?.trim();
+  if (!base) return true;
+  if (!URL.canParse(base) || !new URL(base).hostname.endsWith('.ts.net')) return false;
+  try {
+    await deps.fetchFn(`${base.replace(/\/+$/, '')}/app/info`, {
+      method: 'HEAD', redirect: 'manual', signal: AbortSignal.timeout(3000),
+    }); // Even a 401 proves the private endpoint is reachable.
+    return false;
+  } catch { return true; }
+}
+
+async function clientSettings({ env }: EnvDeps) {
+  let saved: Record<string, string> = {};
+  if (env.HOME && (!env.WA_API_KEY || !env.WA_CLIENT_PHONE)) {
+    const { readFile } = await import('node:fs/promises');
+    const { parseEnv } = await import('node:util');
+    const file = await readFile(`${env.HOME}/.config/whatsapp-api/client.env`, 'utf8').catch(() => '');
+    saved = parseEnv(file);
+  }
+  const key = (env.WA_API_KEY ?? saved.WA_API_KEY)?.trim();
+  const phone = (env.WA_CLIENT_PHONE ?? saved.WA_CLIENT_PHONE)?.trim();
+  return { key, to: phone && /^[1-9]\d{6,14}$/.test(phone) ? phone : undefined };
+}
+
+async function publicWrite(deps: EnvDeps, args: ParsedArgs): Promise<number> {
+  const call = args.command === 'call';
+  if ((!call && args.command !== 'send' && args.command !== 'notify') ||
+      (args.command !== 'notify' && args.to !== 'me') || args.asAccount === 'personal' ||
+      args.replyId || args.at || args.timezone) fail('CONFIG', PRIVATE_REQUIRED);
+  const { key, to } = await clientSettings(deps);
+  if (!to || !key) {
+    fail('CONFIG', 'Public mode requires WA_CLIENT_PHONE (your own international digits, no +) and WA_API_KEY. Save both securely in your local environment before continuing.');
+  }
+  const body = call ? { to } : { to, message: args.message };
+  const payload = { ok: true, command: args.command, account: 'agent', to: 'me', transport: 'public' };
+  if (args.dryRun) {
+    emitSuccess({ status: 0, payload: { ...payload, dry_run: true, body: { ...body, to: 'me' } } });
+    return 0;
+  }
+  const response = await deps.fetchFn(`${PUBLIC_ORIGIN}/v1/${call ? 'calls' : 'messages/send'}`, {
+    method: 'POST', redirect: 'error', signal: AbortSignal.timeout(20000),
+    headers: { Authorization: `Bearer ${key}`, 'Content-Type': 'application/json' }, body: JSON.stringify(body),
+  }).catch(() => fail('GOWA_ERROR', 'Public API unreachable or timed out. Check delivery before retrying.'));
+  if (!response.ok || (await response.json().catch(() => null))?.accepted !== true) {
+    fail('GOWA_ERROR', `Public API HTTP ${response.status}. Delivery not confirmed; do not retry automatically.`);
+  }
+  emitSuccess({ status: 0, payload: { ...payload, accepted: true } });
+  return 0;
+}
+
 export async function main(argv: string[], deps: EnvDeps = realEnvDeps()): Promise<number> {
+  if (argv.length === 1 && argv[0] === 'mode') {
+    const external = await publicOnly(deps);
+    const client = external ? await clientSettings(deps) : null;
+    console.log(JSON.stringify(client ? {
+      mode: 'public', phoneConfigured: Boolean(client.to), keyConfigured: Boolean(client.key),
+    } : { mode: 'internal' }));
+    return 0;
+  }
   // Legacy positional reader interface (read-messages.ts) delegates here.
   const legacyPositional =
     argv[1] !== undefined &&
     !argv[1].startsWith('-') &&
     (argv[0] === 'chats' || argv[0] === 'recent' || argv[0] === 'messages');
   if (legacyPositional) {
+    if (await publicOnly(deps)) return emitError(new WaError('CONFIG', PRIVATE_REQUIRED));
     return legacyReadMessages(argv, deps);
   }
   let args: ParsedArgs;
@@ -1578,6 +1642,11 @@ export async function main(argv: string[], deps: EnvDeps = realEnvDeps()): Promi
     }
   }
   try {
+    const external = await publicOnly(deps);
+    if (deps.env.WA_EXPECT_MODE && deps.env.WA_EXPECT_MODE !== (external ? 'public' : 'internal')) {
+      fail('CONFIG', 'WhatsApp mode changed. Run wa mode and confirm the intended recipient before continuing.');
+    }
+    if (external) return await publicWrite(deps, args);
     if (args.command === 'ask' && args.dryRun) {
       // Preview without sending or polling.
       const cfg = readConfig(deps.env);
