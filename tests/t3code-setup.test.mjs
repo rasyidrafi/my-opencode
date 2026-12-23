@@ -136,6 +136,10 @@ function machine(t, { customPaths = false } = {}) {
         calls.push('retire legacy');
         m.legacy = false;
       } else if (args[1] === 'restart') {
+        if (args[2] === 't3code.service') {
+          calls.push('restart official');
+          return success();
+        }
         assert.equal(args[2], 't3code-patched.service');
         assert.ok(fs.readFileSync(override, 'utf8').includes('"' + wrapper + '"'));
         calls.push('restart');
@@ -271,8 +275,8 @@ test('connect does not delete an incompatible c.1 database', async t => {
   m.target = '0.1.17-c.2';
   m.blockedMigrations = migration179;
   m.calls.length = 0;
-  await assert.rejects(connect(m.options, { tailscale: true }), /Run mise run t3code:setup before pairing/);
-  assert.ok(!m.calls.includes('stop t3code-patched.service'));
+  await connect(m.options, { tailscale: true });
+  assert.deepEqual(m.calls, [`pair --tailscale --base-dir ${m.base}`]);
   assert.equal(fs.readFileSync(database, 'utf8'), 'leave intact');
 });
 
@@ -362,6 +366,8 @@ test('links only managed CLIs, disables default Claude and preserves other insta
   write(path.join(m.home, '.pi/agent/settings.json'), '{"defaultProvider":"rawroute"}');
   m.links.push(reachable);
   await connect(m.options);
+  assert.equal(read().providerInstances.pi.enabled, false);
+  setup(m.options);
   assert.deepEqual(read().providerInstances.pi, { driver: 'pi', enabled: true, displayName: 'My Pi',
     config: { launchArgs: '--no-approve', binaryPath: pi } });
   assert.deepEqual(read().providerInstances.dsh, dsh);
@@ -435,12 +441,12 @@ test('migrates the previous managed client once, removes only conflicting servic
   assert.ok(m.calls.includes('retire legacy'));
   assert.equal(m.activations, 2);
   await connect(m.options);
-  assert.equal(m.activations, 3);
+  assert.equal(m.activations, 2);
   assert.ok(!m.calls.includes('connect logout') && !m.calls.includes('connect link --headless'));
   fs.appendFileSync(m.wrapper, '\n# Updated service wrapper\n');
   m.links.push(reachable);
   await connect(m.options);
-  assert.equal(m.activations, 4);
+  assert.equal(m.activations, 2);
   assert.ok(!m.calls.includes('connect logout'));
 });
 
@@ -470,7 +476,7 @@ test('rollback keeps unrelated service.env writes made by T3 during a failed ins
     write(m.serviceEnv, '# added by T3\nOTHER=after\nT3CODE_LAN=false\n');
     return fail;
   };
-  await assert.rejects(connect(m.options), /restart .*failed/);
+  assert.throws(() => setup(m.options), /restart .*failed/);
   assert.equal(fs.readFileSync(m.serviceEnv, 'utf8'),
     'export T3CODE_RELAY_URL=https://old.example.test\n# added by T3\nOTHER=after\nT3CODE_LAN=false\n');
   assert.ok(!fs.existsSync(m.override));
@@ -492,10 +498,33 @@ test('failed restart restores stale client settings even when the service overri
   assert.equal(m.activations, 2);
 });
 
-test('connect can bootstrap a machine and migrate a different relay or old cached login', async t => {
-  for (const state of [unlinked, { ...reachable, relayUrl: 'https://old.example.test' },
-    { ...unlinked, authenticated: true }]) {
+test('connect never bootstraps a missing or ambiguous installation', async t => {
+  const m = machine(t);
+  for (const tailscale of [true, false]) await assert.rejects(connect(m.options, { tailscale }), /t3code:setup/);
+  m.setCli(release);
+  write(m.override, '');
+  write(m.officialUnit, '');
+  await assert.rejects(connect(m.options), /t3code:setup/);
+  assert.deepEqual(m.calls, []);
+});
+
+test('both connect modes use the build selected by setup without installing or updating', async t => {
+  const m = machine(t);
+  for (const upstream of [false, true, false]) {
+    setup(m.options, { upstream });
+    m.calls.length = 0;
+    m.links.push(unlinked, reachable);
+    await connect(m.options);
+    await connect(m.options, { tailscale: true });
+    assert.deepEqual(m.calls, ['connect status --json', 'connect link --headless',
+      upstream ? 'restart official' : 'restart', 'connect status --json', `pair --tailscale --base-dir ${m.base}`]);
+  }
+});
+
+test('connect links an installed machine and migrates a different relay', async t => {
+  for (const state of [unlinked, { ...reachable, relayUrl: 'https://old.example.test' }]) {
     const m = machine(t);
+    setup(m.options);
     m.links.push(state);
     if (state !== unlinked) m.links.push(unlinked);
     m.links.push(reachable);
@@ -508,6 +537,7 @@ test('connect can bootstrap a machine and migrate a different relay or old cache
 
 test('Tailscale mode pairs the managed service directly without changing a relay login', async t => {
   const m = machine(t, { customPaths: true });
+  setup(m.options);
   const existingLink = { ...reachable, relayUrl: 'https://old.example.test' };
   m.links.push(existingLink);
   const pair = `pair --tailscale --base-dir ${m.base}`;
@@ -535,6 +565,7 @@ test('CLI rejects invalid combinations rather than starting a setup or sign-in',
 
 test('connect never accepts a self-hosted relay after linking', async t => {
   const m = machine(t);
+  setup(m.options);
   m.links.push(unlinked, { ...reachable, relayUrl: 'https://old.example.test' });
   await assert.rejects(connect(m.options), /non-official relay/);
 });

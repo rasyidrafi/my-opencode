@@ -1,5 +1,5 @@
 import { spawnSync } from 'node:child_process';
-import { activate } from './service.mjs';
+import { activate, checkServiceHome } from './service.mjs';
 import { release, install, checkVersion, officialRelease } from './release.mjs';
 import { activateUpstream } from './upstream.mjs';
 import { prepareDatabase } from './database.mjs';
@@ -156,8 +156,7 @@ export function configureProviders(base, home, options) {
   };
 }
 
-function prepare(task, { platform = process.platform, env = process.env, execute = spawnSync } = {},
-  { tailscale = false, upstream = false } = {}) {
+function context(task, { platform = process.platform, env = process.env, execute = spawnSync } = {}) {
   requireTaskPlatform(task, ['linux'], platform, env);
   const home = env.HOME || os.homedir();
   const config = env.XDG_CONFIG_HOME || path.join(home, '.config');
@@ -166,19 +165,27 @@ function prepare(task, { platform = process.platform, env = process.env, execute
   const defaultBin = path.resolve(home, '.local', 'bin');
   const bin = path.resolve(env.T3CODE_INSTALL_BIN_DIR || defaultBin);
   const launcher = path.join(bin, 't3');
+  const options = { execute, env: { ...env, HOME: home, T3CODE_HOME: base, T3CODE_CHANNEL: 'stable', NO_COLOR: '1' } };
+  if (bin !== defaultBin) options.env.T3CODE_INSTALL_BIN_DIR = bin;
+  else delete options.env.T3CODE_INSTALL_BIN_DIR;
+  for (const key of [...OVERRIDES, 'T3CODE_VERSION']) delete options.env[key];
+  const cli = (args, extra) => run('/bin/sh', [wrapper, launcher, ...args], { ...options, ...extra });
+  const ctl = (...args) => run('systemctl', ['--user', ...args], { ...options, ...CAPTURE, timeout: 180_000 });
+  return { home, config, wrapper, base, bin, launcher, options, cli, ctl, execute, env };
+}
+
+export function setup(input, { upstream = false } = {}) {
+  const { home, config, wrapper, base, bin, launcher, options, cli, ctl, execute, env } = context('t3code:setup', input);
   fs.accessSync(wrapper, fs.constants.R_OK);
   const fetch = (url, args, extra) => run('curl', [...CURL, '--location', ...args, url],
     { execute, env, ...CAPTURE, ...extra });
   const target = upstream ? undefined : release(url => fetch(url, ['--max-time', '25']));
   const version = target?.version ?? officialRelease(url => fetch(url,
     ['--max-time', '20', '--max-filesize', '65536', '--header', 'Accept: application/json'], { maxBuffer: 65536 }));
-  const options = { execute, env: { ...env, HOME: home, T3CODE_HOME: base, T3CODE_INSTALL_BIN_DIR: bin,
-    T3CODE_VERSION: version, T3CODE_CHANNEL: 'stable', NO_COLOR: '1' } };
+  options.env.T3CODE_VERSION = version;
   // The official installer compares the unit definition, including whether the
   // bin directory is explicitly set. Keep the implicit default out of it.
-  if (upstream && bin === defaultBin) delete options.env.T3CODE_INSTALL_BIN_DIR;
-  for (const key of OVERRIDES) delete options.env[key];
-  const cli = (args, extra) => run('/bin/sh', [wrapper, launcher, ...args], { ...options, ...extra });
+  if (!upstream) options.env.T3CODE_INSTALL_BIN_DIR = bin;
 
   // A launcher can be missing or behind a service updated from another device.
   const stateFile = path.join(base, 'runtime', 'service-state.json');
@@ -193,9 +200,7 @@ function prepare(task, { platform = process.platform, env = process.env, execute
   const readCliVersion = () => cli(['--version'], CAPTURE).trim().replace(/^t3 v/, '');
   const current = fs.existsSync(launcher) ? readCliVersion() : undefined;
   if (current !== undefined) checkVersion(current, version, launcher);
-  const ctl = (...args) => run('systemctl', ['--user', ...args], { ...options, ...CAPTURE, timeout: 180_000 });
-  const checkDatabase = invoke => prepareDatabase({ base, version,
-    recover: task === 't3code:setup', invoke });
+  const checkDatabase = invoke => prepareDatabase({ base, version, recover: true, invoke });
   let clientChanged = !fs.existsSync(path.join(config, 'systemd/user/t3code-patched.service'));
   const configure = () => {
     const restoreEnv = cleanServiceEnv(base, version);
@@ -239,7 +244,6 @@ function prepare(task, { platform = process.platform, env = process.env, execute
     } while (Date.now() < deadline);
     throw new Error('Check systemctl --user status t3code-patched.service: startup failed.');
   };
-  const restart = () => { ctl('restart', 't3code-patched.service'); ready(); };
   activate({ config, base, wrapper, launcher, entry, ctl, ready, configure() {
     const undoConfig = configure();
     try {
@@ -248,6 +252,12 @@ function prepare(task, { platform = process.platform, env = process.env, execute
     } catch (error) { undoConfig(); throw error; }
   } });
   retireTestService(options);
+  if (existingData && clientChanged) connectStatus(cli, true);
+  console.log(`T3 Code ${version} (community) is configured.`);
+  console.log('To link this machine, run mise run t3code:connect.');
+}
+
+function connectStatus(cli, clientChanged = false) {
   const status = (allowMigration = false) => {
     const result = json(cli(['connect', 'status', '--json'], CAPTURE), 'T3 Connect status');
     if (typeof result?.linked !== 'boolean' || typeof result.revoked !== 'boolean' ||
@@ -259,33 +269,34 @@ function prepare(task, { platform = process.platform, env = process.env, execute
     }
     return result;
   };
-  let link;
-  if (!tailscale && (task === 't3code:connect' || (existingData && clientChanged))) {
-    link = status(true);
-    const foreign = link.relayUrl && new URL(link.relayUrl).origin !== OFFICIAL_RELAY;
-    if (foreign || (!link.linked && link.authenticated === true && clientChanged)) {
-      console.log('Clearing the previous sign-in for official T3 Connect.');
-      cli(['connect', 'logout']);
-      link = status();
-    }
+  let link = status(true);
+  const foreign = link.relayUrl && new URL(link.relayUrl).origin !== OFFICIAL_RELAY;
+  if (foreign || (!link.linked && link.authenticated === true && clientChanged)) {
+    console.log('Clearing the previous sign-in for official T3 Connect.');
+    cli(['connect', 'logout']);
+    link = status();
   }
-  console.log(`T3 Code ${version} (community) is configured.`);
-  return { base, cli, link, status, restart };
-}
-
-export function setup(options, { upstream = false } = {}) {
-  prepare('t3code:setup', options, { upstream });
-  if (!upstream) console.log('To link this machine, run mise run t3code:connect.');
+  return { link, status };
 }
 
 export async function connect(options, { tailscale = false } = {}) {
-  const { base, cli, link, status, restart } = prepare('t3code:connect', options, { tailscale });
+  const { config, base, wrapper, launcher, cli, ctl } = context('t3code:connect', options);
+  // Successful setup leaves exactly one unit and a shared t3 launcher.
+  const dir = path.join(config, 'systemd/user');
+  const units = ['t3code.service', 't3code-patched.service'].filter(unit => fs.existsSync(path.join(dir, unit)));
+  if (units.length !== 1 || !fs.existsSync(launcher) || !fs.existsSync(wrapper)) {
+    throw new Error('Cannot identify a single T3 installation. Run mise run t3code:setup (community) or mise run t3code:setup --upstream first.');
+  }
+  const [unit] = units;
+  checkServiceHome(path.join(dir, unit), base);
   if (tailscale) {
     // Use the upstream collision checks, tailnet-only proxy, and short-lived pairing link.
     // Explicitly target the installed service even when invoked from a linked worktree.
     cli(['pair', '--tailscale', '--base-dir', base], { timeout: 180_000 });
     return;
   }
+  const { link, status } = connectStatus(cli);
+  const restart = () => ctl('restart', unit);
   const reachable = state => state.linked && !state.revoked && state.reachability?.status === 'reachable';
   const waitForLink = async () => {
     const deadline = Date.now() + 60_000;
@@ -302,10 +313,10 @@ export async function connect(options, { tailscale = false } = {}) {
   if (!reachable(state)) {
     if (!state.revoked) {
       const needsLink = !state.desired || !state.linked;
-      if (needsLink) cli(['connect', 'link', '--headless'], { timeout: INSTALLER_TIMEOUT });
-      // prepare() already restarted an existing service on the target version;
-      // only a fresh link still needs a restart to pick it up.
-      if (needsLink) restart();
+      if (needsLink) {
+        cli(['connect', 'link', '--headless'], { timeout: INSTALLER_TIMEOUT });
+        restart();
+      }
       state = await waitForLink();
     }
     if (state.revoked) {
@@ -318,7 +329,7 @@ export async function connect(options, { tailscale = false } = {}) {
   }
   if (!reachable(state)) {
     const reason = state.revoked ? 'The relay revoked the link.' : state.reachability?.reason;
-    throw new Error(`T3 Connect could not verify that this machine is reachable. ${reason || 'Check systemctl --user status t3code-patched.service and retry.'}`);
+    throw new Error(`T3 Connect could not verify that this machine is reachable. ${reason || `Check systemctl --user status ${unit} and retry.`}`);
   }
   console.log('This machine is reachable through official T3 Connect.');
 }

@@ -292,7 +292,7 @@
       },
       {
         "name": "t3code:connect",
-        "description": "Sync community T3 Code and link via T3 Connect (default) or pair over Tailscale (--tailscale)",
+        "description": "Link the installed T3 Code service via T3 Connect (default) or pair over Tailscale (--tailscale)",
         "script": "t3code/setup.mjs",
         "args": " --connect",
         "platforms": [
