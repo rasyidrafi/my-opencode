@@ -102,24 +102,19 @@ test('Pi settings preserve local preferences and follow RawRoute mode', { skip: 
   fs.writeFileSync(settings, JSON.stringify({ ...JSON.parse(first), packages: [] }));
   assert.equal(fs.readFileSync(auth, 'utf8'), '{}\n');
 
-  await t.test('Pi routes Responses and Chat Completions models with their own capabilities', {
+  await t.test('Pi routes Responses models with their own capabilities', {
     skip: spawnSync('pi', ['--version'], { env, cwd: home }).status !== 0,
   }, async () => {
     const calls = [];
     const server = http.createServer(async (req, res) => {
       let body = '';
       for await (const chunk of req) body += chunk;
-      const { model, reasoning, input, tools = [], thinking, reasoning_effort } = JSON.parse(body);
-      const request = { url: req.url, auth: req.headers.authorization, model };
-      if (req.url.endsWith('/chat/completions')) {
-        calls.push({ ...request, thinking, effort: reasoning_effort });
-      } else {
-        const inlineTools = input.filter(item => item.type === 'additional_tools').flatMap(item => item.tools);
-        calls.push({ ...request, effort: reasoning?.effort,
-          strictInlineTools: inlineTools.filter(tool => tool.strict).map(tool => tool.name).sort(),
-          tools: tools.map(tool => tool.name).sort(),
-        });
-      }
+      const { model, reasoning, input, tools = [] } = JSON.parse(body);
+      const inlineTools = input.filter(item => item.type === 'additional_tools').flatMap(item => item.tools);
+      calls.push({ url: req.url, auth: req.headers.authorization, model, effort: reasoning?.effort,
+        strictInlineTools: inlineTools.filter(tool => tool.strict).map(tool => tool.name).sort(),
+        tools: tools.map(tool => tool.name).sort(),
+      });
       res.writeHead(400, { 'Content-Type': 'application/json' });
       res.end('{"error":{"message":"end of test"}}');
     });
@@ -160,7 +155,7 @@ test('Pi settings preserve local preferences and follow RawRoute mode', { skip: 
 
       const deepseek = 'deepseek-v4.1-flash-1214';
       await assert.rejects(run('--model', `rawroute/${deepseek}`, '--thinking', 'max', '--no-session', '-p', 'test'), /end of test/);
-      assert.deepEqual(calls.splice(0), [{ ...route, url: `/${mode}/chat/completions`, model: deepseek, thinking: { type: 'enabled' }, effort: 'max' }]);
+      assert.deepEqual(calls.splice(0), [{ ...route, model: deepseek, effort: 'max', strictInlineTools: [], tools: toolNames }]);
     }
   });
 });

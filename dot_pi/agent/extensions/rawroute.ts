@@ -24,6 +24,15 @@ export default function (pi: ExtensionAPI) {
     // Inherit the built-in model's capabilities, but never its routing or headers.
     const { provider, baseUrl, headers, ...definition } = model;
     const alias = { ...definition, id, name: name ?? definition.name };
+    if (sourceProvider === 'deepseek') {
+      // RawRoute serves DeepSeek over the Responses API, not its built-in Chat Completions API.
+      const { supportsStrictMode, supportsMidConvoSystemMessages } = definition.compat ?? {};
+      return {
+        ...alias,
+        api: 'openai-responses' as const,
+        compat: { supportsStrictMode, supportsMidConvoSystemMessages, supportsMidConvoEffort: false },
+      };
+    }
     // RawRoute Responses reads reasoning.effort directly, not in-conversation updates.
     return alias.api === 'openai-responses'
       ? { ...alias, compat: { ...alias.compat, supportsMidConvoEffort: false } }
