@@ -12,18 +12,22 @@ export default function (pi: ExtensionAPI) {
   if (!baseUrl || !process.env[`${prefix}_API_KEY`]?.trim()) return;
 
   const catalog = [
-    ['openai', 'gpt-6.2-sol', 'gpt-6.2-sol'],
-    ['openai', 'gpt-6.3-astra', 'gpt-6.3-astra'],
-    // Use the same RawRoute model ID as the managed Muse Code catalog.
-    ['meta', 'muse-ember-1.1', 'muse-ember-1-1'],
+    ['openai', 'gpt-6.2-sol'],
+    ['openai', 'gpt-6.3-astra'],
+    ['openai', 'gpt-6.1-terra'],
+    ['meta', 'muse-ember-1.1'],
+    ['deepseek', 'deepseek-flash', 'deepseek-v4.1-flash-1214', 'DeepSeek V4.1 Flash 1214'],
   ] as const;
-  const models = catalog.map(([sourceProvider, sourceId, id]) => {
+  const models = catalog.map(([sourceProvider, sourceId, id = sourceId, name]) => {
     const model = getBuiltinModel(sourceProvider, sourceId);
     if (!model) throw new Error(`Update Pi for ${sourceProvider}/${sourceId} support.`);
     // Inherit the built-in model's capabilities, but never its routing or headers.
     const { provider, baseUrl, headers, ...definition } = model;
-    // RawRoute reads reasoning.effort directly, not in-conversation updates.
-    return { ...definition, id, compat: { ...definition.compat, supportsMidConvoEffort: false } };
+    const alias = { ...definition, id, name: name ?? definition.name };
+    // RawRoute Responses reads reasoning.effort directly, not in-conversation updates.
+    return alias.api === 'openai-responses'
+      ? { ...alias, compat: { ...alias.compat, supportsMidConvoEffort: false } }
+      : alias;
   });
   pi.registerProvider('rawroute', {
     name: 'RawRoute',

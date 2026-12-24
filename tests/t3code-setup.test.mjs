@@ -386,7 +386,7 @@ test('links the managed Muse launcher with its native catalog independently of n
   setup(m.options);
   assert.equal(read(), undefined);
   write(path.join(m.home, '.config/muse/settings.json'), JSON.stringify({
-    model: 'muse-ember-1-1', endpoint_transport: { auth: 'command' },
+    model: 'muse-ember-1.1', endpoint_transport: { auth: 'command' },
   }));
   setup(m.options);
   assert.deepEqual(read(), { driver: 'muse', enabled: true, config: { binaryPath, customModels: [] } });

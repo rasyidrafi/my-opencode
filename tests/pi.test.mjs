@@ -91,7 +91,7 @@ test('Pi settings preserve local preferences and follow RawRoute mode', { skip: 
   const first = fs.readFileSync(settings, 'utf8');
   assert.deepEqual(JSON.parse(first), {
     theme: 'dark', packages: ['npm:@xl0/pi-lovely-codex@0.2.5', 'npm:other'], defaultProjectTrust: 'always', defaultProvider: 'rawroute', defaultModel: 'gpt-6.2-sol',
-    defaultThinkingLevel: 'medium', enabledModels: ['rawroute/gpt-6.2-sol', 'rawroute/gpt-6.3-astra', 'rawroute/muse-ember-1-1'],
+    defaultThinkingLevel: 'medium', enabledModels: ['rawroute/gpt-6.2-sol', 'rawroute/gpt-6.3-astra', 'rawroute/gpt-6.1-terra', 'rawroute/muse-ember-1.1', 'rawroute/deepseek-v4.1-flash-1214'],
   });
   const lovelyFirst = fs.readFileSync(lovely, 'utf8');
   assert.deepEqual(JSON.parse(lovelyFirst), { applyPatchAddMode: 'gpt-only', applyPatchFreeform: false, disableEdit: false, disableRead: 'off', disableWrite: false, viewImage: false });
@@ -102,20 +102,24 @@ test('Pi settings preserve local preferences and follow RawRoute mode', { skip: 
   fs.writeFileSync(settings, JSON.stringify({ ...JSON.parse(first), packages: [] }));
   assert.equal(fs.readFileSync(auth, 'utf8'), '{}\n');
 
-  await t.test('Pi sends GPT and Muse Ember to the selected Responses endpoint with their own capabilities', {
+  await t.test('Pi routes Responses and Chat Completions models with their own capabilities', {
     skip: spawnSync('pi', ['--version'], { env, cwd: home }).status !== 0,
   }, async () => {
     const calls = [];
     const server = http.createServer(async (req, res) => {
       let body = '';
       for await (const chunk of req) body += chunk;
-      const { model, reasoning, input, tools = [] } = JSON.parse(body);
-      const inlineTools = input.filter(item => item.type === 'additional_tools').flatMap(item => item.tools);
-      calls.push({
-        url: req.url, auth: req.headers.authorization, model, effort: reasoning?.effort,
-        strictInlineTools: inlineTools.filter(tool => tool.strict).map(tool => tool.name).sort(),
-        tools: tools.map(tool => tool.name).sort(),
-      });
+      const { model, reasoning, input, tools = [], thinking, reasoning_effort } = JSON.parse(body);
+      const request = { url: req.url, auth: req.headers.authorization, model };
+      if (req.url.endsWith('/chat/completions')) {
+        calls.push({ ...request, thinking, effort: reasoning_effort });
+      } else {
+        const inlineTools = input.filter(item => item.type === 'additional_tools').flatMap(item => item.tools);
+        calls.push({ ...request, effort: reasoning?.effort,
+          strictInlineTools: inlineTools.filter(tool => tool.strict).map(tool => tool.name).sort(),
+          tools: tools.map(tool => tool.name).sort(),
+        });
+      }
       res.writeHead(400, { 'Content-Type': 'application/json' });
       res.end('{"error":{"message":"end of test"}}');
     });
@@ -138,7 +142,7 @@ test('Pi settings preserve local preferences and follow RawRoute mode', { skip: 
       else fs.rmSync(marker, { force: true });
       const { stdout } = await run('--list-models');
       assert.deepEqual([...stdout.matchAll(/^rawroute\s+(\S+)/gm)].map(match => match[1]).sort(),
-        ['gpt-6.2-sol', 'gpt-6.3-astra', 'muse-ember-1-1']);
+        ['deepseek-v4.1-flash-1214', 'gpt-6.1-terra', 'gpt-6.2-sol', 'gpt-6.3-astra', 'muse-ember-1.1']);
       const model = mode === 'local' ? 'gpt-6.3-astra' : 'gpt-6.2-sol';
       const args = mode === 'local' ? ['--model', `rawroute/${model}`] : [];
       const route = { url: `/${mode}/responses`, auth: `Bearer ${mode}-key` };
@@ -146,9 +150,17 @@ test('Pi settings preserve local preferences and follow RawRoute mode', { skip: 
       await assert.rejects(run(...args, '--thinking', 'low', '--no-session', '-p', 'test'), /end of test/);
       assert.deepEqual(calls.splice(0), [{ ...route, model, effort: 'low', strictInlineTools: toolNames, tools: [] }]);
 
-      const ember = 'muse-ember-1-1';
+      const terra = 'gpt-6.1-terra';
+      await assert.rejects(run('--model', `rawroute/${terra}`, '--no-session', '-p', 'test'), /end of test/);
+      assert.deepEqual(calls.splice(0), [{ ...route, model: terra, effort: 'medium', strictInlineTools: toolNames, tools: [] }]);
+
+      const ember = 'muse-ember-1.1';
       await assert.rejects(run('--model', `rawroute/${ember}`, '--thinking', 'max', '--no-session', '-p', 'test'), /end of test/);
       assert.deepEqual(calls.splice(0), [{ ...route, model: ember, effort: 'max', strictInlineTools: [], tools: toolNames }]);
+
+      const deepseek = 'deepseek-v4.1-flash-1214';
+      await assert.rejects(run('--model', `rawroute/${deepseek}`, '--thinking', 'max', '--no-session', '-p', 'test'), /end of test/);
+      assert.deepEqual(calls.splice(0), [{ ...route, url: `/${mode}/chat/completions`, model: deepseek, thinking: { type: 'enabled' }, effort: 'max' }]);
     }
   });
 });

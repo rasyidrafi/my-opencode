@@ -15,7 +15,7 @@
   {{- $endpoint := dict "auth" "command" "base_url" (trimSuffix "/" $url) "bearer_command" (list "printenv" $route.envKey) -}}
   {{- $_ := set $s "endpoint_transport" $endpoint -}}
 {{- end -}}
-{{- $model := "muse-ember-1-1" -}}
+{{- $model := "muse-ember-1.1" -}}
 {{- $efforts := list -}}
 {{- range list "minimal" "low" "medium" "high" "xhigh" "max" -}}
   {{- $efforts = append $efforts (dict "tier" .) -}}

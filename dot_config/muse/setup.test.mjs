@@ -38,7 +38,7 @@ test('Linux installs through the official installer without editing shell profil
   const messages = [];
   const file = path.join(f.home, '.config/muse/settings.json');
   fs.mkdirSync(path.dirname(file), { recursive: true });
-  fs.writeFileSync(file, JSON.stringify({ telemetry: { enabled: false }, model_catalog: [{ model_id: 'other' }], contributor_mode_enabled: true, agents: { execution_capacity: 5 },
+  fs.writeFileSync(file, JSON.stringify({ telemetry: { enabled: false }, model: 'muse-ember-1-1', model_catalog: [{ model_id: 'muse-ember-1-1' }], contributor_mode_enabled: true, agents: { execution_capacity: 5 },
     tools: { custom: {}, web_search: { mode: 'client' }, web_fetch: { enabled: true } } }));
   const env = { ...process.env, HOME: f.home, RAWROUTE_BASE_URL: 'https://default.example/v1/', RAWROUTE_API_KEY: 'synthetic-secret' };
   delete env.RAWROUTE_LOCAL_BASE_URL;
@@ -63,7 +63,7 @@ test('Linux installs through the official installer without editing shell profil
   for (const name of ['goal', 'todo', 'scope', 'skill', 'memory', 'verify']) {
     assert.equal(settings.run.reminder_observers[`${name}-reminder`].enabled, false);
   }
-  assert.equal(settings.model, 'muse-ember-1-1');
+  assert.equal(settings.model, 'muse-ember-1.1');
   assert.deepEqual(settings.model_catalog.map(row => row.model_id), [settings.model]);
   assert.equal(settings.model_reasoning_efforts[settings.model], 'xhigh');
   assert.deepEqual(settings.endpoint_transport, { auth: 'command', base_url: 'https://default.example/v1', bearer_command: ['printenv', 'RAWROUTE_API_KEY'] });

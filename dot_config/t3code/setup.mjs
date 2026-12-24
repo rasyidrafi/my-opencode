@@ -118,7 +118,7 @@ function managedProviders(home, options) {
   const museSettings = path.join(home, '.config/muse/settings.json');
   if (fs.statSync(muse, { throwIfNoEntry: false })?.isFile() && fs.existsSync(museSettings)) {
     const settings = json(fs.readFileSync(museSettings, 'utf8'), museSettings);
-    if (settings?.model === 'muse-ember-1-1' && settings.endpoint_transport?.auth === 'command') {
+    if (settings?.model === 'muse-ember-1.1' && settings.endpoint_transport?.auth === 'command') {
       try {
         fs.accessSync(muse, fs.constants.X_OK);
         // The native driver reads Muse's catalog; extra T3 models would extend it.
