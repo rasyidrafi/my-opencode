@@ -63,6 +63,10 @@ function machine(t, { customPaths = false } = {}) {
     },
   };
   const execute = (command, args, options) => {
+    if (command === 'tailscale' && args.join(' ') === 'serve status --json') {
+      return m.statusResult ?? success(JSON.stringify(m.serveConfig ?? {}));
+    }
+    if (command === 'ss') return success(m.listeners ?? 'LISTEN 0 511 100.116.16.20:443 0.0.0.0:*');
     if (command === 'tailscale' || command === 'sudo') {
       calls.push([command, ...args].join(' '));
       if (command === 'sudo') {
@@ -185,7 +189,7 @@ function machine(t, { customPaths = false } = {}) {
       return typeof status === 'string' ? success(status) : success(JSON.stringify(status));
     }
     if (args[2] === 'pair') {
-      assert.deepEqual(args.slice(2), ['pair', '--tailscale', '--tailscale-serve-port', '8443', '--base-dir', base]);
+      assert.deepEqual(args.slice(2), ['pair', '--tailscale', '--tailscale-serve-port', args[5], '--base-dir', base]);
       assert.ok(options.stdio === 'inherit' || options.stdio[1] === 'inherit');
       return m.pairResults?.shift() ?? m.pairResult ?? success();
     }
@@ -595,6 +599,55 @@ test('Tailscale mode pairs the managed service directly without changing a relay
   assert.deepEqual(m.links, [existingLink]);
 });
 
+test('Bull reuses private 443 and never pairs through or changes the unrelated 8443 Funnel', async t => {
+  const m = machine(t);
+  m.listeners = 'LISTEN 0 4096 100.119.104.16%tailscale0:443 0.0.0.0:*\nLISTEN 0 4096 0.0.0.0:8443 0.0.0.0:*';
+  m.serveConfig = {
+    TCP: { 443: { HTTPS: true }, 8443: { HTTPS: true } },
+    Web: {
+      'bull.ts.net:443': { Handlers: { '/': { Proxy: 'http://127.0.0.1:3773' } } },
+      'bull.ts.net:8443': { Handlers: { '/': { Proxy: 'http://127.0.0.1:28468' } } },
+    },
+    AllowFunnel: { 'bull.ts.net:8443': true },
+  };
+  setup(m.options, { upstream: true });
+  assert.match(fs.readFileSync(m.serviceEnv, 'utf8'), /SERVE_PORT=443\n/);
+  write(m.runtime, JSON.stringify({ port: 3773 }));
+  write(m.serviceEnv, 'OTHER=preserved\nT3CODE_TAILSCALE_SERVE_PORT=8443\n');
+  m.calls.length = 0;
+  await connect(m.options, { tailscale: true });
+  assert.deepEqual(m.calls, [`pair --tailscale --tailscale-serve-port 443 --base-dir ${m.base}`]);
+  assert.equal(fs.readFileSync(m.serviceEnv, 'utf8'), 'OTHER=preserved\nT3CODE_TAILSCALE_SERVE=true\nT3CODE_TAILSCALE_SERVE_PORT=443\n');
+});
+
+test('pairing prefers an existing private route, skips Funnel even for T3, and handles fresh nodes and races', async t => {
+  const m = machine(t);
+  m.listeners = '';
+  setup(m.options);
+  assert.match(fs.readFileSync(m.serviceEnv, 'utf8'), /SERVE_PORT=443\n/);
+  m.serveConfig = { TCP: { 8443: { HTTPS: true } }, Web: {
+    'node.ts.net:8443': { Handlers: { '/': { Proxy: 'http://127.0.0.1:3774' } } },
+  } };
+  m.calls.length = 0;
+  await connect(m.options, { tailscale: true });
+  assert.match(m.calls.pop(), /serve-port 8443 /);
+  m.serveConfig.AllowFunnel = { 'node.ts.net:8443': true };
+  m.pairResults = [{ status: 1, stderr: 'ServePortOccupiedError' }, success()];
+  await connect(m.options, { tailscale: true });
+  assert.deepEqual(m.calls, [443, 10443].map(port => `pair --tailscale --tailscale-serve-port ${port} --base-dir ${m.base}`));
+  assert.match(fs.readFileSync(m.serviceEnv, 'utf8'), /SERVE_PORT=10443\n/);
+});
+
+test('setup works without tailscaled; pairing refuses to guess when routes cannot be inspected', async t => {
+  const m = machine(t);
+  m.statusResult = fail;
+  setup(m.options);
+  assert.equal(fs.readFileSync(m.serviceEnv, 'utf8'), 'T3CODE_TAILSCALE_SERVE=false\n');
+  m.calls.length = 0;
+  await assert.rejects(connect(m.options, { tailscale: true }), /Serve status/);
+  assert.deepEqual(m.calls, []);
+});
+
 test('Tailscale pairing elevates only denied Serve writes and retries pairing as the user', async t => {
   for (const upstream of [false, true]) {
     const m = machine(t);
@@ -617,8 +670,9 @@ test('Tailscale never elevates a collision or unrelated failure, and stops on su
   setup(m.options);
   m.calls.length = 0;
   m.pairResult = { status: 1, stderr: 'ServePortOccupiedError: HTTPS port 8443 already serves something else.\n' };
-  await assert.rejects(connect(m.options, { tailscale: true }), /pair .*failed/);
-  assert.equal(m.calls.length, 1);
+  await assert.rejects(connect(m.options, { tailscale: true }), /No available private/);
+  assert.equal(m.calls.length, 3);
+  assert.ok(m.calls.every(call => call.startsWith('pair --tailscale')));
   m.pairResult = { status: 1, stderr: 'tailscale serve failed for HTTPS port 8443.' };
   m.serveResult = { status: 1, stderr: 'tailscaled is not running\n' };
   await assert.rejects(connect(m.options, { tailscale: true }), /tailscale serve .*failed/);

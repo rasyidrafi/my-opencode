@@ -19,7 +19,7 @@ const OVERRIDES = ['T3CODE_HOSTED_APP_URL', 'T3CODE_RELAY_URL', 'T3CODE_RELEASE_
 const INSTALLER_TIMEOUT = 900_000;
 const LEGACY_CONNECT_UNIT = 't3-self-host-connect.service';
 const CAPTURE = { stdio: ['ignore', 'pipe', 'inherit'], encoding: 'utf8' };
-const TAILSCALE_SERVE_PORT = 8443;
+const SERVE_PORTS = [443, 8443, 10443, 11443];
 const CURL = ['--disable', '--fail', '--silent', '--show-error', '--proto', '=https', '--connect-timeout', '10'];
 
 function run(command, args, { execute, env, timeout = 35_000, ...options }) {
@@ -45,27 +45,57 @@ function json(text, source) {
   catch { throw new Error(`Could not read JSON from ${source}.`); }
 }
 
-// Remove stale client
-// overrides without reserializing unrelated settings, comments or secrets.
-// The managed Tailscale Serve port must agree with connect(): nginx owns
-// the Tailscale IP's 443 for the DuckDNS names, so Tailscale Serve uses 8443
-// there and is passed through by SNI. Keep the service.env pair managed so
-// setup reruns (community or upstream) cannot drift back to 443.
-function cleanServiceEnv(base, version) {
+// Only inspect node-level routes. Named Tailscale Services have their own IPs.
+// A public Funnel must never be used for a private pairing link.
+function servePorts({ execute, env }, localPort, optional = false) {
+  const probe = (command, args) => execute(command, args, { env, encoding: 'utf8', timeout: 5000, stdio: 'pipe' });
+  const result = probe('tailscale', ['serve', 'status', '--json']);
+  if (result.status !== 0) {
+    if (optional) return [];
+    throw new Error(result.stderr?.trim() || 'Cannot read Tailscale Serve status. Check that tailscaled is running.');
+  }
+  const state = json(result.stdout, 'tailscale serve status') ?? {};
+  const used = new Set();
+  const matching = [];
+  const publicPorts = new Set();
+  for (const scope of [state, ...Object.values(state.Foreground ?? {})]) {
+    for (const port of Object.keys(scope.TCP ?? {})) used.add(Number(port));
+    for (const [host, on] of Object.entries(scope.AllowFunnel ?? {})) {
+      if (on) publicPorts.add(Number(host.split(':').at(-1)));
+    }
+    for (const [host, route] of Object.entries(scope.Web ?? {})) {
+      const port = Number(host.split(':').at(-1));
+      used.add(port);
+      if (scope === state && state.TCP?.[port]?.HTTPS && Number.isInteger(localPort) &&
+          route.Handlers?.['/']?.Proxy === `http://127.0.0.1:${localPort}`) matching.push(port);
+    }
+  }
+  // nginx or another local server may own 443 even when Serve has no entry.
+  const sockets = probe('ss', ['-Hlnt']);
+  for (const line of (sockets.stdout ?? '').trim().split('\n')) {
+    const address = line.trim().split(/\s+/)[3];
+    if (address) used.add(Number(address.split(':').at(-1)));
+  }
+  return [...matching, ...SERVE_PORTS.filter(port => !used.has(port))]
+    .filter(port => !publicPorts.has(port));
+}
+
+// Pairing updates only the managed Serve settings; setup also retires stale client overrides.
+function cleanServiceEnv(base, version, port) {
   const file = path.join(base, 'service.env');
   const previous = readOptional(file);
   const managed = {
-    T3CODE_TAILSCALE_SERVE: 'true',
-    T3CODE_TAILSCALE_SERVE_PORT: String(TAILSCALE_SERVE_PORT),
+    T3CODE_TAILSCALE_SERVE: String(Boolean(port)),
+    ...(port ? { T3CODE_TAILSCALE_SERVE_PORT: String(port) } : {}),
   };
   if (!previous) {
     writeAtomic(file, Object.entries(managed).map(([key, value]) => `${key}=${value}`).join('\n') + '\n');
     return () => { fs.rmSync(file, { force: true }); };
   }
   const entries = parseEnv(previous);
-  const stale = OVERRIDES.filter(key => Object.hasOwn(entries, key));
-  if (entries.T3CODE_CHANNEL !== undefined && entries.T3CODE_CHANNEL !== 'stable') stale.push('T3CODE_CHANNEL');
-  if (entries.T3CODE_VERSION !== undefined && entries.T3CODE_VERSION !== version) stale.push('T3CODE_VERSION');
+  const stale = version === undefined ? [] : OVERRIDES.filter(key => Object.hasOwn(entries, key));
+  if (version !== undefined && entries.T3CODE_CHANNEL !== undefined && entries.T3CODE_CHANNEL !== 'stable') stale.push('T3CODE_CHANNEL');
+  if (version !== undefined && entries.T3CODE_VERSION !== undefined && entries.T3CODE_VERSION !== version) stale.push('T3CODE_VERSION');
   const keyOf = line => /^\s*(?:export\s+)?(\w+)\s*=/.exec(line)?.[1];
   // Drop any existing Tailscale Serve lines, then append the managed pair so
   // duplicates from hand edits cannot leave the port ambiguous.
@@ -83,6 +113,7 @@ function cleanServiceEnv(base, version) {
     next += managedText;
   }
   const parsed = parseEnv(next);
+  delete entries.T3CODE_TAILSCALE_SERVE_PORT;
   for (const key of stale) delete entries[key];
   for (const [key, value] of Object.entries(managed)) entries[key] = value;
   if (!isDeepStrictEqual(entries, parsed)) {
@@ -235,7 +266,8 @@ export function setup(input, { upstream = false } = {}) {
   const checkDatabase = invoke => prepareDatabase({ base, version, recover: true, invoke });
   let clientChanged = !fs.existsSync(path.join(config, 'systemd/user/t3code-patched.service'));
   const configure = () => {
-    const restoreEnv = cleanServiceEnv(base, version);
+    const [port] = servePorts(options, upstream ? 3773 : 3774, true);
+    const restoreEnv = cleanServiceEnv(base, version, port);
     clientChanged ||= Boolean(restoreEnv);
     try {
       const restoreProviders = configureProviders(base, home, options);
@@ -305,18 +337,31 @@ function connectStatus(cli, clientChanged = false) {
   return { link, status };
 }
 
-function pairTailscale({ base, cli, options }, uid) {
-  const args = ['pair', '--tailscale', '--tailscale-serve-port', String(TAILSCALE_SERVE_PORT), '--base-dir', base];
+function pairTailscale(installed, uid) {
+  const { base, options } = installed;
+  const file = path.join(base, 'userdata/server-runtime.json');
+  const runtime = json(readOptional(file) ?? '{}', file);
+  for (const port of servePorts(options, runtime.port)) {
+    if (!pairOnPort(installed, uid, runtime, port)) continue;
+    cleanServiceEnv(base, undefined, port);
+    return;
+  }
+  throw new Error('No available private Tailscale Serve port for T3 Code. Existing routes were left intact.');
+}
+
+function pairOnPort({ base, cli, options }, uid, runtime, port) {
+  const args = ['pair', '--tailscale', '--tailscale-serve-port', String(port), '--base-dir', base];
   const captureError = { timeout: 180_000, stdio: ['inherit', 'inherit', 'pipe'], encoding: 'utf8' };
   let needsSudo = false;
   try {
     // The CLI checks the tailnet, target identity and port ownership before attempting Serve.
     cli(args, captureError);
-    return;
+    return true;
   } catch (error) {
     const message = error.stderr ?? '';
+    if (/ServePortOccupiedError|ServesOtherEnvironmentError|already fronts a different T3 Code server|already serves something that is not a T3 Code server/i.test(message)) return false;
     needsSudo = /TailscaleOperatorRequiredError|Tailscale refused the Serve config because this user is not its operator|serve config denied/i.test(message);
-    if (uid === 0 || (!needsSudo && !/tailscale serve failed for HTTPS port 8443\b/i.test(message))) {
+    if (uid === 0 || (!needsSudo && !message.includes(`tailscale serve failed for HTTPS port ${port}.`))) {
       if (message) process.stderr.write(message);
       throw error;
     }
@@ -324,13 +369,13 @@ function pairTailscale({ base, cli, options }, uid) {
 
   // Some CLI versions hide tailscaled's "serve config denied" behind a generic
   // Serve failure. Get the real diagnostic before asking for privileges.
-  const file = path.join(base, 'userdata/server-runtime.json');
-  const runtime = json(readOptional(file) ?? '{}', file);
   if (![3773, 3774].includes(runtime.port) || runtime.devUrl ||
       (runtime.host && !['127.0.0.1', 'localhost', '0.0.0.0', '::'].includes(runtime.host))) {
     throw new Error('Cannot confirm the local T3 Code Serve target. Check the installed service before pairing.');
   }
-  const serve = ['serve', '--bg', `--https=${TAILSCALE_SERVE_PORT}`, `http://127.0.0.1:${runtime.port}`];
+  // Do not override a route claimed since the failed CLI attempt.
+  if (!servePorts(options, runtime.port).includes(port)) return false;
+  const serve = ['serve', '--bg', `--https=${port}`, `http://127.0.0.1:${runtime.port}`];
   if (!needsSudo) {
     try {
       run('tailscale', serve, { ...options, ...captureError });
@@ -347,6 +392,7 @@ function pairTailscale({ base, cli, options }, uid) {
     run('sudo', ['--', 'tailscale', ...serve], { ...options, timeout: 180_000 });
   }
   cli(args, { timeout: 180_000 });
+  return true;
 }
 
 export async function connect(options, { tailscale = false } = {}) {

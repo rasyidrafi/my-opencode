@@ -86,7 +86,7 @@ function launcherReferencesBase(file, base) {
   }
 }
 
-function findTailscaleRoute(config) {
+function findTailscaleRoute(config, port) {
   if (!config || typeof config !== 'object') return undefined;
   const scopes = [];
   if (config.Web && typeof config.Web === 'object') scopes.push({ state: config, service: undefined });
@@ -99,9 +99,9 @@ function findTailscaleRoute(config) {
   }
   const matches = [];
   for (const { state, service } of scopes) {
-    if (state.TCP?.['443']?.HTTPS !== true) continue;
+    if (state.TCP?.[port]?.HTTPS !== true) continue;
     for (const [host, route] of Object.entries(state.Web)) {
-      if (typeof host === 'string' && host.endsWith(':443') &&
+      if (typeof host === 'string' && host.endsWith(`:${port}`) &&
           T3_PROXIES.includes(route?.Handlers?.['/']?.Proxy)) {
         matches.push({ host, state, service });
       }
@@ -125,10 +125,10 @@ function removeTailscaleRoute(options) {
   let config;
   try { config = JSON.parse(result.stdout); }
   catch { throw new Error('Could not read JSON from tailscale serve status.'); }
-  const route = findTailscaleRoute(config);
+  const route = findTailscaleRoute(config, options.servePort);
   if (!route) return false;
   const args = [route.mode, ...(route.service ? [`--service=${route.service}`] : []),
-    '--bg', '--https=443', '--set-path=/', 'off'];
+    '--bg', `--https=${options.servePort}`, '--set-path=/', 'off'];
   try {
     run('tailscale', args, options);
   } catch (error) {
@@ -159,6 +159,9 @@ export function uninstall({ platform = process.platform, env = process.env, exec
     path.join(path.resolve(home, '.config'), 'systemd', 'user'),
   ])];
 
+  // Legacy installs used 443. Never remove a different proxy just because the port matches.
+  const serviceEnv = readOptional(path.join(base, 'service.env')) ?? '';
+  options.servePort = /^T3CODE_TAILSCALE_SERVE_PORT=(\d{1,5})$/m.exec(serviceEnv)?.[1] ?? '443';
   const launchers = new Set([path.join(bin, 't3')]);
   const recorded = readOptional(path.join(base, 'runtime', 'launchers')) ?? '';
   for (const line of recorded.split(/\r?\n/)) {

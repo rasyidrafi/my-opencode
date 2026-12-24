@@ -257,6 +257,21 @@ test('Tailscale cleanup handles funnel and services status formats without touch
   }
 });
 
+test('uninstall removes only the selected private T3 route on a shared host', t => {
+  const m = machine(t);
+  write(path.join(m.base, 'service.env'), 'T3CODE_TAILSCALE_SERVE_PORT=10443\n');
+  m.setTailscale({ status: 'ok', json: {
+    TCP: { 8443: { HTTPS: true }, 10443: { HTTPS: true } },
+    Web: {
+      'node.ts.net:8443': { Handlers: { '/': { Proxy: 'http://127.0.0.1:28468' } } },
+      'node.ts.net:10443': { Handlers: { '/': { Proxy: T3_PROXY } } },
+    },
+    AllowFunnel: { 'node.ts.net:8443': true },
+  } });
+  uninstall(m.options);
+  assert.deepEqual(m.calls.filter(call => call.endsWith(' off')), ['tailscale serve --bg --https=10443 --set-path=/ off']);
+});
+
 test('a denied Tailscale route removal retries through sudo', t => {
   const m = machine(t);
   m.setTailscale({
