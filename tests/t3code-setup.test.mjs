@@ -63,6 +63,14 @@ function machine(t, { customPaths = false } = {}) {
     },
   };
   const execute = (command, args, options) => {
+    if (command === 'tailscale' || command === 'sudo') {
+      calls.push([command, ...args].join(' '));
+      if (command === 'sudo') {
+        assert.equal(options.stdio, 'inherit');
+        return m.sudoResult ?? success();
+      }
+      return m.serveResult ?? fail;
+    }
     if (command === 'mise') return success(m.prefix);
     if (command === 'curl') {
       if (args.includes(officialLatest)) {
@@ -152,10 +160,16 @@ function machine(t, { customPaths = false } = {}) {
     assert.equal(command, '/bin/sh');
     assert.deepEqual(args.slice(0, 2), [wrapper, launcher]);
     const op = args.slice(2).join(' ');
-    calls.push(op);
-    if (op === '--version') return success('t3 v' + (m.installed ?? release));
     if (args[2] === '__service-preflight') return preflight(args.slice(2), m.installed);
-    if (op === 'service install' || op === 'service restart') {
+    calls.push(op);
+    if (op === '--version') {
+      const cached = path.join(base, 'runtime/versions', m.upstreamTarget, 't3');
+      if (fs.readFileSync(launcher, 'utf8') === `#!/bin/sh\nexec '${cached}' "$@"\n`) {
+        m.installed = fs.readFileSync(cached, 'utf8');
+      }
+      return success('t3 v' + (m.installed ?? release));
+    }
+    if (op === 'service install') {
       assert.match(fs.readFileSync(dropIn, 'utf8'), /^# Managed T3 Code service wrapper [a-f0-9]{64}\n/);
       assert.ok(fs.readFileSync(dropIn, 'utf8').endsWith(`ExecStart=/bin/sh "${wrapper}" "${launcher}" __service-launcher\n`));
       write(officialUnit, 'official unit');
@@ -172,13 +186,13 @@ function machine(t, { customPaths = false } = {}) {
     }
     if (args[2] === 'pair') {
       assert.deepEqual(args.slice(2), ['pair', '--tailscale', '--tailscale-serve-port', '8443', '--base-dir', base]);
-      assert.equal(options.stdio, 'inherit');
-      return m.pairResult ?? success();
+      assert.ok(options.stdio === 'inherit' || options.stdio[1] === 'inherit');
+      return m.pairResults?.shift() ?? m.pairResult ?? success();
     }
     assert.ok(['connect logout', 'connect link --headless'].includes(op), op);
     return success();
   };
-  m.options = { platform: 'linux', env, execute };
+  m.options = { platform: 'linux', env, execute, uid: 1000 };
   return m;
 }
 
@@ -195,9 +209,12 @@ test('replaces the old service after verification and restarts a cached release'
   assert.ok(!fs.existsSync(old));
   assert.ok(m.calls.indexOf('stop t3code.service') < m.calls.indexOf('restart'));
   assert.match(fs.readFileSync(m.override, 'utf8'), /3774/);
+  const inodes = () => [m.launcher, m.override].map(file => fs.statSync(file).ino);
+  const before = inodes();
   m.calls.length = 0;
   setup(m.options);
-  assert.ok(!m.calls.includes('download'));
+  assert.deepEqual(m.calls, ['latest', '--version', 'preflight ' + release, 'restart', 'probe']);
+  assert.deepEqual(inodes(), before);
   assert.equal(m.activations, 2);
 });
 
@@ -221,14 +238,29 @@ test('upstream replaces the community launcher and service, preserving data and 
   const inode = fs.statSync(m.dropIn).ino;
   m.calls.length = 0;
   setup(m.options, { upstream: true });
-  assert.ok(m.calls.includes('service restart'));
-  assert.ok(!m.calls.includes('official installer'));
+  assert.deepEqual(m.calls, ['official latest', '--version', 'preflight ' + m.upstreamTarget, 'restart official', 'status --json']);
   assert.equal(fs.statSync(m.dropIn).ino, inode);
 
   setup(m.options);
   assert.ok(fs.existsSync(m.override));
   assert.ok(!fs.existsSync(m.officialUnit) && !fs.existsSync(m.dropIn));
   assert.equal(fs.readFileSync(data, 'utf8'), 'shared session data');
+});
+
+test('switching back to a cached official release restores its launcher and installs only the missing unit', t => {
+  const m = machine(t, { customPaths: true });
+  setup(m.options, { upstream: true });
+  const cached = path.join(m.base, 'runtime/versions', m.upstreamTarget);
+  write(path.join(cached, 'client/index.html'), '');
+  write(path.join(cached, 't3'), m.upstreamTarget);
+  fs.chmodSync(path.join(cached, 't3'), 0o755);
+  setup(m.options);
+  m.calls.length = 0;
+  setup(m.options, { upstream: true });
+  assert.ok(!m.calls.includes('download installer') && !m.calls.includes('official installer'));
+  assert.ok(m.calls.includes('service install'));
+  assert.equal(m.installed, m.upstreamTarget);
+  assert.ok(!fs.existsSync(m.override));
 });
 
 const migration179 = 'This T3 Code build does not support database migration 179_ContextHandoffWindowIndex. Its latest migration is 164.';
@@ -561,6 +593,40 @@ test('Tailscale mode pairs the managed service directly without changing a relay
   await assert.rejects(connect(m.options, { tailscale: true }), /pair --tailscale --tailscale-serve-port 8443.*failed/);
   assert.equal(m.calls.at(-1), pair);
   assert.deepEqual(m.links, [existingLink]);
+});
+
+test('Tailscale pairing elevates only denied Serve writes and retries pairing as the user', async t => {
+  for (const upstream of [false, true]) {
+    const m = machine(t);
+    setup(m.options, { upstream });
+    const port = upstream ? 3773 : 3774;
+    write(m.runtime, JSON.stringify({ port }));
+    m.calls.length = 0;
+    m.pairResults = [{ status: 1, stderr: upstream ? 'tailscale serve failed for HTTPS port 8443.' :
+      'Tailscale refused the Serve config because this user is not its operator.' }, success()];
+    m.serveResult = { status: 1, stderr: 'Access denied: serve config denied' };
+    await connect(m.options, { tailscale: true });
+    const pair = `pair --tailscale --tailscale-serve-port 8443 --base-dir ${m.base}`;
+    const serve = `tailscale serve --bg --https=8443 http://127.0.0.1:${port}`;
+    assert.deepEqual(m.calls, [pair, ...(upstream ? [serve] : []), `sudo -- ${serve}`, pair]);
+  }
+});
+
+test('Tailscale never elevates a collision or unrelated failure, and stops on sudo cancellation', async t => {
+  const m = machine(t);
+  setup(m.options);
+  m.calls.length = 0;
+  m.pairResult = { status: 1, stderr: 'ServePortOccupiedError: HTTPS port 8443 already serves something else.\n' };
+  await assert.rejects(connect(m.options, { tailscale: true }), /pair .*failed/);
+  assert.equal(m.calls.length, 1);
+  m.pairResult = { status: 1, stderr: 'tailscale serve failed for HTTPS port 8443.' };
+  m.serveResult = { status: 1, stderr: 'tailscaled is not running\n' };
+  await assert.rejects(connect(m.options, { tailscale: true }), /tailscale serve .*failed/);
+  assert.ok(!m.calls.some(call => call.startsWith('sudo')));
+  m.pairResult = { status: 1, stderr: 'TailscaleOperatorRequiredError' };
+  m.sudoResult = fail;
+  await assert.rejects(connect(m.options, { tailscale: true }), /sudo -- tailscale serve .*failed/);
+  assert.match(m.calls.at(-1), /^sudo -- tailscale serve /);
 });
 
 test('CLI rejects invalid combinations rather than starting a setup or sign-in', () => {

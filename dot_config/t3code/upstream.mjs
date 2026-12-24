@@ -3,7 +3,7 @@ import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
 import { writeAtomic } from './managed-providers.mjs';
-import { checkServiceHome, ownsCommunityLauncher, quote } from './service.mjs';
+import { checkServiceHome, ownsCommunityLauncher, quote, shell } from './service.mjs';
 
 const official = 't3code.service';
 const patched = 't3code-patched.service';
@@ -46,13 +46,24 @@ ExecStart=/bin/sh ${quote(wrapper)} ${quote(launcher)} __service-launcher
   try {
     if (current !== version) {
       const installer = path.join(temp, 'install.sh');
-      downloadInstaller(installer);
+      const community = ownsCommunityLauncher(launcher, base, current);
+      // Switching to community removes the official unit, not its selected release.
+      const release = path.join(base, 'runtime/versions', version);
+      const cached = path.join(release, 't3');
+      const stat = fs.lstatSync(cached, { throwIfNoEntry: false });
+      const reuse = state?.activeVersion === version && stat?.isFile() && (stat.mode & 0o111) &&
+        fs.existsSync(path.join(release, 'client/index.html')) &&
+        (community || !fs.lstatSync(launcher, { throwIfNoEntry: false }));
+      if (!reuse) downloadInstaller(installer);
       remember(launcher);
       // The official installer deliberately won't overwrite a foreign launcher.
-      if (ownsCommunityLauncher(launcher, base, current)) fs.unlinkSync(launcher);
-      runInstaller(installer);
+      if (community) fs.unlinkSync(launcher);
+      if (reuse) {
+        fs.mkdirSync(path.dirname(launcher), { recursive: true });
+        fs.writeFileSync(launcher, `#!/bin/sh\nexec ${shell(cached)} "$@"\n`, { flag: 'wx', mode: 0o755 });
+      } else runInstaller(installer);
       if (!fs.existsSync(launcher) || readCliVersion() !== version) {
-        throw new Error(`Official installer did not select T3 Code ${version}.`);
+        throw new Error(`Official launcher did not select T3 Code ${version}.`);
       }
     }
     const recoverDatabase = checkDatabase(args => cli(args, { ...capture, timeout: 180_000 }));
@@ -77,13 +88,16 @@ ExecStart=/bin/sh ${quote(wrapper)} ${quote(launcher)} __service-launcher
       writeAtomic(dropIn, desired);
       ctl('daemon-reload');
     }
-    const alreadyInstalled = fs.existsSync(officialFile) && state?.activeVersion === version;
-    remember(officialFile);
-    remember(stateFile);
-    officialAttempt = true;
-    cli(['service', 'install'], { timeout });
-    // A current install may be a no-op; restart to reload the managed environment.
-    if (alreadyInstalled) cli(['service', 'restart'], { timeout: 180_000 });
+    if (state?.activeVersion === version && fs.existsSync(officialFile) && property(official, 'LoadState') === 'loaded') {
+      if (!officialEnabled) ctl('enable', official);
+      officialAttempt = true;
+      ctl('restart', official);
+    } else {
+      remember(officialFile);
+      remember(stateFile);
+      officialAttempt = true;
+      cli(['service', 'install'], { timeout });
+    }
     const service = JSON.parse(cli(['status', '--json'], capture))?.service;
     if (service?.otherBaseDir) throw new Error(`T3 service uses a different data directory: ${service.otherBaseDir}`);
     if (service?.supported !== true || service.installed !== true || service.installedVersion !== version ||

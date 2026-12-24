@@ -26,7 +26,12 @@ function run(command, args, { execute, env, timeout = 35_000, ...options }) {
   const result = execute(command, args, { stdio: 'inherit', env, timeout, ...options });
   if (result.error?.code === 'ETIMEDOUT') throw new Error(`${command} ${args.join(' ')} timed out.`);
   if (result.error) throw result.error;
-  if (result.status !== 0) throw new Error(`${command} ${args.join(' ')} failed with status ${result.status}.`);
+  if (result.status !== 0) {
+    const error = new Error(`${command} ${args.join(' ')} failed with status ${result.status}.`);
+    error.stderr = result.stderr;
+    throw error;
+  }
+  if (options.stdio?.[2] === 'pipe' && result.stderr) process.stderr.write(result.stderr);
   return result.stdout;
 }
 
@@ -267,17 +272,11 @@ export function setup(input, { upstream = false } = {}) {
           execute('curl', ['--disable', '--silent', '--fail', '--noproxy', '*', '--max-time', '2',
             '--output', '/dev/null', 'http://127.0.0.1:3774/.well-known/t3/environment'],
             { env, timeout: 2500, stdio: 'ignore' }).status === 0) return;
-      Atomics.wait(new Int32Array(new SharedArrayBuffer(4)), 0, 0, 500);
+      Atomics.wait(new Int32Array(new SharedArrayBuffer(4)), 0, 0, 150);
     } while (Date.now() < deadline);
     throw new Error('Check systemctl --user status t3code-patched.service: startup failed.');
   };
-  activate({ config, base, wrapper, launcher, entry, ctl, ready, configure() {
-    const undoConfig = configure();
-    try {
-      recoverDatabase?.();
-      return undoConfig;
-    } catch (error) { undoConfig(); throw error; }
-  } });
+  activate({ config, base, wrapper, launcher, entry, ctl, ready, configure, recoverDatabase });
   retireTestService(options);
   if (existingData && clientChanged) connectStatus(cli, true);
   console.log(`T3 Code ${version} (community) is configured.`);
@@ -306,8 +305,53 @@ function connectStatus(cli, clientChanged = false) {
   return { link, status };
 }
 
+function pairTailscale({ base, cli, options }, uid) {
+  const args = ['pair', '--tailscale', '--tailscale-serve-port', String(TAILSCALE_SERVE_PORT), '--base-dir', base];
+  const captureError = { timeout: 180_000, stdio: ['inherit', 'inherit', 'pipe'], encoding: 'utf8' };
+  let needsSudo = false;
+  try {
+    // The CLI checks the tailnet, target identity and port ownership before attempting Serve.
+    cli(args, captureError);
+    return;
+  } catch (error) {
+    const message = error.stderr ?? '';
+    needsSudo = /TailscaleOperatorRequiredError|Tailscale refused the Serve config because this user is not its operator|serve config denied/i.test(message);
+    if (uid === 0 || (!needsSudo && !/tailscale serve failed for HTTPS port 8443\b/i.test(message))) {
+      if (message) process.stderr.write(message);
+      throw error;
+    }
+  }
+
+  // Some CLI versions hide tailscaled's "serve config denied" behind a generic
+  // Serve failure. Get the real diagnostic before asking for privileges.
+  const file = path.join(base, 'userdata/server-runtime.json');
+  const runtime = json(readOptional(file) ?? '{}', file);
+  if (![3773, 3774].includes(runtime.port) || runtime.devUrl ||
+      (runtime.host && !['127.0.0.1', 'localhost', '0.0.0.0', '::'].includes(runtime.host))) {
+    throw new Error('Cannot confirm the local T3 Code Serve target. Check the installed service before pairing.');
+  }
+  const serve = ['serve', '--bg', `--https=${TAILSCALE_SERVE_PORT}`, `http://127.0.0.1:${runtime.port}`];
+  if (!needsSudo) {
+    try {
+      run('tailscale', serve, { ...options, ...captureError });
+    } catch (error) {
+      needsSudo = /serve config denied|access denied|permission denied|must be root|operation not permitted/i.test(error.stderr ?? '');
+      if (!needsSudo) {
+        if (error.stderr) process.stderr.write(error.stderr);
+        throw error;
+      }
+    }
+  }
+  if (needsSudo) {
+    console.log('Tailscale Serve requires administrator permission. Retrying only the Serve command with sudo.');
+    run('sudo', ['--', 'tailscale', ...serve], { ...options, timeout: 180_000 });
+  }
+  cli(args, { timeout: 180_000 });
+}
+
 export async function connect(options, { tailscale = false } = {}) {
-  const { config, base, wrapper, launcher, cli, ctl } = context('t3code:connect', options);
+  const installed = context('t3code:connect', options);
+  const { config, base, wrapper, launcher, cli, ctl } = installed;
   // Successful setup leaves exactly one unit and a shared t3 launcher.
   const dir = path.join(config, 'systemd/user');
   const units = ['t3code.service', 't3code-patched.service'].filter(unit => fs.existsSync(path.join(dir, unit)));
@@ -317,23 +361,20 @@ export async function connect(options, { tailscale = false } = {}) {
   const [unit] = units;
   checkServiceHome(path.join(dir, unit), base);
   if (tailscale) {
-    // Use the upstream collision checks, tailnet-only proxy, and short-lived pairing link.
-    // Explicitly target the installed service even when invoked from a linked worktree.
-    // Upstream pair defaults to HTTPS 443; pass the managed 8443 port so it
-    // never collides with the nginx SNI router on the Tailscale IP.
-    cli(['pair', '--tailscale', '--tailscale-serve-port', String(TAILSCALE_SERVE_PORT), '--base-dir', base], { timeout: 180_000 });
-    return;
+    return pairTailscale(installed, options?.uid ?? process.getuid?.());
   }
   const { link, status } = connectStatus(cli);
   const restart = () => ctl('restart', unit);
   const reachable = state => state.linked && !state.revoked && state.reachability?.status === 'reachable';
   const waitForLink = async () => {
     const deadline = Date.now() + 60_000;
+    let interval = 500;
     let state;
     do {
       state = status();
       if (state.revoked || reachable(state)) return state;
-      if (Date.now() < deadline) await delay(3000);
+      if (Date.now() < deadline) await delay(interval);
+      interval = Math.min(interval * 2, 3000);
     } while (Date.now() < deadline);
     return state;
   };

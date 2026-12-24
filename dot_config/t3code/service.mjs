@@ -5,7 +5,7 @@ const unit = 't3code-patched.service';
 const original = 't3code.service';
 const literal = value => '"' + value.replace(/[\\"]/g, '\\$&').replaceAll('%', '%%') + '"';
 export const quote = value => literal(value).replaceAll('$', () => '$$');
-const shell = value => "'" + value.replaceAll("'", "'\\''") + "'";
+export const shell = value => "'" + value.replaceAll("'", "'\\''") + "'";
 const launcherArgs = entry => ` ${shell(entry)} "$@"\n`;
 
 export function ownsCommunityLauncher(launcher, base, version) {
@@ -25,7 +25,7 @@ export function checkServiceHome(file, base) {
   }
 }
 
-export function activate({ config, base, wrapper, launcher, entry, ctl, ready, configure }) {
+export function activate({ config, base, wrapper, launcher, entry, ctl, ready, configure, recoverDatabase }) {
   const dir = path.join(config, 'systemd/user');
   const file = path.join(dir, unit);
   const old = path.join(dir, original);
@@ -56,6 +56,14 @@ StandardOutput=null
 [Install]
 WantedBy=default.target
 `;
+  function matches(target, data, mode) {
+    const stat = fs.lstatSync(target, { throwIfNoEntry: false });
+    return stat?.isFile() && (stat.mode & 0o777) === mode && stat.size === Buffer.byteLength(data) &&
+      fs.readFileSync(target, 'utf8') === data;
+  }
+  const script = '#!/bin/sh\nexec ' + shell(process.execPath) + launcherArgs(entry);
+  const unitChanged = !matches(file, contents, 0o600);
+  const launcherChanged = !matches(launcher, script, 0o755);
   function replace(target, data, mode) {
     if (fs.lstatSync(target, { throwIfNoEntry: false })?.isDirectory())
       throw new Error('Refusing to replace directory: ' + target);
@@ -72,12 +80,13 @@ WantedBy=default.target
   let started = false;
   try {
     if (oldActive) ctl('stop', original);
-    if (wasActive) ctl('stop', unit);
+    if (wasActive && (unitChanged || launcherChanged || recoverDatabase)) ctl('stop', unit);
     restore = configure();
-    replace(file, contents, 0o600);
-    replace(launcher, '#!/bin/sh\nexec ' + shell(process.execPath) + launcherArgs(entry), 0o755);
-    ctl('daemon-reload');
-    ctl('enable', unit);
+    recoverDatabase?.();
+    if (unitChanged) replace(file, contents, 0o600);
+    if (launcherChanged) replace(launcher, script, 0o755);
+    if (unitChanged) ctl('daemon-reload');
+    if (!enabled) ctl('enable', unit);
     started = true;
     ctl('restart', unit);
     ready();
