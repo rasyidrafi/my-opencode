@@ -19,6 +19,7 @@ const OVERRIDES = ['T3CODE_HOSTED_APP_URL', 'T3CODE_RELAY_URL', 'T3CODE_RELEASE_
 const INSTALLER_TIMEOUT = 900_000;
 const LEGACY_CONNECT_UNIT = 't3-self-host-connect.service';
 const CAPTURE = { stdio: ['ignore', 'pipe', 'inherit'], encoding: 'utf8' };
+const TAILSCALE_SERVE_PORT = 8443;
 const CURL = ['--disable', '--fail', '--silent', '--show-error', '--proto', '=https', '--connect-timeout', '10'];
 
 function run(command, args, { execute, env, timeout = 35_000, ...options }) {
@@ -41,23 +42,49 @@ function json(text, source) {
 
 // Remove stale client
 // overrides without reserializing unrelated settings, comments or secrets.
+// The managed Tailscale Serve port must agree with connect(): nginx owns
+// the Tailscale IP's 443 for the DuckDNS names, so Tailscale Serve uses 8443
+// there and is passed through by SNI. Keep the service.env pair managed so
+// setup reruns (community or upstream) cannot drift back to 443.
 function cleanServiceEnv(base, version) {
   const file = path.join(base, 'service.env');
   const previous = readOptional(file);
-  if (!previous) return;
+  const managed = {
+    T3CODE_TAILSCALE_SERVE: 'true',
+    T3CODE_TAILSCALE_SERVE_PORT: String(TAILSCALE_SERVE_PORT),
+  };
+  if (!previous) {
+    writeAtomic(file, Object.entries(managed).map(([key, value]) => `${key}=${value}`).join('\n') + '\n');
+    return () => { fs.rmSync(file, { force: true }); };
+  }
   const entries = parseEnv(previous);
   const stale = OVERRIDES.filter(key => Object.hasOwn(entries, key));
   if (entries.T3CODE_CHANNEL !== undefined && entries.T3CODE_CHANNEL !== 'stable') stale.push('T3CODE_CHANNEL');
   if (entries.T3CODE_VERSION !== undefined && entries.T3CODE_VERSION !== version) stale.push('T3CODE_VERSION');
-  if (!stale.length) return;
   const keyOf = line => /^\s*(?:export\s+)?(\w+)\s*=/.exec(line)?.[1];
-  const lines = previous.split('\n');
-  const removed = lines.filter(line => stale.includes(keyOf(line)));
-  const next = lines.filter(line => !stale.includes(keyOf(line))).join('\n');
-  for (const key of stale) delete entries[key];
-  if (!isDeepStrictEqual(entries, parseEnv(next))) {
-    throw new Error(`Could not safely remove conflicting T3 Connect settings from ${file}.`);
+  // Drop any existing Tailscale Serve lines, then append the managed pair so
+  // duplicates from hand edits cannot leave the port ambiguous.
+  let lines = previous.split('\n').filter(line => !['T3CODE_TAILSCALE_SERVE', 'T3CODE_TAILSCALE_SERVE_PORT'].includes(keyOf(line)));
+  lines = lines.filter(line => !stale.includes(keyOf(line)));
+  // Removing every original line can leave only the trailing split artifact;
+  // normalize that case to just the managed pair without a leading blank.
+  while (lines.length && lines[0] === '' && lines.slice(1).every(line => line === '')) lines = [];
+  let next = lines.join('\n');
+  const managedText = Object.entries(managed).map(([key, value]) => `${key}=${value}`).join('\n') + '\n';
+  if (!next.trim()) {
+    next = managedText;
+  } else {
+    if (!next.endsWith('\n')) next += '\n';
+    next += managedText;
   }
+  const parsed = parseEnv(next);
+  for (const key of stale) delete entries[key];
+  for (const [key, value] of Object.entries(managed)) entries[key] = value;
+  if (!isDeepStrictEqual(entries, parsed)) {
+    throw new Error(`Could not safely update Tailscale Serve settings in ${file}.`);
+  }
+  if (next === previous) return;
+  const removed = previous.split('\n').filter(line => stale.includes(keyOf(line)));
   writeAtomic(file, next);
   return () => {
     const current = readOptional(file) ?? '';
@@ -292,7 +319,9 @@ export async function connect(options, { tailscale = false } = {}) {
   if (tailscale) {
     // Use the upstream collision checks, tailnet-only proxy, and short-lived pairing link.
     // Explicitly target the installed service even when invoked from a linked worktree.
-    cli(['pair', '--tailscale', '--base-dir', base], { timeout: 180_000 });
+    // Upstream pair defaults to HTTPS 443; pass the managed 8443 port so it
+    // never collides with the nginx SNI router on the Tailscale IP.
+    cli(['pair', '--tailscale', '--tailscale-serve-port', String(TAILSCALE_SERVE_PORT), '--base-dir', base], { timeout: 180_000 });
     return;
   }
   const { link, status } = connectStatus(cli);

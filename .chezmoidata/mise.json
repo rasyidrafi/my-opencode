@@ -354,6 +354,15 @@
         ]
       },
       {
+        "name": "tailscale:router:setup",
+        "description": "Install/repair the nginx SNI router: DuckDNS names terminate on the Tailscale IP while Tailscale Serve passes through on 8443",
+        "script": "tailscale/router.mjs",
+        "args": "",
+        "platforms": [
+          "linux"
+        ]
+      },
+      {
         "name": "cua:setup",
         "description": "Install Cua Driver and configure its graphical user service on Linux",
         "script": "cua/startup.sh",

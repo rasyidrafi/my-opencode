@@ -171,7 +171,7 @@ function machine(t, { customPaths = false } = {}) {
       return typeof status === 'string' ? success(status) : success(JSON.stringify(status));
     }
     if (args[2] === 'pair') {
-      assert.deepEqual(args.slice(2), ['pair', '--tailscale', '--base-dir', base]);
+      assert.deepEqual(args.slice(2), ['pair', '--tailscale', '--tailscale-serve-port', '8443', '--base-dir', base]);
       assert.equal(options.stdio, 'inherit');
       return m.pairResult ?? success();
     }
@@ -276,7 +276,7 @@ test('connect does not delete an incompatible c.1 database', async t => {
   m.blockedMigrations = migration179;
   m.calls.length = 0;
   await connect(m.options, { tailscale: true });
-  assert.deepEqual(m.calls, [`pair --tailscale --base-dir ${m.base}`]);
+  assert.deepEqual(m.calls, [`pair --tailscale --tailscale-serve-port 8443 --base-dir ${m.base}`]);
   assert.equal(fs.readFileSync(database, 'utf8'), 'leave intact');
 });
 
@@ -437,7 +437,7 @@ test('migrates the previous managed client once, removes only conflicting servic
     'T3CODE_RELEASE_BASE_URL=https://old.example.test\n');
   m.links.push({ ...reachable, relayUrl: relay + ':443/' }, reachable);
   setup(m.options);
-  assert.equal(fs.readFileSync(m.serviceEnv, 'utf8'), unrelated);
+  assert.equal(fs.readFileSync(m.serviceEnv, 'utf8'), unrelated + 'T3CODE_TAILSCALE_SERVE=true\nT3CODE_TAILSCALE_SERVE_PORT=8443\n');
   assert.ok(m.calls.includes('retire legacy'));
   assert.equal(m.activations, 2);
   await connect(m.options);
@@ -465,7 +465,7 @@ test('failed service setup restores the original override and service.env and re
   assert.equal(fs.readFileSync(m.override, 'utf8'), previous);
   m.serviceInstall = undefined;
   setup(m.options);
-  assert.equal(fs.readFileSync(m.serviceEnv, 'utf8'), '# original service configuration\nA=value\n');
+  assert.equal(fs.readFileSync(m.serviceEnv, 'utf8'), '# original service configuration\nA=value\nT3CODE_TAILSCALE_SERVE=true\nT3CODE_TAILSCALE_SERVE_PORT=8443\n');
   assert.equal(m.activations, 1);
 });
 
@@ -494,8 +494,19 @@ test('failed restart restores stale client settings even when the service overri
   m.restart = undefined;
   m.links.push(reachable);
   setup(m.options);
-  assert.equal(fs.readFileSync(m.serviceEnv, 'utf8'), '');
+  assert.equal(fs.readFileSync(m.serviceEnv, 'utf8'), 'T3CODE_TAILSCALE_SERVE=true\nT3CODE_TAILSCALE_SERVE_PORT=8443\n');
   assert.equal(m.activations, 2);
+});
+
+test('setup normalizes stale Tailscale Serve settings without losing unrelated service.env values', t => {
+  const m = machine(t);
+  const unrelated = '# Keep this comment\nOTHER="keep me"\n';
+  write(m.serviceEnv, unrelated +
+    'export T3CODE_TAILSCALE_SERVE=false\nT3CODE_TAILSCALE_SERVE_PORT=443\nT3CODE_TAILSCALE_SERVE_PORT=8444\n');
+  setup(m.options);
+  assert.equal(fs.readFileSync(m.serviceEnv, 'utf8'), unrelated + 'T3CODE_TAILSCALE_SERVE=true\nT3CODE_TAILSCALE_SERVE_PORT=8443\n');
+  setup(m.options);
+  assert.equal(fs.readFileSync(m.serviceEnv, 'utf8'), unrelated + 'T3CODE_TAILSCALE_SERVE=true\nT3CODE_TAILSCALE_SERVE_PORT=8443\n');
 });
 
 test('connect never bootstraps a missing or ambiguous installation', async t => {
@@ -517,7 +528,7 @@ test('both connect modes use the build selected by setup without installing or u
     await connect(m.options);
     await connect(m.options, { tailscale: true });
     assert.deepEqual(m.calls, ['connect status --json', 'connect link --headless',
-      upstream ? 'restart official' : 'restart', 'connect status --json', `pair --tailscale --base-dir ${m.base}`]);
+      upstream ? 'restart official' : 'restart', 'connect status --json', `pair --tailscale --tailscale-serve-port 8443 --base-dir ${m.base}`]);
   }
 });
 
@@ -540,14 +551,14 @@ test('Tailscale mode pairs the managed service directly without changing a relay
   setup(m.options);
   const existingLink = { ...reachable, relayUrl: 'https://old.example.test' };
   m.links.push(existingLink);
-  const pair = `pair --tailscale --base-dir ${m.base}`;
+  const pair = `pair --tailscale --tailscale-serve-port 8443 --base-dir ${m.base}`;
   await connect(m.options, { tailscale: true });
   assert.equal(m.calls.at(-1), pair);
 
   m.calls.length = 0;
   m.probes = [fail, success()];
   m.pairResult = fail;
-  await assert.rejects(connect(m.options, { tailscale: true }), /pair --tailscale.*failed/);
+  await assert.rejects(connect(m.options, { tailscale: true }), /pair --tailscale --tailscale-serve-port 8443.*failed/);
   assert.equal(m.calls.at(-1), pair);
   assert.deepEqual(m.links, [existingLink]);
 });

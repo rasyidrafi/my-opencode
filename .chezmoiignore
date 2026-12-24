@@ -57,6 +57,7 @@ userscripts/**
 .config/secrets/setup.test.mjs
 .config/secrets/generated/**
 .config/tailscale/setup.test.mjs
+.config/tailscale/router.test.mjs
 .config/chrome/setup.test.mjs
 .config/muse/*.test.mjs
 .config/azure-mnt-cache/setup.test.mjs

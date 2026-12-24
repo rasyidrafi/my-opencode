@@ -26,6 +26,7 @@ This is a **Chezmoi + Mise** source repository. Never edit deployed files in `$H
 | OpenCode runtime plugin (`local.my-opencode`) | [`dot_config/opencode/plugins/my-opencode/index.js`](dot_config/opencode/plugins/my-opencode/index.js) |
 | Codex config merge & Luna-only catalog generated from the official CLI | [`dot_codex/modify_config.toml`](dot_codex/modify_config.toml), [`dot_config/codex/setup.mjs`](dot_config/codex/setup.mjs) |
 | Secrets reference manifest | [`dot_config/secrets/manifest.json`](dot_config/secrets/manifest.json) |
+| Tailscale account connection & nginx SNI router to Tailscale Serve 8443 | [`dot_config/tailscale/setup.mjs`](dot_config/tailscale/setup.mjs), [`dot_config/tailscale/router.mjs`](dot_config/tailscale/router.mjs), [`dot_config/t3code/setup.mjs`](dot_config/t3code/setup.mjs) |
 | SSH managed endpoints | [`dot_ssh/modify_config`](dot_ssh/modify_config) |
 | Non-deployed repo paths / retired home targets | [`.chezmoiignore`](.chezmoiignore), [`.chezmoiremove`](.chezmoiremove) |
 | Whisker Menu fork source | [`external/xfce4-whiskermenu-plugin`](external/xfce4-whiskermenu-plugin) submodule; desktop setup installs the pinned release package |
