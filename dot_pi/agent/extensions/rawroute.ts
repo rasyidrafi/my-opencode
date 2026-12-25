@@ -17,6 +17,7 @@ export default function (pi: ExtensionAPI) {
     ['openai', 'gpt-6.1-terra'],
     ['meta', 'muse-ember-1.1'],
     ['deepseek', 'deepseek-flash', 'deepseek-v4.1-flash-1214', 'DeepSeek V4.1 Flash 1214'],
+    ['deepseek', 'deepseek-flash', 'deepseek-v4.1-flash-1214-2', 'DeepSeek V4.1 Flash 1214 CH2'],
   ] as const;
   const models = catalog.map(([sourceProvider, sourceId, id = sourceId, name]) => {
     const model = getBuiltinModel(sourceProvider, sourceId);
