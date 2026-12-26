@@ -461,11 +461,29 @@ export async function connect(options, { tailscale = false } = {}) {
   console.log('This machine is reachable through official T3 Connect.');
 }
 
+// Restarting T3 can kill its terminal and every process attached to the PTY.
+// Hand the entire transaction (including rollback) to the user manager first.
+export function scheduleFromT3(command, { env = process.env, execute = spawnSync,
+  cgroup = readOptional('/proc/self/cgroup') ?? '' } = {}) {
+  if (env.T3_SETUP_WORKER === '1') return false;
+  if (!env.T3_BOOT_SERVICE_UNIT && !env.T3CODE_THREAD_ID &&
+      !/\/(?:app-t3code\.slice|t3code-terminal-[^/]+\.scope|t3code(?:-patched)?\.service)(?:\/|$)/m.test(cgroup)) return false;
+  requireTaskPlatform('t3code:setup', ['linux'], process.platform, env);
+  // A fixed unit name rejects overlapping timers. Never copy agent credentials.
+  const inherit = ['PATH', 'XDG_CONFIG_HOME', 'XDG_DATA_HOME', 'T3CODE_HOME', 'T3CODE_INSTALL_BIN_DIR'];
+  run('systemd-run', ['--user', '--unit=t3code-setup', '--collect', '--on-active=5s',
+    '--timer-property=AccuracySec=1s', '--setenv=T3_SETUP_WORKER=1',
+    ...inherit.filter(key => env[key]).map(key => `--setenv=${key}`),
+    process.execPath, fileURLToPath(import.meta.url), ...(command ? [command] : [])], { env, execute });
+  console.log('T3 setup scheduled in 5 seconds. Expect a disconnect. Logs: journalctl --user -u t3code-setup.service -f');
+  return true;
+}
+
 if (process.argv[1] && path.resolve(process.argv[1]) === fileURLToPath(import.meta.url)) {
   try {
     const [command, flag, ...extra] = process.argv.slice(2);
     if (command === undefined || (command === '--upstream' && flag === undefined)) {
-      setup(undefined, { upstream: command === '--upstream' });
+      if (!scheduleFromT3(command)) setup(undefined, { upstream: command === '--upstream' });
     }
     else if (command === '--connect' && extra.length === 0 && (flag === undefined || flag === '--tailscale')) {
       await connect(undefined, { tailscale: flag === '--tailscale' });

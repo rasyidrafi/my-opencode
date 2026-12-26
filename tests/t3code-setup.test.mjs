@@ -6,7 +6,7 @@ import path from 'node:path';
 import { test } from 'node:test';
 import { fileURLToPath } from 'node:url';
 import { parseEnv } from 'node:util';
-import { connect, setup } from '../dot_config/t3code/setup.mjs';
+import { connect, scheduleFromT3, setup } from '../dot_config/t3code/setup.mjs';
 
 const release = '0.1.17-c.1';
 const latest = 'https://api.github.com/repos/rasyidrafi/t3code-deployment/releases/latest';
@@ -757,4 +757,21 @@ printf '%s\\n' "$@"
     assert.equal(result.status, 0, result.stderr);
     assert.deepEqual(result.stdout.trim().split('\n'), args.length ? args : ['__service-launcher']);
   }
+});
+
+test('T3 setup hands off once to a named timer without forwarding agent credentials', () => {
+  const env = { PATH: '/bin', T3_MCP_BEARER_TOKEN: 'private' };
+  const cgroup = '0::/user.slice/app-t3code.slice/t3code-terminal-123.scope\n';
+  const execute = (bin, args) => {
+    assert.equal(bin, 'systemd-run');
+    for (const arg of ['--user', '--unit=t3code-setup', '--on-active=5s', '--timer-property=AccuracySec=1s',
+      '--setenv=PATH', '--setenv=T3_SETUP_WORKER=1']) assert.ok(args.includes(arg));
+    assert.doesNotMatch(args.join(' '), /TOKEN|private/);
+    assert.deepEqual(args.slice(-3), [process.execPath, fileURLToPath(new URL('../dot_config/t3code/setup.mjs', import.meta.url)), '--upstream']);
+    return { status: 0 };
+  };
+  assert.equal(scheduleFromT3('--upstream', { env, cgroup, execute }), true);
+  assert.equal(scheduleFromT3(undefined, { env, cgroup: '/session-1.scope', execute: assert.fail }), false);
+  assert.equal(scheduleFromT3(undefined, { env: { T3_SETUP_WORKER: '1' }, cgroup, execute: assert.fail }), false);
+  assert.throws(() => scheduleFromT3(undefined, { env, cgroup, execute: () => ({ status: 1 }) }), /systemd-run/);
 });
