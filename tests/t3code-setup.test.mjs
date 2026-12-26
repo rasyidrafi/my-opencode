@@ -637,6 +637,27 @@ for (const upstream of [false, true]) {
   });
 }
 
+test('setup restores a private endpoint removed by shutdown, but not a reclaimed port', t => {
+  const m = machine(t);
+  m.listeners = '';
+  m.serveConfig = privateRoutes({ 443: 3774, 10443: 3774, 11443: 3773 });
+  const original = m.options.execute;
+  let reads = 0;
+  m.options.execute = (command, args, options) => {
+    if (command === 'tailscale' && args[1] === 'status' && ++reads === 2) {
+      m.serveConfig = privateRoutes({ 443: 3774, 11443: 8080 });
+    }
+    if (command === 'tailscale' && args[1] === '--bg') {
+      assert.equal(args[3], '--https=10443');
+      m.serveConfig = privateRoutes({ 443: 3774, 10443: 3774, 11443: 8080 });
+      return success();
+    }
+    return original(command, args, options);
+  };
+  setup(m.options);
+  assert.ok(m.serveConfig.Web['bull.ts.net:10443']);
+});
+
 test('setup skips shared, foreground, unrelated and live targets', t => {
   const m = machine(t);
   m.serveConfig = privateRoutes({ 443: 3773, 8443: 3773, 10443: 28468 });

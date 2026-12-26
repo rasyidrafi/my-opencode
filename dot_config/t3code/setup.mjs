@@ -51,13 +51,14 @@ function inspectServe({ execute, env }, localPort, optional = false) {
   const probe = (command, args) => execute(command, args, { env, encoding: 'utf8', timeout: 5000, stdio: 'pipe' });
   const result = probe('tailscale', ['serve', 'status', '--json']);
   if (result.status !== 0) {
-    if (optional) return { ports: [], stale: new Map(), matching: [] };
+    if (optional) return { ports: [], stale: new Map(), matching: [], dedicated: new Map(), free: [] };
     throw new Error(result.stderr?.trim() || 'Cannot read Tailscale Serve status. Check that tailscaled is running.');
   }
   const state = json(result.stdout, 'tailscale serve status') ?? {};
   const used = new Set();
   const matching = [];
   const stale = new Map();
+  const dedicated = new Map();
   const previous = localPort === 3774 ? 3773 : 3774;
   const foreground = new Set();
   const publicPorts = new Set();
@@ -77,8 +78,11 @@ function inspectServe({ execute, env }, localPort, optional = false) {
       const root = route.Handlers?.['/'];
       if (Number.isInteger(localPort) && root?.Proxy === `http://127.0.0.1:${localPort}`) matching.push(port);
       // Only migrate dedicated, unmodified T3 root proxies on managed ports.
-      if (SERVE_PORTS.includes(port) && root?.Proxy === `http://127.0.0.1:${previous}` &&
-          Object.keys(route.Handlers).length === 1 && Object.keys(root).length === 1) stale.set(port, host);
+      if (SERVE_PORTS.includes(port) && /^http:\/\/127\.0\.0\.1:377[34]$/.test(root?.Proxy) &&
+          Object.keys(route.Handlers).length === 1 && Object.keys(root).length === 1) {
+        dedicated.set(port, host);
+        if (root.Proxy === `http://127.0.0.1:${previous}`) stale.set(port, host);
+      }
     }
   }
   // nginx or another local server may own 443 even when Serve has no entry.
@@ -90,10 +94,14 @@ function inspectServe({ execute, env }, localPort, optional = false) {
   // Never take over a running backend or a public/foreground route.
   if (sockets.status !== 0 || used.has(previous)) stale.clear();
   const available = port => !publicPorts.has(port) && !foreground.has(port);
-  for (const port of stale.keys()) if (!available(port)) stale.delete(port);
+  for (const port of dedicated.keys()) if (!available(port)) {
+    dedicated.delete(port);
+    stale.delete(port);
+  }
   matching.sort((a, b) => a - b);
   const ports = [...matching, ...SERVE_PORTS.filter(port => !used.has(port))].filter(available);
-  return { ports, stale, matching: matching.filter(available) };
+  const free = sockets.status === 0 ? ports.filter(port => !used.has(port)) : [];
+  return { ports, stale, dedicated, free, matching: matching.filter(available) };
 }
 
 function servePorts(options, localPort) {
@@ -102,10 +110,11 @@ function servePorts(options, localPort) {
 
 // Run after activation, outside service rollback: a failed Serve write is retryable
 // and must not strand already migrated endpoints on a stopped backend.
-function repairServe(options, localPort, stale) {
-  for (const [port, host] of stale) {
+function repairServe(options, localPort, planned) {
+  for (const [port, host] of planned) {
+    const canWrite = routes => routes.stale.get(port) === host || routes.free.includes(port);
     const current = inspectServe(options, localPort);
-    if (current.stale.get(port) !== host) {
+    if (!canWrite(current)) {
       if (current.matching.includes(port)) continue;
       throw new Error(`Tailscale route ${host} changed during setup; refusing to overwrite it.`);
     }
@@ -116,7 +125,7 @@ function repairServe(options, localPort, stale) {
       if (!/serve config denied|access denied|permission denied|must be root|operation not permitted/i.test(error.stderr ?? '')) {
         throw new Error(error.stderr?.trim() || error.message);
       }
-      if (inspectServe(options, localPort).stale.get(port) !== host) throw error;
+      if (!canWrite(inspectServe(options, localPort))) throw error;
       run('sudo', ['-n', '--', 'tailscale', ...args], options);
     }
     const updated = inspectServe(options, localPort);
@@ -322,11 +331,16 @@ export function setup(input, { upstream = false } = {}) {
   const checkDatabase = invoke => prepareDatabase({ base, version, recover: true, invoke });
   let clientChanged = !fs.existsSync(path.join(config, 'systemd/user/t3code-patched.service'));
   const localPort = upstream ? 3773 : 3774;
-  let stale;
+  // T3 can remove its own Serve endpoint during shutdown, before configure runs.
+  const before = inspectServe(options, localPort, true).dedicated;
+  const planned = new Map();
   const configure = () => {
     const routes = inspectServe(options, localPort, true);
-    stale = routes.stale;
-    const port = SERVE_PORTS.find(p => stale.has(p) || routes.matching.includes(p)) ?? routes.ports[0];
+    for (const [port, host] of before) {
+      if (routes.free.includes(port) || routes.matching.includes(port)) planned.set(port, host);
+    }
+    for (const [port, host] of routes.stale) planned.set(port, host);
+    const port = SERVE_PORTS.find(p => planned.has(p) || routes.matching.includes(p)) ?? routes.ports[0];
     const restoreEnv = cleanServiceEnv(base, version, port);
     clientChanged ||= Boolean(restoreEnv);
     try {
@@ -341,7 +355,7 @@ export function setup(input, { upstream = false } = {}) {
         '--max-filesize', '1048576', 'https://t3.codes/install.sh', '--output', output], { ...options, timeout: 125_000 }),
       runInstaller: file => run('sh', [file], { ...options, timeout: INSTALLER_TIMEOUT }),
     });
-    repairServe(options, localPort, stale);
+    repairServe(options, localPort, planned);
     retireTestService(options);
     console.log(`T3 Code ${version} (official stable) is configured.`);
     return;
@@ -370,7 +384,7 @@ export function setup(input, { upstream = false } = {}) {
     throw new Error('Check systemctl --user status t3code-patched.service: startup failed.');
   };
   activate({ config, base, wrapper, launcher, entry, ctl, ready, configure, recoverDatabase });
-  repairServe(options, localPort, stale);
+  repairServe(options, localPort, planned);
   retireTestService(options);
   if (existingData && clientChanged) connectStatus(cli, true);
   console.log(`T3 Code ${version} (community) is configured.`);
