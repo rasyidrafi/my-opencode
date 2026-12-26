@@ -90,8 +90,8 @@ test('Pi settings preserve local preferences and follow RawRoute mode', { skip: 
   apply();
   const first = fs.readFileSync(settings, 'utf8');
   assert.deepEqual(JSON.parse(first), {
-    theme: 'dark', packages: ['npm:@xl0/pi-lovely-codex@0.2.5', 'npm:other'], defaultProjectTrust: 'always', defaultProvider: 'rawroute', defaultModel: 'gpt-6.2-sol',
-    defaultThinkingLevel: 'medium', enabledModels: ['rawroute/gpt-6.2-sol', 'rawroute/gpt-6.3-astra', 'rawroute/gpt-6.1-terra', 'rawroute/muse-ember-1.1', 'rawroute/deepseek-v4.1-flash-1214', 'rawroute/deepseek-v4.1-flash-1214-2'],
+    theme: 'dark', packages: ['npm:@xl0/pi-lovely-codex@0.2.5', 'npm:other'], defaultProjectTrust: 'always', defaultProvider: 'rawroute', defaultModel: 'gpt-core',
+    enabledModels: ['rawroute/gpt-base', 'rawroute/gpt-core', 'rawroute/gpt-peak', 'rawroute/gpt-ultra', 'rawroute/flash-1', 'rawroute/flash-2', 'rawroute/flash-3', 'rawroute/flash-4'],
   });
   const lovelyFirst = fs.readFileSync(lovely, 'utf8');
   assert.deepEqual(JSON.parse(lovelyFirst), { applyPatchAddMode: 'gpt-only', applyPatchFreeform: false, disableEdit: false, disableRead: 'off', disableWrite: false, viewImage: false });
@@ -109,9 +109,9 @@ test('Pi settings preserve local preferences and follow RawRoute mode', { skip: 
     const server = http.createServer(async (req, res) => {
       let body = '';
       for await (const chunk of req) body += chunk;
-      const { model, reasoning, input, tools = [] } = JSON.parse(body);
+      const { model, reasoning, max_output_tokens: maxTokens, input, tools = [] } = JSON.parse(body);
       const inlineTools = input.filter(item => item.type === 'additional_tools').flatMap(item => item.tools);
-      calls.push({ url: req.url, auth: req.headers.authorization, model, effort: reasoning?.effort,
+      calls.push({ url: req.url, auth: req.headers.authorization, model, reasoning, maxTokens,
         strictInlineTools: inlineTools.filter(tool => tool.strict).map(tool => tool.name).sort(),
         tools: tools.map(tool => tool.name).sort(),
       });
@@ -137,25 +137,18 @@ test('Pi settings preserve local preferences and follow RawRoute mode', { skip: 
       else fs.rmSync(marker, { force: true });
       const { stdout } = await run('--list-models');
       assert.deepEqual([...stdout.matchAll(/^rawroute\s+(\S+)/gm)].map(match => match[1]).sort(),
-        ['deepseek-v4.1-flash-1214', 'deepseek-v4.1-flash-1214-2', 'gpt-6.1-terra', 'gpt-6.2-sol', 'gpt-6.3-astra', 'muse-ember-1.1']);
-      const model = mode === 'local' ? 'gpt-6.3-astra' : 'gpt-6.2-sol';
-      const args = mode === 'local' ? ['--model', `rawroute/${model}`] : [];
+        ['flash-1', 'flash-2', 'flash-3', 'flash-4', 'gpt-base', 'gpt-core', 'gpt-peak', 'gpt-ultra']);
       const route = { url: `/${mode}/responses`, auth: `Bearer ${mode}-key` };
       const toolNames = ['bash', 'edit', 'read', 'write'];
-      await assert.rejects(run(...args, '--thinking', 'low', '--no-session', '-p', 'test'), /end of test/);
-      assert.deepEqual(calls.splice(0), [{ ...route, model, effort: 'low', strictInlineTools: toolNames, tools: [] }]);
+      for (const model of ['gpt-base', 'gpt-core', 'gpt-peak', 'gpt-ultra']) {
+        const args = model === 'gpt-core' ? [] : ['--model', `rawroute/${model}`, '--thinking', 'max'];
+        await assert.rejects(run(...args, '--no-session', '-p', 'test'), /end of test/);
+        assert.deepEqual(calls.splice(0), [{ ...route, model, reasoning: undefined, maxTokens: 128000, strictInlineTools: toolNames, tools: [] }]);
+      }
 
-      const terra = 'gpt-6.1-terra';
-      await assert.rejects(run('--model', `rawroute/${terra}`, '--no-session', '-p', 'test'), /end of test/);
-      assert.deepEqual(calls.splice(0), [{ ...route, model: terra, effort: 'medium', strictInlineTools: toolNames, tools: [] }]);
-
-      const ember = 'muse-ember-1.1';
-      await assert.rejects(run('--model', `rawroute/${ember}`, '--thinking', 'max', '--no-session', '-p', 'test'), /end of test/);
-      assert.deepEqual(calls.splice(0), [{ ...route, model: ember, effort: 'max', strictInlineTools: [], tools: toolNames }]);
-
-      for (const deepseek of ['deepseek-v4.1-flash-1214', 'deepseek-v4.1-flash-1214-2']) {
-        await assert.rejects(run('--model', `rawroute/${deepseek}`, '--thinking', 'max', '--no-session', '-p', 'test'), /end of test/);
-        assert.deepEqual(calls.splice(0), [{ ...route, model: deepseek, effort: 'max', strictInlineTools: [], tools: toolNames }]);
+      for (const model of ['flash-1', 'flash-2', 'flash-3', 'flash-4']) {
+        await assert.rejects(run('--model', `rawroute/${model}`, '--thinking', 'max', '--no-session', '-p', 'test'), /end of test/);
+        assert.deepEqual(calls.splice(0), [{ ...route, model, reasoning: undefined, maxTokens: 256000, strictInlineTools: [], tools: toolNames }]);
       }
     }
   });

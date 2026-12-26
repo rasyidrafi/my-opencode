@@ -5,7 +5,6 @@
 {{- end -}}
 {{- $settings = setValueAtPath "defaultProjectTrust" "always" $settings -}}
 {{- $settings = setValueAtPath "defaultProvider" "rawroute" $settings -}}
-{{- $settings = setValueAtPath "defaultModel" "gpt-6.2-sol" $settings -}}
-{{- $settings = setValueAtPath "defaultThinkingLevel" "medium" $settings -}}
-{{- $settings = setValueAtPath "enabledModels" (list "rawroute/gpt-6.2-sol" "rawroute/gpt-6.3-astra" "rawroute/gpt-6.1-terra" "rawroute/muse-ember-1.1" "rawroute/deepseek-v4.1-flash-1214" "rawroute/deepseek-v4.1-flash-1214-2") $settings -}}
+{{- $settings = setValueAtPath "defaultModel" "gpt-core" $settings -}}
+{{- $settings = setValueAtPath "enabledModels" (list "rawroute/gpt-base" "rawroute/gpt-core" "rawroute/gpt-peak" "rawroute/gpt-ultra" "rawroute/flash-1" "rawroute/flash-2" "rawroute/flash-3" "rawroute/flash-4") $settings -}}
 {{ $settings | toPrettyJson }}
