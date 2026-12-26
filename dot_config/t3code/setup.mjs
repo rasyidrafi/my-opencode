@@ -197,7 +197,18 @@ export function configureProviders(base, home, options) {
   }
   const providers = managedProviders(home, options);
   const instances = settings.providerInstances ??= {};
-  const before = structuredClone(instances);
+  const before = structuredClone(settings);
+  settings.promptSuggestionsEnabled = false;
+  if (providers.pi) {
+    const preferences = settings.providerModelPreferences ??= {};
+    if (!record(preferences) || (preferences.pi != null && !record(preferences.pi))) {
+      throw new Error(`Invalid T3 Code model preferences: ${file}`);
+    }
+    const pi = preferences.pi ??= {};
+    const hidden = pi.hiddenModels ??= [];
+    if (!Array.isArray(hidden)) throw new Error(`Invalid T3 Code hidden Pi models: ${file}`);
+    if (!hidden.includes('default')) hidden.push('default');
+  }
   for (const [driver, fields] of Object.entries({ claudeAgent: {}, ...providers })) {
     const instance = instances[driver] ??= { driver };
     if (instance.driver !== driver || (instance.config !== undefined && !record(instance.config))) {
@@ -209,7 +220,7 @@ export function configureProviders(base, home, options) {
     if (instance.config) delete instance.config.enabled;
   }
   console.log(`T3 Code: default Claude disabled. Linked CLIs: ${Object.keys(providers).join(', ') || 'none detected'}.`);
-  if (isDeepStrictEqual(before, instances)) return;
+  if (isDeepStrictEqual(before, settings)) return;
   const next = JSON.stringify(settings, null, 2) + '\n';
   writeAtomic(file, next);
   return () => {
