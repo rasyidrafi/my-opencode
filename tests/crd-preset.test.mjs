@@ -122,10 +122,11 @@ test('titlebutton setup preserves user CSS, backs up once, repairs and is idempo
   const first = fs.readFileSync(css, 'utf8');
   const modified = fs.statSync(css).mtimeMs;
   assert.match(first, /min-width: 1\.95em/);
+  assert.match(first, /\.xfce4-panel button#xfce4-power-manager-plugin\s*\{\s*min-width: 2\.4em;\s*padding-left: 0;\s*padding-right: 0;\s*border-left-width: 0;\s*border-right-width: 0;/);
   assert.ok(first.startsWith('/* user styling */\n'));
   assert.equal(run().status, 0);
   assert.equal(fs.statSync(css).mtimeMs, modified);
-  fs.writeFileSync(css, first.replace('1.95em', '1px') + '/* later user styling */\n');
+  fs.writeFileSync(css, first.replace('1.95em', '1px').replace('min-width: 2.4em;', 'min-width: 0;') + '/* later user styling */\n');
   assert.equal(run().status, 0);
   assert.equal(fs.readFileSync(css, 'utf8'), first + '/* later user styling */\n');
   assert.equal(fs.readFileSync(path.join(root, '.local/state/crd-mint/gtk.css-before-titlebuttons'), 'utf8'), '/* user styling */\n');

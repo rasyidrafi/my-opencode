@@ -6,9 +6,10 @@
   -gtk-icon-transform: scale(0.8);
 }
 
-/* Native status buttons are already square; XApp's Wi-Fi button otherwise
- * hugs its image. At the preset's 10pt font, 2.4em = 32px at 96 DPI. */
-.xfce4-panel button#xfce-panel-toggle-button {
+/* XApp's Wi-Fi and the Power Manager button otherwise hug their images.
+ * Match the preset's panel height: 32px at 96 DPI, 40px at 120 DPI (10pt). */
+.xfce4-panel button#xfce-panel-toggle-button,
+.xfce4-panel button#xfce4-power-manager-plugin {
   min-width: 2.4em;
   padding-left: 0;
   padding-right: 0;
