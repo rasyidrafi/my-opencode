@@ -603,6 +603,62 @@ test('Tailscale mode pairs the managed service directly without changing a relay
   assert.deepEqual(m.links, [existingLink]);
 });
 
+function privateRoutes(ports) {
+  const config = { TCP: {}, Web: {} };
+  for (const [port, target] of Object.entries(ports)) {
+    config.TCP[port] = { HTTPS: true };
+    config.Web[`bull.ts.net:${port}`] = { Handlers: { '/': { Proxy: `http://127.0.0.1:${target}` } } };
+  }
+  return config;
+}
+
+for (const upstream of [false, true]) {
+  test(`setup repairs stale private routes after ${upstream ? 'official' : 'community'} activation and is idempotent`, t => {
+    const m = machine(t);
+    const target = upstream ? 3773 : 3774;
+    const old = upstream ? 3774 : 3773;
+    m.serveConfig = privateRoutes({ 443: old, 8443: old, 10443: target, 11443: old });
+    m.serveConfig.AllowFunnel = { 'bull.ts.net:8443': true };
+    const original = m.options.execute;
+    const writes = [];
+    m.options.execute = (command, args, options) => {
+      if (command !== 'tailscale' || args[1] !== '--bg') return original(command, args, options);
+      assert.ok(m.calls.includes(upstream ? 'status --json' : 'restart'));
+      const port = Number(args[3].split('=')[1]);
+      assert.deepEqual(args, ['serve', '--bg', '--yes', `--https=${port}`, `http://127.0.0.1:${target}`]);
+      writes.push(port);
+      m.serveConfig.Web[`bull.ts.net:${port}`].Handlers['/'].Proxy = args[4];
+      return success();
+    };
+    setup(m.options, { upstream });
+    setup(m.options, { upstream });
+    assert.deepEqual(writes, [443, 11443]);
+    assert.match(fs.readFileSync(m.serviceEnv, 'utf8'), /SERVE_PORT=443\n/);
+  });
+}
+
+test('setup skips shared, foreground, unrelated and live targets', t => {
+  const m = machine(t);
+  m.serveConfig = privateRoutes({ 443: 3773, 8443: 3773, 10443: 28468 });
+  m.serveConfig.Web['bull.ts.net:443'].Handlers['/other'] = { Proxy: 'http://127.0.0.1:3000' };
+  m.serveConfig.Foreground = { session: privateRoutes({ 8443: 3773 }) };
+  setup(m.options);
+  m.serveConfig = privateRoutes({ 443: 3773 });
+  m.listeners = 'LISTEN 0 512 127.0.0.1:3773 0.0.0.0:*';
+  setup(m.options);
+  assert.ok(!m.calls.some(call => call.startsWith('tailscale serve')));
+});
+
+test('setup verifies Serve writes and retries on rerun without rolling back the healthy server', t => {
+  const m = machine(t);
+  m.serveConfig = privateRoutes({ 443: 3773 });
+  m.serveResult = success();
+  assert.throws(() => setup(m.options), /Failed to verify Tailscale route/);
+  assert.equal(m.installed, release);
+  m.serveConfig = privateRoutes({ 443: 3774 });
+  setup(m.options);
+});
+
 test('Bull reuses private 443 and never pairs through or changes the unrelated 8443 Funnel', async t => {
   const m = machine(t);
   m.listeners = 'LISTEN 0 4096 100.119.104.16%tailscale0:443 0.0.0.0:*\nLISTEN 0 4096 0.0.0.0:8443 0.0.0.0:*';

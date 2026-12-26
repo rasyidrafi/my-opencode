@@ -47,27 +47,38 @@ function json(text, source) {
 
 // Only inspect node-level routes. Named Tailscale Services have their own IPs.
 // A public Funnel must never be used for a private pairing link.
-function servePorts({ execute, env }, localPort, optional = false) {
+function inspectServe({ execute, env }, localPort, optional = false) {
   const probe = (command, args) => execute(command, args, { env, encoding: 'utf8', timeout: 5000, stdio: 'pipe' });
   const result = probe('tailscale', ['serve', 'status', '--json']);
   if (result.status !== 0) {
-    if (optional) return [];
+    if (optional) return { ports: [], stale: new Map(), matching: [] };
     throw new Error(result.stderr?.trim() || 'Cannot read Tailscale Serve status. Check that tailscaled is running.');
   }
   const state = json(result.stdout, 'tailscale serve status') ?? {};
   const used = new Set();
   const matching = [];
+  const stale = new Map();
+  const previous = localPort === 3774 ? 3773 : 3774;
+  const foreground = new Set();
   const publicPorts = new Set();
   for (const scope of [state, ...Object.values(state.Foreground ?? {})]) {
-    for (const port of Object.keys(scope.TCP ?? {})) used.add(Number(port));
+    for (const port of Object.keys(scope.TCP ?? {})) {
+      used.add(Number(port));
+      if (scope !== state) foreground.add(Number(port));
+    }
     for (const [host, on] of Object.entries(scope.AllowFunnel ?? {})) {
       if (on) publicPorts.add(Number(host.split(':').at(-1)));
     }
     for (const [host, route] of Object.entries(scope.Web ?? {})) {
       const port = Number(host.split(':').at(-1));
       used.add(port);
-      if (scope === state && state.TCP?.[port]?.HTTPS && Number.isInteger(localPort) &&
-          route.Handlers?.['/']?.Proxy === `http://127.0.0.1:${localPort}`) matching.push(port);
+      if (scope !== state) foreground.add(port);
+      if (scope !== state || !state.TCP?.[port]?.HTTPS) continue;
+      const root = route.Handlers?.['/'];
+      if (Number.isInteger(localPort) && root?.Proxy === `http://127.0.0.1:${localPort}`) matching.push(port);
+      // Only migrate dedicated, unmodified T3 root proxies on managed ports.
+      if (SERVE_PORTS.includes(port) && root?.Proxy === `http://127.0.0.1:${previous}` &&
+          Object.keys(route.Handlers).length === 1 && Object.keys(root).length === 1) stale.set(port, host);
     }
   }
   // nginx or another local server may own 443 even when Serve has no entry.
@@ -76,8 +87,42 @@ function servePorts({ execute, env }, localPort, optional = false) {
     const address = line.trim().split(/\s+/)[3];
     if (address) used.add(Number(address.split(':').at(-1)));
   }
-  return [...matching, ...SERVE_PORTS.filter(port => !used.has(port))]
-    .filter(port => !publicPorts.has(port));
+  // Never take over a running backend or a public/foreground route.
+  if (sockets.status !== 0 || used.has(previous)) stale.clear();
+  const available = port => !publicPorts.has(port) && !foreground.has(port);
+  for (const port of stale.keys()) if (!available(port)) stale.delete(port);
+  matching.sort((a, b) => a - b);
+  const ports = [...matching, ...SERVE_PORTS.filter(port => !used.has(port))].filter(available);
+  return { ports, stale, matching: matching.filter(available) };
+}
+
+function servePorts(options, localPort) {
+  return inspectServe(options, localPort).ports;
+}
+
+// Run after activation, outside service rollback: a failed Serve write is retryable
+// and must not strand already migrated endpoints on a stopped backend.
+function repairServe(options, localPort, stale) {
+  for (const [port, host] of stale) {
+    const current = inspectServe(options, localPort);
+    if (current.stale.get(port) !== host) {
+      if (current.matching.includes(port)) continue;
+      throw new Error(`Tailscale route ${host} changed during setup; refusing to overwrite it.`);
+    }
+    const args = ['serve', '--bg', '--yes', `--https=${port}`, `http://127.0.0.1:${localPort}`];
+    try {
+      run('tailscale', args, { ...options, encoding: 'utf8', stdio: ['ignore', 'inherit', 'pipe'] });
+    } catch (error) {
+      if (!/serve config denied|access denied|permission denied|must be root|operation not permitted/i.test(error.stderr ?? '')) {
+        throw new Error(error.stderr?.trim() || error.message);
+      }
+      if (inspectServe(options, localPort).stale.get(port) !== host) throw error;
+      run('sudo', ['-n', '--', 'tailscale', ...args], options);
+    }
+    const updated = inspectServe(options, localPort);
+    if (!updated.matching.includes(port)) throw new Error(`Failed to verify Tailscale route ${host}. Retry setup.`);
+    console.log(`T3 Code: repaired private route ${host} -> ${localPort}.`);
+  }
 }
 
 // Pairing updates only the managed Serve settings; setup also retires stale client overrides.
@@ -276,8 +321,12 @@ export function setup(input, { upstream = false } = {}) {
   if (current !== undefined) checkVersion(current, version, launcher);
   const checkDatabase = invoke => prepareDatabase({ base, version, recover: true, invoke });
   let clientChanged = !fs.existsSync(path.join(config, 'systemd/user/t3code-patched.service'));
+  const localPort = upstream ? 3773 : 3774;
+  let stale;
   const configure = () => {
-    const [port] = servePorts(options, upstream ? 3773 : 3774, true);
+    const routes = inspectServe(options, localPort, true);
+    stale = routes.stale;
+    const port = SERVE_PORTS.find(p => stale.has(p) || routes.matching.includes(p)) ?? routes.ports[0];
     const restoreEnv = cleanServiceEnv(base, version, port);
     clientChanged ||= Boolean(restoreEnv);
     try {
@@ -292,6 +341,7 @@ export function setup(input, { upstream = false } = {}) {
         '--max-filesize', '1048576', 'https://t3.codes/install.sh', '--output', output], { ...options, timeout: 125_000 }),
       runInstaller: file => run('sh', [file], { ...options, timeout: INSTALLER_TIMEOUT }),
     });
+    repairServe(options, localPort, stale);
     retireTestService(options);
     console.log(`T3 Code ${version} (official stable) is configured.`);
     return;
@@ -320,6 +370,7 @@ export function setup(input, { upstream = false } = {}) {
     throw new Error('Check systemctl --user status t3code-patched.service: startup failed.');
   };
   activate({ config, base, wrapper, launcher, entry, ctl, ready, configure, recoverDatabase });
+  repairServe(options, localPort, stale);
   retireTestService(options);
   if (existingData && clientChanged) connectStatus(cli, true);
   console.log(`T3 Code ${version} (community) is configured.`);
