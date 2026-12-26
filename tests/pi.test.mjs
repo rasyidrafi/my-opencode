@@ -81,6 +81,7 @@ test('Pi settings preserve local preferences and follow RawRoute mode', { skip: 
   const apply = () => execFileSync(chezmoi, ['--source', source, '--destination', home, 'apply', '--force', target], { env });
   apply();
   assert.ok(fs.existsSync(path.join(target, 'agent/extensions/rawroute.ts')));
+  assert.ok(fs.existsSync(path.join(target, 'agent/lib/rawroute-continuation.ts')));
   assert.ok(fs.existsSync(path.join(target, 'agent/extensions/lovely-codex-tools.ts')));
   const lovely = path.join(target, 'agent/xl0-pi-lovely-codex.json');
   fs.writeFileSync(lovely, '{"viewImage":false,"disableRead":"on"}');

@@ -1,6 +1,8 @@
 import { existsSync } from 'node:fs';
 import { homedir } from 'node:os';
 import { join } from 'node:path';
+import { openAIResponsesApi } from '@earendil-works/pi-ai/compat';
+import { continuationStream } from '../lib/rawroute-continuation.ts';
 import type { ExtensionAPI } from '@earendil-works/pi-coding-agent';
 
 export default function (pi: ExtensionAPI) {
@@ -50,6 +52,8 @@ export default function (pi: ExtensionAPI) {
   }));
   pi.registerProvider('rawroute', {
     name: 'RawRoute',
+    api: 'openai-responses',
+    streamSimple: continuationStream(openAIResponsesApi().streamSimple, baseUrl),
     baseUrl,
     apiKey: `$${prefix}_API_KEY`,
     models: [...gptModels, ...flashModels],
