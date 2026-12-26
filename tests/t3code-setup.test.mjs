@@ -658,6 +658,31 @@ test('setup restores a private endpoint removed by shutdown, but not a reclaimed
   assert.ok(m.serveConfig.Web['bull.ts.net:10443']);
 });
 
+test('setup moves a displaced private endpoint past occupied Serve ports and listeners', t => {
+  const m = machine(t);
+  m.listeners = 'LISTEN 0 512 0.0.0.0:12443 0.0.0.0:*';
+  m.serveConfig = privateRoutes({ 443: 3774 });
+  const original = m.options.execute;
+  let reads = 0;
+  m.options.execute = (command, args, options) => {
+    if (command === 'tailscale' && args[1] === 'status' && ++reads === 2) {
+      m.serveConfig = privateRoutes({ 443: 8080, 8443: 28468, 10443: 8888, 11443: 3000 });
+      m.serveConfig.AllowFunnel = { 'bull.ts.net:8443': true };
+    }
+    if (command === 'tailscale' && args[1] === '--bg') {
+      assert.equal(args[3], '--https=13443');
+      const added = privateRoutes({ 13443: 3774 });
+      Object.assign(m.serveConfig.TCP, added.TCP);
+      Object.assign(m.serveConfig.Web, added.Web);
+      return success();
+    }
+    return original(command, args, options);
+  };
+  setup(m.options);
+  assert.ok(m.serveConfig.Web['bull.ts.net:13443']);
+  assert.match(fs.readFileSync(m.serviceEnv, 'utf8'), /SERVE_PORT=13443\n/);
+});
+
 test('setup skips shared, foreground, unrelated and live targets', t => {
   const m = machine(t);
   m.serveConfig = privateRoutes({ 443: 3773, 8443: 3773, 10443: 28468 });
@@ -752,7 +777,7 @@ test('Tailscale never elevates a collision or unrelated failure, and stops on su
   m.calls.length = 0;
   m.pairResult = { status: 1, stderr: 'ServePortOccupiedError: HTTPS port 8443 already serves something else.\n' };
   await assert.rejects(connect(m.options, { tailscale: true }), /No available private/);
-  assert.equal(m.calls.length, 3);
+  assert.equal(m.calls.length, 7);
   assert.ok(m.calls.every(call => call.startsWith('pair --tailscale')));
   m.pairResult = { status: 1, stderr: 'tailscale serve failed for HTTPS port 8443.' };
   m.serveResult = { status: 1, stderr: 'tailscaled is not running\n' };

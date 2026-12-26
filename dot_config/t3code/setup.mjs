@@ -19,7 +19,7 @@ const OVERRIDES = ['T3CODE_HOSTED_APP_URL', 'T3CODE_RELAY_URL', 'T3CODE_RELEASE_
 const INSTALLER_TIMEOUT = 900_000;
 const LEGACY_CONNECT_UNIT = 't3-self-host-connect.service';
 const CAPTURE = { stdio: ['ignore', 'pipe', 'inherit'], encoding: 'utf8' };
-const SERVE_PORTS = [443, 8443, 10443, 11443];
+const SERVE_PORTS = [443, 8443, 10443, 11443, 12443, 13443, 14443, 15443];
 const CURL = ['--disable', '--fail', '--silent', '--show-error', '--proto', '=https', '--connect-timeout', '10'];
 
 function run(command, args, { execute, env, timeout = 35_000, ...options }) {
@@ -340,6 +340,15 @@ export function setup(input, { upstream = false } = {}) {
       if (routes.free.includes(port) || routes.matching.includes(port)) planned.set(port, host);
     }
     for (const [port, host] of routes.stale) planned.set(port, host);
+    // Restore existing tailnet access, never create it for an unpaired install.
+    // If shutdown freed a route but another listener took the port, use a spare.
+    if (before.size && !planned.size && !routes.matching.length && !routes.dedicated.size) {
+      const [spare] = routes.free;
+      if (!spare) throw new Error('Cannot restore the private T3 endpoint: no verified free Tailscale Serve port.');
+      const host = before.values().next().value.replace(/:\d+$/, `:${spare}`);
+      planned.set(spare, host);
+      console.log(`T3 Code: previous port unavailable. New private endpoint: https://${host}/`);
+    }
     const port = SERVE_PORTS.find(p => planned.has(p) || routes.matching.includes(p)) ?? routes.ports[0];
     const restoreEnv = cleanServiceEnv(base, version, port);
     clientChanged ||= Boolean(restoreEnv);
