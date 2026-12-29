@@ -97,7 +97,7 @@ test('Pi settings preserve local preferences and follow RawRoute mode', { skip: 
     theme: 'dark', packages, defaultProjectTrust: 'always', defaultProvider: 'rawroute', defaultModel: 'gpt-core',
     compaction: { keepRecentTokens: 30000 },
     cachedCompaction: { cacheRetention: 'short', compactBeforeExpiry: false, minContextTokens: 50000 },
-    enabledModels: ['rawroute/gpt-core', 'rawroute/gpt-peak', 'rawroute/gpt-ultra', 'rawroute/gpt-void', 'rawroute/flash-1', 'rawroute/flash-2', 'rawroute/flash-3', 'rawroute/flash-4'],
+    enabledModels: ['rawroute/gpt-core', 'rawroute/gpt-peak', 'rawroute/gpt-ultra', 'rawroute/gpt-void', 'rawroute/base-flash'],
   });
   const lovelyFirst = fs.readFileSync(lovely, 'utf8');
   assert.deepEqual(JSON.parse(lovelyFirst), { applyPatchAddMode: 'gpt-only', applyPatchFreeform: false, disableEdit: false, disableRead: 'off', disableWrite: false, viewImage: false });
@@ -143,7 +143,7 @@ test('Pi settings preserve local preferences and follow RawRoute mode', { skip: 
       else fs.rmSync(marker, { force: true });
       const { stdout } = await run('--list-models');
       assert.deepEqual([...stdout.matchAll(/^rawroute\s+(\S+)/gm)].map(match => match[1]).sort(),
-        ['flash-1', 'flash-2', 'flash-3', 'flash-4', 'gpt-core', 'gpt-peak', 'gpt-ultra', 'gpt-void']);
+        ['base-flash', 'gpt-core', 'gpt-peak', 'gpt-ultra', 'gpt-void']);
       const route = { url: `/${mode}/responses`, auth: `Bearer ${mode}-key` };
       const toolNames = ['bash', 'edit', 'read', 'write'];
       for (const model of ['gpt-core', 'gpt-peak', 'gpt-ultra', 'gpt-void']) {
@@ -152,10 +152,8 @@ test('Pi settings preserve local preferences and follow RawRoute mode', { skip: 
         assert.deepEqual(calls.splice(0), [{ ...route, model, reasoning: undefined, maxTokens: 128000, strictInlineTools: toolNames, tools: [] }]);
       }
 
-      for (const model of ['flash-1', 'flash-2', 'flash-3', 'flash-4']) {
-        await assert.rejects(run('--model', `rawroute/${model}`, '--thinking', 'max', '--no-session', '-p', 'test'), /end of test/);
-        assert.deepEqual(calls.splice(0), [{ ...route, model, reasoning: undefined, maxTokens: 256000, strictInlineTools: [], tools: toolNames }]);
-      }
+      await assert.rejects(run('--model', 'rawroute/base-flash', '--thinking', 'max', '--no-session', '-p', 'test'), /end of test/);
+      assert.deepEqual(calls.splice(0), [{ ...route, model: 'base-flash', reasoning: undefined, maxTokens: 256000, strictInlineTools: [], tools: toolNames }]);
     }
   });
 });

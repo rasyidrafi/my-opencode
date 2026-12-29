@@ -41,21 +41,21 @@ export default function (pi: ExtensionAPI) {
     inputLimits: { maxRequestBytes: 536870912, images: { maxPerRequest: 1500, resize } },
   }));
   // Match the former DeepSeek Responses profile, without GPT-specific tool flags.
-  const flashModels = [1, 2, 3, 4].map(number => ({
+  const baseFlash = {
     ...common,
-    id: `flash-${number}`,
-    name: `Flash ${number}`,
+    id: 'base-flash',
+    name: 'Base Flash',
     contextWindow: 1000000,
     maxTokens: 256000,
     compat,
     inputLimits: { images: { resize } },
-  }));
+  };
   pi.registerProvider('rawroute', {
     name: 'RawRoute',
     api: 'openai-responses',
     streamSimple: continuationStream(openAIResponsesApi().streamSimple, baseUrl),
     baseUrl,
     apiKey: `$${prefix}_API_KEY`,
-    models: [...gptModels, ...flashModels],
+    models: [...gptModels, baseFlash],
   });
 }

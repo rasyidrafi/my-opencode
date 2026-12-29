@@ -112,7 +112,7 @@ async function runPi(t, { stateful, model, commands, extensions = [], settings, 
   return requests;
 }
 
-async function conversation(t, stateful, model = 'flash-3') {
+async function conversation(t, stateful, model = 'base-flash') {
   const commands = prompts.slice(0, stateful ? 3 : 2).map(message => ({ type: 'prompt', message }));
   const requests = await runPi(t, { stateful, model, commands, expireAt: stateful ? 3 : undefined });
   if (!requests) return;
