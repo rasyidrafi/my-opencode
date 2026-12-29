@@ -67,6 +67,7 @@ Task definitions, arguments, and platform matrices live in [`.chezmoidata/mise.j
 | `selkies:setup` / `selkies:uninstall` | linux | Run browser-accessible XFCE desktop at `http://127.0.0.1:8443` |
 | `mpv:setup` | linux | Install or update package-managed `mpv` and configure the latest ModernZ OSC |
 | `docker:setup` | linux | Set up native Docker CE and restart an existing host daemon (`--role host`), or configure SSH-backed clients (`--role guest ...`) |
+| `memory:status` / `memory:setup` / `memory:rollback` | linux | Inspect cgroup v2 memory, review or apply workload caps or SSH protection, or remove an owned drop-in |
 | `docker:forward:setup` | linux | Poll remote Docker every 120s and forward published TCP ports to guest localhost |
 | `azure-mnt-cache:setup` | linux | Move host `/var/lib/docker` & `/var/lib/containerd` to `/mnt/docker-storage` and enable `/mnt/cache` |
 | `cloudflared:setup` / `cloudflared:restart` | linux | Adopt an existing running tunnel service, point it at the global Mise pin, and restart it |
@@ -119,6 +120,11 @@ Run service setups during a maintenance window if active connections or Docker w
   - [`userscripts/popup-guard.user.js`](userscripts/popup-guard.user.js) is an opt-in Violentmonkey script with per-host `Off` / `Balanced` / `Strict` / `Allow` popup controls.
 
 ## Operational Notes
+
+- **Memory and SSH protection** (systemd + cgroup v2): After `chezmoi apply`, run `mise run memory:status` for RAM, swap, and local SSH settings. Add `-- --unit NAME` to inspect a workload, or `-- --user --unit NAME` for a unit in your current systemd user manager (such as `app-t3code.slice`, if present). Check that the intended processes actually run in that unit. A slice limit covers the group, not each agent; an nspawn service limit covers the entire guest, including its SSH daemon.
+  - `mise run memory:setup -- --dry-run` previews your own hard cap and throttle (`off` disables the unit’s throttle, not a parent’s); add `--user` or `--unit NAME` to narrow the selection. There are no default amounts. For a user-managed workload replace `--dry-run` with `--apply` to review and confirm. For system units, use `sudo "$(command -v node)" "$HOME/.config/memory/setup.mjs" setup --apply` with your trusted installed Node and deployed script; add `--unit NAME` if needed.
+  - SSH protection is separate: add `--ssh` to the system setup command (or preview with `mise run memory:setup -- --ssh --dry-run`). It sets only `MemoryLow` on an active `ssh.service` or `sshd.service`. It does not restart SSH, change OOM scores, or guarantee a new login. Host and nspawn guest settings are separate; run the wizard inside the guest if it serves SSH, keep a host recovery session open, and test a **fresh external SSH login under representative load** on each endpoint you rely on.
+  - The wizard reloads the systemd manager and checks both the loaded configuration and the live cgroup. Existing drop-ins and runtime overrides are not overwritten; a verification warning means you should check `memory:status` rather than assuming the change is active. For rollback, use `memory:rollback` with `--unit` and the canonical name (or `--ssh`); it previews by default. Use `--apply` and confirm, invoking the same sudo script with `rollback` for system units. Rollback removes only the wizard’s drop-in and can expose pre-existing limits.
 
 - **Azure CLI**: `mise run azcli:setup` installs or updates the native package using APT. Requires Debian or Ubuntu and sudo. The former Mise installation can be removed with `mise run tools:cleanup -- --apply`.
 - **Google Cloud CLI and kubectl**: `mise run gcloud:setup` installs or updates the native packages using APT. Requires Debian or Ubuntu and sudo. Remove former Mise installations with `mise run tools:cleanup -- --apply` after applying the configuration.

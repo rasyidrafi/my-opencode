@@ -327,6 +327,27 @@
         ]
       },
       {
+        "name": "memory:status",
+        "description": "Inspect RAM, swap, workload cgroup limits and SSH reclaim protection",
+        "script": "memory/setup.mjs",
+        "args": " status",
+        "platforms": ["linux"]
+      },
+      {
+        "name": "memory:setup",
+        "description": "Review and optionally apply interactive workload memory limits or SSH reclaim protection",
+        "script": "memory/setup.mjs",
+        "args": " setup",
+        "platforms": ["linux"]
+      },
+      {
+        "name": "memory:rollback",
+        "description": "Review and optionally remove only an owned memory wizard drop-in",
+        "script": "memory/setup.mjs",
+        "args": " rollback",
+        "platforms": ["linux"]
+      },
+      {
         "name": "docker:forward:setup",
         "description": "Mirror remote Docker published TCP ports to guest localhost with SSH reuse and 2-minute polling",
         "script": "docker-forward/setup.mjs",
