@@ -67,7 +67,8 @@ export function continuationStream(native: Stream, baseUrl: string): Stream {
         const replacement = await options.onPayload?.(payload, target);
         const body = (replacement === undefined ? payload : replacement) as Body;
         if (!Array.isArray(body?.input) || body.previous_response_id || body.conversation) return body;
-        scope = digest([options.sessionId, model.id, options.apiKey, model.headers, options.headers,
+        // Pi supplies {} for normal turns but omits empty headers on extension calls.
+        scope = digest([options.sessionId, model.id, options.apiKey, model.headers, options.headers ?? {},
           body.model, body.tools, body.instructions]);
         full = { ...body, store: true };
         const next = previous?.scope === scope && delta(full, previous);

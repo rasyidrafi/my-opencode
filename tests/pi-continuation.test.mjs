@@ -15,7 +15,7 @@ const responseId = n => `resp_rr_${String(n).padStart(32, '0')}`;
 const callId = 'call_read_fixture';
 const prompts = ['Read fixture.txt', 'Repeat your answer', 'Confirm receipt'];
 
-function respond(res, n, model, store) {
+function respond(res, n, model, store, cachedTokens) {
   const response = { id: responseId(n), object: 'response', model, status: 'in_progress', output: [] };
   const item = n === 1
     ? { type: 'function_call', id: 'fc_fixture', name: 'read', call_id: callId, arguments: '' }
@@ -44,11 +44,12 @@ function respond(res, n, model, store) {
   item.status = 'completed';
   emit('response.output_item.done', { output_index: 0, item });
   const usage = { input_tokens: 100, output_tokens: 10, total_tokens: 110 };
+  if (cachedTokens) usage.input_tokens_details = { cached_tokens: cachedTokens };
   emit('response.completed', { response: { ...response, status: 'completed', store, output: [item], usage } });
   res.end();
 }
 
-async function conversation(t, stateful, model = 'flash-3') {
+async function runPi(t, { stateful, model, commands, extensions = [], settings, expireAt, cachedTokens }) {
   const home = fs.mkdtempSync(path.join(os.tmpdir(), 'pi-continuation-'));
   t.after(() => fs.rmSync(home, { recursive: true, force: true }));
   const env = { HOME: home, PATH: process.env.PATH, PI_OFFLINE: '1' };
@@ -57,12 +58,16 @@ async function conversation(t, stateful, model = 'flash-3') {
     return;
   }
   fs.writeFileSync(path.join(home, 'fixture.txt'), 'unique-fixture-value\n');
+  if (settings) {
+    fs.mkdirSync(path.join(home, '.pi/agent'), { recursive: true });
+    fs.writeFileSync(path.join(home, '.pi/agent/settings.json'), JSON.stringify(settings));
+  }
   const requests = [];
   const server = http.createServer(async (req, res) => {
     let body = '';
     for await (const chunk of req) body += chunk;
     const n = requests.push(JSON.parse(body));
-    if (stateful && n === 3) {
+    if (n === expireAt) {
       res.writeHead(404, { 'Content-Type': 'application/json' });
       res.end(JSON.stringify({ error: {
         type: 'invalid_request_error', code: 'previous_response_not_found', param: 'previous_response_id',
@@ -70,7 +75,7 @@ async function conversation(t, stateful, model = 'flash-3') {
       } }));
       return;
     }
-    respond(res, n, model, requests.at(-1).store);
+    respond(res, n, model, requests.at(-1).store, cachedTokens);
   });
   server.listen(0, '127.0.0.1');
   await once(server, 'listening');
@@ -80,7 +85,7 @@ async function conversation(t, stateful, model = 'flash-3') {
   if (!stateful) env.RAWROUTE_STATEFUL = '0';
   const pi = spawn('pi', [
     '--mode', 'rpc', '--no-session', '--no-approve', '--no-context-files', '--no-mcp', '--no-skills',
-    '--no-prompt-templates', '--no-themes', '--no-extensions', '-e', extension,
+    '--no-prompt-templates', '--no-themes', '--no-extensions', '-e', extension, ...extensions.flatMap(file => ['-e', file]),
     '--model', `rawroute/${model}`, '--tools', 'read',
   ], { cwd: home, env, timeout: 20000, killSignal: 'SIGKILL' });
   const closed = once(pi, 'close');
@@ -91,20 +96,27 @@ async function conversation(t, stateful, model = 'flash-3') {
   let stderr = '';
   pi.stderr.on('data', chunk => { stderr += chunk; });
   const lines = createInterface({ input: pi.stdout });
-  let turn = 0;
-  const prompt = () => pi.stdin.write(`${JSON.stringify({ type: 'prompt', message: prompts[turn] })}\n`);
-  prompt();
+  let index = 0;
+  const next = () => pi.stdin.write(`${JSON.stringify(commands[index++])}\n`);
+  next();
   for await (const line of lines) {
     const event = JSON.parse(line);
     if (event.type === 'response') assert.ok(event.success, event.error);
     if (event.type === 'message_end') assert.notEqual(event.message.stopReason, 'error', event.message.errorMessage);
-    if (event.type === 'agent_settled') {
-      if (++turn === (stateful ? 3 : 2)) pi.stdin.end();
-      else prompt();
+    if (event.type === 'agent_settled' || (event.type === 'response' && event.command === 'compact')) {
+      if (index === commands.length) pi.stdin.end();
+      else next();
     }
   }
   assert.equal((await closed)[0], 0, stderr);
-  assert.equal(requests.length, stateful ? 5 : 3, stderr);
+  return requests;
+}
+
+async function conversation(t, stateful, model = 'flash-3') {
+  const commands = prompts.slice(0, stateful ? 3 : 2).map(message => ({ type: 'prompt', message }));
+  const requests = await runPi(t, { stateful, model, commands, expireAt: stateful ? 3 : undefined });
+  if (!requests) return;
+  assert.equal(requests.length, stateful ? 5 : 3);
   for (const request of requests) {
     assert.equal(request.model, model);
     assert.equal(request.store, stateful);
@@ -142,6 +154,45 @@ async function conversation(t, stateful, model = 'flash-3') {
 test('Pi RawRoute chains read and user deltas, replays expired history once and resumes', t => conversation(t, true));
 test('Pi RAWROUTE_STATEFUL=0 sends complete history without storage or continuation', t => conversation(t, false));
 test('Pi RawRoute keeps GPT inline tools in the prefix across continuations', t => conversation(t, true, 'gpt-core'));
+
+const compactionPackage = path.resolve(process.env.PI_TEST_CACHED_COMPACTION || path.join(os.homedir(), '.pi/agent/npm/node_modules/pi-cached-compaction'));
+async function checkCompaction(t, cachedTokens) {
+  if (!fs.existsSync(compactionPackage)) return t.skip('Set PI_TEST_CACHED_COMPACTION to the installed package directory.');
+  const model = 'gpt-void';
+  const requests = await runPi(t, {
+    stateful: true, model, extensions: [compactionPackage], cachedTokens,
+    settings: { compaction: { keepRecentTokens: 25 }, cachedCompaction: { compactBeforeExpiry: false, cacheRetention: 'short' } },
+    commands: [
+      { type: 'prompt', message: prompts[0] },
+      { type: 'prompt', message: `Keep this recent turn ${'x'.repeat(160)}` },
+      { type: 'compact', customInstructions: 'Remember the first task' },
+      { type: 'prompt', message: 'Continue after compaction' },
+    ],
+  });
+  if (!requests) return;
+  assert.equal(requests.length, 5);
+  const [, , latest, summary, continued] = requests;
+  assert.equal(summary.model, model);
+  if (cachedTokens) {
+    assert.equal(summary.previous_response_id, responseId(3));
+    assert.equal(summary.prompt_cache_key, latest.prompt_cache_key);
+    assert.equal(summary.input.length, 1);
+  } else {
+    assert.equal(summary.previous_response_id, undefined);
+    assert.equal(summary.store, false);
+    assert.match(JSON.stringify(summary.input), /unique-fixture-value/);
+  }
+  assert.match(JSON.stringify(summary.input), /Remember the first task/);
+  assert.equal(continued.previous_response_id, undefined);
+  const input = JSON.stringify(continued.input);
+  assert.match(input, /answer-4/);
+  assert.match(input, /Keep this recent turn/);
+  assert.match(input, /Continue after compaction/);
+  assert.doesNotMatch(input, /unique-fixture-value|Remember the first task/);
+}
+
+test('Pi compacts with the last RawRoute response, then starts a new prefix with the summary and recent turn', t => checkCompaction(t, 80));
+test('Pi uses native compaction when the last turn reported no prompt cache', t => checkCompaction(t, 0));
 
 // Provider-level probes also exercise IDs outside the installed alias catalog.
 const model = { id: 'future-model', baseUrl: 'https://example.invalid/v1' };
@@ -190,7 +241,7 @@ test('continuation requires a verified same-session, model, credential and trans
     assert.deepEqual(full.input, input);
   }
   const send = harness();
-  await send([question]);
+  await send([question], {}, { headers: {} });
   const next = await send(history);
   assert.equal(next.previous_response_id, responseId(1));
   assert.deepEqual(next.input, [followup]);

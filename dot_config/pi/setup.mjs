@@ -10,13 +10,15 @@ export function setup({ platform = process.platform, env = process.env, execute 
   requireTaskPlatform('pi:setup', ['linux'], platform, env);
   const home = env.HOME || os.homedir();
   const { binary } = ensureNpmPackage({ name: '@earendil-works/pi-coding-agent', bin: 'pi', env, execute });
-  const source = 'npm:@xl0/pi-lovely-codex@0.2.5';
-  // Chezmoi manages the default profile. Do not add the package to a caller's alternate profile.
-  const result = execute('mise', ['exec', '--', binary, 'install', source], {
-    cwd: home, env: { ...env, PI_CODING_AGENT_DIR: path.join(home, '.pi/agent') }, stdio: 'inherit',
-  });
-  if (result.error) throw result.error;
-  if (result.status !== 0) throw new Error(`Failed to install Pi package ${source}.`);
+  // Chezmoi manages the default profile, not the caller's alternate profile.
+  const profile = { ...env, PI_CODING_AGENT_DIR: path.join(home, '.pi/agent') };
+  for (const source of ['npm:@xl0/pi-lovely-codex@0.2.5', 'npm:pi-cached-compaction@0.2.0']) {
+    const result = execute('mise', ['exec', '--', binary, 'install', source], {
+      cwd: home, env: profile, stdio: 'inherit',
+    });
+    if (result.error) throw result.error;
+    if (result.status !== 0) throw new Error(`Failed to install Pi package ${source}.`);
+  }
   applySetupConfig('pi', ['.pi'], { home, env, execute });
 }
 

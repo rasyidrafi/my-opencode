@@ -1,6 +1,0 @@
-{{- /* Generate the UI-visible agent file from the plugin's canonical policy. */ -}}
-{{- $agent := index .policy.agents .name -}}
-{{- $frontmatter := omit $agent "system" -}}
----
-{{ $frontmatter | toYaml }}---
-{{ if hasKey $agent "system" }}{{ $agent.system }}{{ end }}

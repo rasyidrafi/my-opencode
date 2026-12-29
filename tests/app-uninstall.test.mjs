@@ -5,6 +5,36 @@ import { existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync
 import { tmpdir } from 'node:os';
 import path from 'node:path';
 import { test } from 'node:test';
+import { uninstall } from '../dot_config/services/opencode-uninstall.mjs';
+
+test('OpenCode unlinks only the matching T3 provider after successful removal', t => {
+  const home = mkdtempSync(path.join(tmpdir(), 'opencode-unlink-'));
+  t.after(() => rmSync(home, { recursive: true, force: true }));
+  const env = { HOME: home, T3CODE_HOME: path.join(home, 't3') };
+  const file = path.join(env.T3CODE_HOME, 'userdata/settings.json');
+  mkdirSync(path.dirname(file), { recursive: true });
+  const local = { driver: 'opencode', enabled: true, config: { binaryPath: path.join(home, 'node/bin/opencode') } };
+  const other = { driver: 'opencode', config: { binaryPath: '/opt/other/opencode' } };
+  const original = JSON.stringify({ providerInstances: { opencode: local, other } });
+  writeFileSync(file, original);
+  let status = 1;
+  const options = { platform: 'linux', env, execute(command, args) {
+    if (command === 'mise') return { status: 0, stdout: path.join(home, 'node') };
+    assert.equal(command, 'bash');
+    assert.equal(path.basename(args[0]), 'app-uninstall.sh');
+    assert.equal(args[1], 'opencode');
+    return { status };
+  } };
+  assert.throws(() => uninstall(options), /uninstall failed/);
+  assert.equal(readFileSync(file, 'utf8'), original);
+  status = 0;
+  uninstall(options);
+  assert.deepEqual(JSON.parse(readFileSync(file)), { providerInstances: { other } });
+  const custom = JSON.stringify({ providerInstances: { opencode: other } });
+  writeFileSync(file, custom);
+  uninstall(options);
+  assert.equal(readFileSync(file, 'utf8'), custom);
+});
 
 for (const [app, other, pkg] of [
   ['openchamber', 'opencode', '@openchamber/web'],

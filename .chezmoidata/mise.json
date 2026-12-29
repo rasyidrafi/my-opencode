@@ -193,7 +193,7 @@
       },
       {
         "name": "provider:local",
-        "description": "Use local RawRoute for Codex, OpenCode, Pi and optional Muse Code and DSH",
+        "description": "Use local RawRoute for Codex, Pi and optional Muse Code and DSH",
         "script": "rawroute/setup.mjs",
         "args": " local",
         "platforms": [
@@ -202,7 +202,7 @@
       },
       {
         "name": "provider:default",
-        "description": "Restore default RawRoute for Codex, OpenCode, Pi and optional Muse Code and DSH",
+        "description": "Restore default RawRoute for Codex, Pi and optional Muse Code and DSH",
         "script": "rawroute/setup.mjs",
         "args": " default",
         "platforms": [
@@ -463,7 +463,7 @@
       },
       {
         "name": "pi:setup",
-        "description": "Install or update Pi, install its GPT patch package, and apply managed RawRoute settings",
+        "description": "Install or update Pi with GPT editing, cached compaction, and managed RawRoute settings",
         "script": "pi/setup.mjs",
         "args": "",
         "platforms": [
@@ -499,18 +499,9 @@
       },
       {
         "name": "opencode:setup",
-        "description": "Install OpenCode globally with npm and apply its managed configuration",
-        "script": "opencode/setup.mjs",
-        "args": " opencode",
-        "platforms": [
-          "linux"
-        ]
-      },
-      {
-        "name": "openchamber:setup",
-        "description": "Install OpenCode and the community OpenChamber release, and set up OpenChamber startup",
-        "script": "opencode/setup.mjs",
-        "args": " openchamber",
+        "description": "Install or update the OpenCode CLI globally with npm",
+        "script": "services/opencode-setup.mjs",
+        "args": "",
         "platforms": [
           "linux"
         ]
@@ -527,10 +518,9 @@
       },
       {
         "name": "opencode:uninstall",
-        "description": "Uninstall OpenCode and permanently delete its local settings, sessions, and logs",
-        "script": "services/app-uninstall.sh",
-        "runner": "bash",
-        "args": " opencode",
+        "description": "Uninstall OpenCode, delete its local data, and unlink its managed T3 Code provider",
+        "script": "services/opencode-uninstall.mjs",
+        "args": "",
         "platforms": [
           "linux"
         ]

@@ -137,7 +137,7 @@ if [[ $app == openchamber ]]; then
     "$state"/my-opencode-backups/openchamber-*
 else
   rm -rf -- "$state"/rawroute-backups/*/.config/opencode
-  rm -f -- "$HOME/.config/my-opencode/opencode-providers.json" "$mise_data/shims/opencode2"
+  rm -f -- "$mise_data/shims/opencode2"
 fi
 
 if command -v "$app" >/dev/null; then

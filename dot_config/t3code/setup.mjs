@@ -216,10 +216,14 @@ function managedProviders(home, options) {
       } catch { /* Not an executable installation. */ }
     }
   }
-  if (!hasCodex && !hasPi) return providers;
-
-  // Resolve the same npm prefix as the setup tasks, not a T3-managed CLI or a stale shim.
-  const prefix = npmGlobalPrefix(options);
+  // OpenCode needs no setup marker. Check the active npm prefix even when it
+  // is the only CLI, rather than mistaking a stale shim for an installation.
+  let prefix;
+  try { prefix = npmGlobalPrefix(options); }
+  catch (error) {
+    if (hasCodex || hasPi) throw error;
+    return providers;
+  }
   const installed = (name, bin) => {
     const pkg = readInstalled({ prefix, name, bin });
     if (!pkg) return;
@@ -238,6 +242,8 @@ function managedProviders(home, options) {
   if (pi && json(fs.readFileSync(piSettings, 'utf8'), piSettings)?.defaultProvider === 'rawroute') {
     providers.pi = { binaryPath: pi };
   }
+  const opencode = installed('@opencode/cli', 'opencode');
+  if (opencode) providers.opencode = { binaryPath: opencode };
   return providers;
 }
 

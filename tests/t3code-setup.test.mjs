@@ -361,7 +361,7 @@ test('upstream supports fresh installs and rejects older official release trains
 });
 
 function installProvider(m, bin) {
-  const name = bin === 'codex' ? '@openai/codex' : '@earendil-works/pi-coding-agent';
+  const name = { codex: '@openai/codex', pi: '@earendil-works/pi-coding-agent', opencode: '@opencode/cli' }[bin];
   const dir = path.join(m.prefix, 'lib/node_modules', name);
   write(path.join(dir, 'package.json'), JSON.stringify({ name, version: '1.0.0', bin: { [bin]: 'cli.js' } }));
   write(path.join(dir, 'cli.js'), '');
@@ -370,6 +370,34 @@ function installProvider(m, bin) {
   fs.chmodSync(binary, 0o755);
   return binary;
 }
+
+test('both setup modes link an executable OpenCode alone without installing it or configuring its models', t => {
+  const m = machine(t, { customPaths: true });
+  const read = () => JSON.parse(fs.readFileSync(m.settings)).providerInstances.opencode;
+  setup(m.options);
+  assert.equal(read(), undefined);
+
+  const binaryPath = installProvider(m, 'opencode');
+  fs.chmodSync(binaryPath, 0o644);
+  setup(m.options);
+  assert.equal(read(), undefined);
+  fs.chmodSync(binaryPath, 0o755);
+  setup(m.options);
+  assert.deepEqual(read(), { driver: 'opencode', enabled: true, config: { binaryPath } });
+
+  const settings = JSON.parse(fs.readFileSync(m.settings));
+  settings.providerInstances.opencode = { driver: 'opencode', enabled: false, displayName: 'Local',
+    config: { enabled: false, binaryPath: '/old/bin/opencode' } };
+  write(m.settings, JSON.stringify(settings));
+  m.prefix = path.join(m.home, 'new-node');
+  const updated = installProvider(m, 'opencode');
+  setup(m.options, { upstream: true });
+  assert.deepEqual(read(), { driver: 'opencode', enabled: true, displayName: 'Local', config: { binaryPath: updated } });
+  const before = fs.statSync(m.settings);
+  setup(m.options, { upstream: true });
+  assert.equal(fs.statSync(m.settings).ino, before.ino);
+  assert.equal(fs.existsSync(path.join(m.home, '.config/opencode')), false);
+});
 
 test('links only managed CLIs, disables default Claude and preserves other instances and preferences', async t => {
   const m = machine(t, { customPaths: true });

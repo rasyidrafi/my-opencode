@@ -14,7 +14,7 @@ const source = fileURLToPath(new URL('..', import.meta.url));
 const chezmoi = process.env.CHEZMOI_TEST_BINARY || 'chezmoi';
 const available = spawnSync(chezmoi, ['--version']).status === 0;
 
-test('Pi setup installs the pinned extension into the managed profile before applying config', t => {
+test('Pi setup installs pinned editing and cached compaction packages into the managed profile before applying config', t => {
   const home = fs.mkdtempSync(path.join(os.tmpdir(), 'pi-setup-'));
   t.after(() => fs.rmSync(home, { recursive: true, force: true }));
   const prefix = path.join(home, 'active');
@@ -32,9 +32,10 @@ test('Pi setup installs the pinned extension into the managed profile before app
     return { status: 0 };
   } });
   assert.deepEqual(calls[2][1], ['exec', '--', cli, 'install', 'npm:@xl0/pi-lovely-codex@0.2.5']);
-  assert.equal(calls[2][2].env.PI_CODING_AGENT_DIR, path.join(home, '.pi/agent'));
-  assert.equal(calls[3][0], 'chezmoi');
-  assert.equal(calls[3][2].env.MY_OPENCODE_SETUP_CONFIG, 'pi');
+  assert.deepEqual(calls[3][1], ['exec', '--', cli, 'install', 'npm:pi-cached-compaction@0.2.0']);
+  for (const [, , options] of calls.slice(2, 4)) assert.equal(options.env.PI_CODING_AGENT_DIR, path.join(home, '.pi/agent'));
+  assert.equal(calls[4][0], 'chezmoi');
+  assert.equal(calls[4][2].env.MY_OPENCODE_SETUP_CONFIG, 'pi');
 });
 
 test('Pi swaps editing tools only for Lovely Codex with a working Codex CLI', async () => {
@@ -85,14 +86,18 @@ test('Pi settings preserve local preferences and follow RawRoute mode', { skip: 
   assert.ok(fs.existsSync(path.join(target, 'agent/extensions/lovely-codex-tools.ts')));
   const lovely = path.join(target, 'agent/xl0-pi-lovely-codex.json');
   fs.writeFileSync(lovely, '{"viewImage":false,"disableRead":"on"}');
-  fs.writeFileSync(settings, '{"theme":"dark","enabledModels":["other"],"packages":["npm:@xl0/pi-lovely-codex@0.2.5","npm:other"]}');
+  const packages = ['npm:@xl0/pi-lovely-codex@0.2.5', 'npm:pi-cached-compaction@0.2.0', 'npm:other'];
+  fs.writeFileSync(settings, JSON.stringify({ theme: 'dark', enabledModels: ['other'], packages,
+    compaction: { keepRecentTokens: 30000 }, cachedCompaction: { compactBeforeExpiry: true, minContextTokens: 50000 } }));
   const auth = path.join(target, 'agent/auth.json');
   fs.writeFileSync(auth, '{}\n');
   apply();
   const first = fs.readFileSync(settings, 'utf8');
   assert.deepEqual(JSON.parse(first), {
-    theme: 'dark', packages: ['npm:@xl0/pi-lovely-codex@0.2.5', 'npm:other'], defaultProjectTrust: 'always', defaultProvider: 'rawroute', defaultModel: 'gpt-core',
-    enabledModels: ['rawroute/gpt-base', 'rawroute/gpt-core', 'rawroute/gpt-peak', 'rawroute/gpt-ultra', 'rawroute/flash-1', 'rawroute/flash-2', 'rawroute/flash-3', 'rawroute/flash-4'],
+    theme: 'dark', packages, defaultProjectTrust: 'always', defaultProvider: 'rawroute', defaultModel: 'gpt-core',
+    compaction: { keepRecentTokens: 30000 },
+    cachedCompaction: { cacheRetention: 'short', compactBeforeExpiry: false, minContextTokens: 50000 },
+    enabledModels: ['rawroute/gpt-core', 'rawroute/gpt-peak', 'rawroute/gpt-ultra', 'rawroute/gpt-void', 'rawroute/flash-1', 'rawroute/flash-2', 'rawroute/flash-3', 'rawroute/flash-4'],
   });
   const lovelyFirst = fs.readFileSync(lovely, 'utf8');
   assert.deepEqual(JSON.parse(lovelyFirst), { applyPatchAddMode: 'gpt-only', applyPatchFreeform: false, disableEdit: false, disableRead: 'off', disableWrite: false, viewImage: false });
@@ -138,10 +143,10 @@ test('Pi settings preserve local preferences and follow RawRoute mode', { skip: 
       else fs.rmSync(marker, { force: true });
       const { stdout } = await run('--list-models');
       assert.deepEqual([...stdout.matchAll(/^rawroute\s+(\S+)/gm)].map(match => match[1]).sort(),
-        ['flash-1', 'flash-2', 'flash-3', 'flash-4', 'gpt-base', 'gpt-core', 'gpt-peak', 'gpt-ultra']);
+        ['flash-1', 'flash-2', 'flash-3', 'flash-4', 'gpt-core', 'gpt-peak', 'gpt-ultra', 'gpt-void']);
       const route = { url: `/${mode}/responses`, auth: `Bearer ${mode}-key` };
       const toolNames = ['bash', 'edit', 'read', 'write'];
-      for (const model of ['gpt-base', 'gpt-core', 'gpt-peak', 'gpt-ultra']) {
+      for (const model of ['gpt-core', 'gpt-peak', 'gpt-ultra', 'gpt-void']) {
         const args = model === 'gpt-core' ? [] : ['--model', `rawroute/${model}`, '--thinking', 'max'];
         await assert.rejects(run(...args, '--no-session', '-p', 'test'), /end of test/);
         assert.deepEqual(calls.splice(0), [{ ...route, model, reasoning: undefined, maxTokens: 128000, strictInlineTools: toolNames, tools: [] }]);

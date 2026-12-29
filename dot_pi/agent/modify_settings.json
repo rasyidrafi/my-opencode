@@ -6,5 +6,8 @@
 {{- $settings = setValueAtPath "defaultProjectTrust" "always" $settings -}}
 {{- $settings = setValueAtPath "defaultProvider" "rawroute" $settings -}}
 {{- $settings = setValueAtPath "defaultModel" "gpt-core" $settings -}}
-{{- $settings = setValueAtPath "enabledModels" (list "rawroute/gpt-base" "rawroute/gpt-core" "rawroute/gpt-peak" "rawroute/gpt-ultra" "rawroute/flash-1" "rawroute/flash-2" "rawroute/flash-3" "rawroute/flash-4") $settings -}}
+{{- /* Reuse the current turn at Pi's normal compaction points, without forcing long retention or early compaction. */ -}}
+{{- $settings = setValueAtPath "cachedCompaction.cacheRetention" "short" $settings -}}
+{{- $settings = setValueAtPath "cachedCompaction.compactBeforeExpiry" false $settings -}}
+{{- $settings = setValueAtPath "enabledModels" (list "rawroute/gpt-core" "rawroute/gpt-peak" "rawroute/gpt-ultra" "rawroute/gpt-void" "rawroute/flash-1" "rawroute/flash-2" "rawroute/flash-3" "rawroute/flash-4") $settings -}}
 {{ $settings | toPrettyJson }}

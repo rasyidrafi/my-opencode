@@ -25,7 +25,7 @@ export default function (pi: ExtensionAPI) {
     supportsMidConvoSystemMessages: true,
     supportsMidConvoEffort: false,
   };
-  const gptModels = ['Base', 'Core', 'Peak', 'Ultra'].map(tier => ({
+  const gptModels = ['Core', 'Peak', 'Ultra', 'Void'].map(tier => ({
     ...common,
     id: `gpt-${tier.toLowerCase()}`,
     name: `GPT ${tier}`,

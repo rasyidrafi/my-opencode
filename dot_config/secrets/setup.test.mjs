@@ -31,11 +31,9 @@ test('registers Simulator Hub values from matching Bitwarden items', () => {
   }
 });
 
-test('registers the OpenCode credentials encryption key from its matching Bitwarden item', () => {
+test('does not export the retired OpenCode encryption key', () => {
   const manifest = JSON.parse(readFileSync(new URL('./manifest.json', import.meta.url), 'utf8'));
-  assert.deepEqual(manifest.secrets.find(entry => entry.name === 'OPENCODE_CREDENTIALS_KEY'), {
-    name: 'OPENCODE_CREDENTIALS_KEY', item: 'OPENCODE_CREDENTIALS_KEY', field: 'login.password', output: 'env',
-  });
+  assert.equal(manifest.secrets.some(entry => entry.name === 'OPENCODE_CREDENTIALS_KEY'), false);
 });
 
 test('registers WhatsApp and GOWA values from matching Bitwarden items', () => {

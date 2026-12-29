@@ -25,6 +25,10 @@ test('Linux catalog renders all configured tools and tasks, excluding Codex from
   assert.ok(!catalog.tools.some(tool => tool.package.includes('codex')));
   assert.equal(catalog.tasks.find(task => task.name === 'codex:setup').script, 'codex/setup.mjs');
   assert.equal(catalog.tasks.find(task => task.name === 'pi:setup').script, 'pi/setup.mjs');
+  assert.deepEqual(names.filter(name => name.startsWith('openchamber:')), ['openchamber:uninstall']);
+  assert.ok(result.includes(`run = 'bash "{{ env.HOME }}/.config/services/app-uninstall.sh" openchamber'`));
+  assert.ok(result.includes(`run = 'node "{{ env.HOME }}/.config/services/opencode-setup.mjs"'`));
+  assert.ok(result.includes(`run = 'node "{{ env.HOME }}/.config/services/opencode-uninstall.mjs"'`));
   for (const action of ['status', 'setup', 'rollback']) {
     const task = catalog.tasks.find((entry) => entry.name === `memory:${action}`);
     assert.equal(task.script, 'memory/setup.mjs');

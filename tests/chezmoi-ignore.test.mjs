@@ -31,7 +31,6 @@ test('opt-in app config stays out of base apply and DSH requires an ACP profile'
   const base = render().split('\n');
   for (const [setup, target] of [
     ['dsh', '.dsh/**'], ['codex', '.codex/**'], ['pi', '.pi/**'], ['muse', '.config/muse/settings.json'],
-    ['opencode', '.config/opencode/opencode.json'], ['openchamber', '.config/openchamber/preferences.json'],
   ]) {
     assert.ok(base.includes(target), `${target} should be ignored on base apply`);
     assert.ok(!render(setup).split('\n').includes(target), `${target} should be included for ${setup}`);
@@ -71,7 +70,10 @@ test('base apply configures a Mise gh shim without provisioning opt-in app confi
   assert.equal(git('--replace-all', 'credential.https://github.com.helper', 'custom').status, 0);
   apply();
   assert.equal(git('--get-all', 'credential.https://github.com.helper').stdout, 'custom\n');
-  for (const target of ['.codex', '.pi', '.dsh', '.config/muse/settings.json', '.config/opencode/opencode.json', '.config/openchamber/settings.json']) {
+  const opencode = path.join(home, '.config/opencode');
+  assert.deepEqual(fs.readdirSync(opencode), ['opencode.json']);
+  assert.deepEqual(JSON.parse(fs.readFileSync(path.join(opencode, 'opencode.json'))), { plugins: ['-opencode.tool.subagent'] });
+  for (const target of ['.codex', '.pi', '.dsh', '.config/muse/settings.json', '.config/openchamber']) {
     assert.ok(!fs.existsSync(path.join(home, target)), `${target} should not exist`);
   }
 });
