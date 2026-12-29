@@ -14,6 +14,7 @@ import { npmGlobalPrefix, readInstalled } from '../my-opencode/npm-package.mjs';
 import { writeAtomic } from './managed-providers.mjs';
 
 const OFFICIAL_RELAY = 'https://relay.t3.codes';
+const OPENCODE_MODEL = 'opencode/muse-ember-1.1-free';
 const OVERRIDES = ['T3CODE_HOSTED_APP_URL', 'T3CODE_RELAY_URL', 'T3CODE_RELEASE_BASE_URL',
   'T3CODE_CLERK_PUBLISHABLE_KEY', 'T3CODE_CLERK_JWT_TEMPLATE', 'T3CODE_CLERK_CLI_OAUTH_CLIENT_ID'];
 const INSTALLER_TIMEOUT = 900_000;
@@ -243,8 +244,33 @@ function managedProviders(home, options) {
     providers.pi = { binaryPath: pi };
   }
   const opencode = installed('@opencode/cli', 'opencode');
-  if (opencode) providers.opencode = { binaryPath: opencode };
+  // T3 always shows custom models, even if their slugs are hidden.
+  if (opencode) providers.opencode = { binaryPath: opencode, customModels: [] };
   return providers;
+}
+
+// T3 hides exact slugs, not patterns. Include its last inventory as well as
+// newly available models, without starting a persistent OpenCode service.
+function openCodeModels(binary, base, home, { execute, env }) {
+  const result = execute(binary, ['models', '--standalone'], {
+    cwd: home, env, encoding: 'utf8', timeout: 15_000, stdio: 'pipe',
+  });
+  const models = new Set();
+  if (!result.error && result.status === 0) {
+    for (const line of (result.stdout ?? '').split('\n')) {
+      const slug = line.trim();
+      if (/^[^\s/]+\/\S+$/.test(slug)) models.add(slug);
+    }
+  }
+  if (!models.size) console.warn('T3 Code: OpenCode model discovery failed; using previously known models.');
+  try {
+    const cache = JSON.parse(fs.readFileSync(path.join(base, 'caches/opencode.json'), 'utf8'));
+    if (Array.isArray(cache?.models)) {
+      for (const model of cache.models) if (typeof model?.slug === 'string' && model.slug) models.add(model.slug);
+    }
+  } catch { /* First install or a stale provider cache. */ }
+  if (!models.has(OPENCODE_MODEL)) console.warn(`T3 Code: ${OPENCODE_MODEL} was not listed by OpenCode.`);
+  return models;
 }
 
 export function configureProviders(base, home, options) {
@@ -259,15 +285,23 @@ export function configureProviders(base, home, options) {
   const instances = settings.providerInstances ??= {};
   const before = structuredClone(settings);
   settings.promptSuggestionsEnabled = false;
-  if (providers.pi) {
+  for (const driver of ['pi', 'opencode']) {
+    if (!providers[driver]) continue;
     const preferences = settings.providerModelPreferences ??= {};
-    if (!record(preferences) || (preferences.pi != null && !record(preferences.pi))) {
+    if (!record(preferences) || (preferences[driver] != null && !record(preferences[driver]))) {
       throw new Error(`Invalid T3 Code model preferences: ${file}`);
     }
-    const pi = preferences.pi ??= {};
-    const hidden = pi.hiddenModels ??= [];
-    if (!Array.isArray(hidden)) throw new Error(`Invalid T3 Code hidden Pi models: ${file}`);
-    if (!hidden.includes('default')) hidden.push('default');
+    const prefs = preferences[driver] ??= {};
+    const hidden = prefs.hiddenModels ??= [];
+    if (!Array.isArray(hidden)) throw new Error(`Invalid T3 Code hidden ${driver} models: ${file}`);
+    if (driver === 'pi') {
+      if (!hidden.includes('default')) hidden.push('default');
+    } else {
+      const models = openCodeModels(providers.opencode.binaryPath, base, home, options);
+      const blocked = new Set([...hidden, ...models]);
+      blocked.delete(OPENCODE_MODEL);
+      prefs.hiddenModels = [...blocked];
+    }
   }
   for (const [driver, fields] of Object.entries({ claudeAgent: {}, ...providers })) {
     const instance = instances[driver] ??= { driver };

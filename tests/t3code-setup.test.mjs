@@ -76,6 +76,11 @@ function machine(t, { customPaths = false } = {}) {
       return m.serveResult ?? fail;
     }
     if (command === 'mise') return success(m.prefix);
+    if (command === path.join(m.prefix, 'bin/opencode')) {
+      assert.deepEqual(args, ['models', '--standalone']);
+      assert.equal(options.cwd, home);
+      return m.openCodeModels ?? success('opencode/muse-ember-1.1-free\nopencode/big-pickle\n');
+    }
     if (command === 'curl') {
       if (args.includes(officialLatest)) {
         calls.push('official latest');
@@ -371,9 +376,10 @@ function installProvider(m, bin) {
   return binary;
 }
 
-test('both setup modes link an executable OpenCode alone without installing it or configuring its models', t => {
+test('both setup modes link OpenCode and show only Muse Ember 1.1 Free in T3 without configuring the CLI', t => {
   const m = machine(t, { customPaths: true });
   const read = () => JSON.parse(fs.readFileSync(m.settings)).providerInstances.opencode;
+  const preferences = () => JSON.parse(fs.readFileSync(m.settings)).providerModelPreferences;
   setup(m.options);
   assert.equal(read(), undefined);
 
@@ -381,22 +387,49 @@ test('both setup modes link an executable OpenCode alone without installing it o
   fs.chmodSync(binaryPath, 0o644);
   setup(m.options);
   assert.equal(read(), undefined);
+  assert.equal(preferences(), undefined);
   fs.chmodSync(binaryPath, 0o755);
   setup(m.options);
-  assert.deepEqual(read(), { driver: 'opencode', enabled: true, config: { binaryPath } });
+  assert.deepEqual(read(), { driver: 'opencode', enabled: true, config: { binaryPath, customModels: [] } });
+  assert.deepEqual(preferences(), { opencode: { hiddenModels: ['opencode/big-pickle'] } });
 
   const settings = JSON.parse(fs.readFileSync(m.settings));
   settings.providerInstances.opencode = { driver: 'opencode', enabled: false, displayName: 'Local',
-    config: { enabled: false, binaryPath: '/old/bin/opencode' } };
+    config: { enabled: false, binaryPath: '/old/bin/opencode', customModels: ['other/custom'] } };
+  const allowed = 'opencode/muse-ember-1.1-free';
+  settings.providerModelPreferences = {
+    opencode: { hiddenModels: [allowed, 'other/old'], modelOrder: [allowed] },
+    pi: { hiddenModels: ['default'] },
+  };
+  m.openCodeModels = success(`${allowed}\r\nopencode/big-pickle\r\nother/new\r\nother/new\r\nopencode/muse-ember-1.1\r\n`);
   write(m.settings, JSON.stringify(settings));
   m.prefix = path.join(m.home, 'new-node');
   const updated = installProvider(m, 'opencode');
   setup(m.options, { upstream: true });
-  assert.deepEqual(read(), { driver: 'opencode', enabled: true, displayName: 'Local', config: { binaryPath: updated } });
+  assert.deepEqual(read(), { driver: 'opencode', enabled: true, displayName: 'Local', config: { binaryPath: updated, customModels: [] } });
+  assert.deepEqual(preferences(), {
+    opencode: { hiddenModels: ['other/old', 'opencode/big-pickle', 'other/new', 'opencode/muse-ember-1.1'], modelOrder: [allowed] },
+    pi: { hiddenModels: ['default'] },
+  });
   const before = fs.statSync(m.settings);
   setup(m.options, { upstream: true });
   assert.equal(fs.statSync(m.settings).ino, before.ino);
   assert.equal(fs.existsSync(path.join(m.home, '.config/opencode')), false);
+});
+
+test('OpenCode filtering uses cached T3 slugs on probe failure and picks up new models on rerun', t => {
+  const m = machine(t);
+  installProvider(m, 'opencode');
+  m.openCodeModels = fail;
+  write(path.join(m.base, 'caches/opencode.json'), JSON.stringify({ models: [
+    { slug: 'opencode/muse-ember-1.1-free' }, { slug: 'opencode/cached' },
+  ] }));
+  const hidden = () => JSON.parse(fs.readFileSync(m.settings)).providerModelPreferences.opencode.hiddenModels;
+  setup(m.options);
+  assert.deepEqual(hidden(), ['opencode/cached']);
+  m.openCodeModels = success('opencode/muse-ember-1.1-free\nopencode/new-free\n');
+  setup(m.options);
+  assert.deepEqual(hidden(), ['opencode/cached', 'opencode/new-free']);
 });
 
 test('links only managed CLIs, disables default Claude and preserves other instances and preferences', async t => {
