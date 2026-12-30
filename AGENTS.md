@@ -24,7 +24,7 @@ This is a **Chezmoi + Mise** source repository. Never edit deployed files in `$H
 | Pi CLI and pinned editing and compaction packages (load compaction through the wrapper, not twice) | [`dot_config/pi/setup.mjs`](dot_config/pi/setup.mjs), [`dot_pi/agent/extensions/quiet-cached-compaction.ts`](dot_pi/agent/extensions/quiet-cached-compaction.ts) |
 | OpenCode config & CLI installation | [`dot_config/opencode/opencode.json`](dot_config/opencode/opencode.json), [`dot_config/services/opencode-setup.mjs`](dot_config/services/opencode-setup.mjs), [`dot_config/services/opencode-uninstall.mjs`](dot_config/services/opencode-uninstall.mjs) |
 | T3 Code provider detection and registration | [`dot_config/t3code/setup.mjs`](dot_config/t3code/setup.mjs), [`dot_config/t3code/managed-providers.mjs`](dot_config/t3code/managed-providers.mjs) |
-| Codex config merge & Luna-only catalog generated from the official CLI | [`dot_codex/modify_config.toml`](dot_codex/modify_config.toml), [`dot_config/codex/setup.mjs`](dot_config/codex/setup.mjs) |
+| Codex config merge & Astra/Luna catalog generated from the official CLI | [`dot_codex/modify_config.toml`](dot_codex/modify_config.toml), [`dot_config/codex/setup.mjs`](dot_config/codex/setup.mjs) |
 | Secrets reference manifest | [`dot_config/secrets/manifest.json`](dot_config/secrets/manifest.json) |
 | Tailscale account connection & nginx SNI router to Tailscale Serve 8443 | [`dot_config/tailscale/setup.mjs`](dot_config/tailscale/setup.mjs), [`dot_config/tailscale/router.mjs`](dot_config/tailscale/router.mjs), [`dot_config/t3code/setup.mjs`](dot_config/t3code/setup.mjs) |
 | SSH managed endpoints | [`dot_ssh/modify_config`](dot_ssh/modify_config) |

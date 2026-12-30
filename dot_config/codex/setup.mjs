@@ -21,11 +21,16 @@ function refreshCatalog(binary, env, execute) {
     throw new Error('The installed Codex CLI does not include gpt-6-luna with max reasoning.');
   }
 
+  const astra = models.find(model => model.slug === 'gpt-6.3-astra');
+  if (!astra?.supported_reasoning_levels?.some(level => level.effort === 'persistent')) {
+    throw new Error('The installed Codex CLI does not include gpt-6.3-astra with persistent reasoning.');
+  }
+
   const home = env.HOME || os.homedir();
   const directory = path.join(home, '.codex');
   const file = path.join(directory, 'rawroute-models.json');
   assertSafe(home, file);
-  const contents = JSON.stringify({ models: [luna] }, null, 2) + '\n';
+  const contents = JSON.stringify({ models: [astra, luna] }, null, 2) + '\n';
   if (fs.existsSync(file) && fs.readFileSync(file, 'utf8') === contents) return;
   fs.mkdirSync(directory, { recursive: true, mode: 0o700 });
   const temp = fs.mkdtempSync(path.join(directory, '.catalog-'));

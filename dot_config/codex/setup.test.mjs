@@ -6,7 +6,8 @@ import { test } from 'node:test';
 import { setup } from './setup.mjs';
 
 const luna = { slug: 'gpt-6-luna', supported_reasoning_levels: [{ effort: 'max' }], model_messages: { instructions_template: 'official' } };
-const bundled = { status: 0, stdout: JSON.stringify({ models: [{ slug: 'other' }, luna] }) };
+const astra = { slug: 'gpt-6.3-astra', supported_reasoning_levels: [{ effort: 'persistent' }] };
+const bundled = { status: 0, stdout: JSON.stringify({ models: [{ slug: 'other' }, luna, astra] }) };
 
 function fixture(t) {
   const prefix = fs.mkdtempSync(path.join(os.tmpdir(), 'codex-setup-'));
@@ -37,16 +38,16 @@ for (const present of [false, true]) test(`Codex ${present ? 'reuses' : 'install
   assert.equal(calls.length, present ? 5 : 6);
   assert.deepEqual(calls.at(-3), [f.binary, ['debug', 'models', '--bundled']]);
   assert.deepEqual(calls.at(-2), ['chezmoi', ['--destination', f.prefix, '--no-tty', 'apply', '--force', path.join(f.prefix, '.codex')]]);
-  assert.deepEqual(JSON.parse(fs.readFileSync(f.catalog)), { models: [luna] });
+  assert.deepEqual(JSON.parse(fs.readFileSync(f.catalog)), { models: [astra, luna] });
   if (!present) assert.deepEqual(calls[2][1], ['exec', '--', 'npm', 'install', '-g', '@openai/codex@1.0.0']);
 });
-test('Codex updates the pinned latest version when the installed version differs', t => {
+test('Codex upgrades the installed CLI and replaces the old Luna-only catalog', t => {
   const f = fixture(t);
   f.install();
   fs.writeFileSync(path.join(f.prefix, 'lib/node_modules/@openai/codex/package.json'), JSON.stringify({ name: '@openai/codex', version: '0.9.0', bin: { codex: 'bin/codex.js' } }));
   const calls = [];
   fs.mkdirSync(path.dirname(f.catalog));
-  fs.writeFileSync(f.catalog, 'outdated');
+  fs.writeFileSync(f.catalog, JSON.stringify({ models: [luna] }));
   setup({ platform: 'linux', env: { HOME: f.prefix }, log: () => {}, warn: () => {}, execute: (command, args) => {
     calls.push([command, args]);
     if (command === f.binary) return bundled;
@@ -55,20 +56,21 @@ test('Codex updates the pinned latest version when the installed version differs
     f.install(); return { status: 0 };
   }, service: () => calls.push(['service']) });
   assert.ok(calls.some(([command, args]) => command === 'mise' && args.includes('@openai/codex@1.0.0')));
-  assert.deepEqual(JSON.parse(fs.readFileSync(f.catalog)), { models: [luna] });
+  assert.deepEqual(JSON.parse(fs.readFileSync(f.catalog)), { models: [astra, luna] });
 });
 
-test('failed export or missing Luna/max leaves the previous catalog and daemon untouched', t => {
+test('failed export or missing required reasoning leaves the previous catalog and daemon untouched', t => {
   const f = fixture(t);
   f.install();
   fs.mkdirSync(path.dirname(f.catalog));
   fs.writeFileSync(f.catalog, 'previous');
   for (const result of [{ status: 1 }, { status: 0, stdout: '{"models":[]}' },
+    { status: 0, stdout: JSON.stringify({ models: [luna, { ...astra, supported_reasoning_levels: [] }] }) },
     { status: 0, stdout: JSON.stringify({ models: [{ ...luna, supported_reasoning_levels: [] }] }) }]) {
     assert.throws(() => setup({ platform: 'linux', env: { HOME: f.prefix }, log: () => {},
       execute: (cmd, args) => cmd === f.binary ? result : { status: 0, stdout: args.includes('prefix') ? f.prefix : '1.0.0' },
       service: () => assert.fail('service called'),
-    }), /bundled model catalog|gpt-6-luna/);
+    }), /bundled model catalog|gpt-6-luna|gpt-6\.3-astra/);
     assert.equal(fs.readFileSync(f.catalog, 'utf8'), 'previous');
   }
 });

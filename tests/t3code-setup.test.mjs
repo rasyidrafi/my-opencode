@@ -456,7 +456,7 @@ test('links only managed CLIs, disables default Claude and preserves other insta
   const homePath = path.join(m.home, '.codex');
   const catalog = path.join(homePath, 'rawroute-models.json');
   write(path.join(homePath, 'config.toml'), `model_provider = 'rawroute'\nmodel_catalog_json = '${catalog}'\n`);
-  write(catalog, JSON.stringify({ models: [{ slug: 'gpt-6-luna' }] }));
+  write(catalog, JSON.stringify({ models: [{ slug: 'gpt-6.3-astra' }, { slug: 'gpt-6-luna' }] }));
   setup(m.options);
   assert.deepEqual(read().providerInstances.codex, { driver: 'codex', enabled: true,
     config: { setupMode: 'existing', binaryPath: codex, homePath, shadowHomePath: '', customModels: [] } });

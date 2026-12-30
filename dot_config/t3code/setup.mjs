@@ -234,7 +234,9 @@ function managedProviders(home, options) {
   const codex = hasCodex && installed('@openai/codex', 'codex');
   if (codex) {
     const models = json(fs.readFileSync(catalog, 'utf8'), catalog)?.models;
-    if (models?.length === 1 && models[0]?.slug === 'gpt-6-luna') {
+    // Also recognize Luna-only catalogs from older codex:setup runs.
+    if (Array.isArray(models) && models.some(model => model?.slug === 'gpt-6-luna') &&
+        (models.length === 1 || (models.length === 2 && models.some(model => model?.slug === 'gpt-6.3-astra')))) {
       // T3 appends customModels to app-server's model/list. Keep only the CLI catalog.
       providers.codex = { setupMode: 'existing', binaryPath: codex, homePath: codexHome, shadowHomePath: '', customModels: [] };
     }
