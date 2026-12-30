@@ -551,6 +551,50 @@ test('migrates the previous managed client once, removes only conflicting servic
   assert.ok(!m.calls.includes('connect logout'));
 });
 
+const communityShortcuts = [
+  { key: 'mod+k backspace', command: 'thread.settle', when: '!terminalFocus' },
+  { key: 'mod+,', command: 'settings.open', when: '!terminalFocus' },
+];
+
+test('community setup adds shortcuts without replacing existing preferences', t => {
+  const m = machine(t, { customPaths: true });
+  const file = path.join(m.base, 'userdata/keybindings.json');
+  const existing = [
+    { key: 'mod+k', command: 'commandPalette.toggle', when: '!terminalFocus' },
+    { key: 'mod+shift+m', command: 'modelPicker.toggle', when: '!terminalFocus' },
+    { key: 'mod+shift+s', command: 'thread.settle', when: '!terminalFocus' },
+    { key: 'mod+,', command: 'usage.open', when: '!terminalFocus' },
+  ];
+  write(file, JSON.stringify(existing));
+  m.target = '0.1.18-c.4';
+  setup(m.options);
+  assert.equal(fs.readFileSync(file, 'utf8'), JSON.stringify(existing));
+  m.target = '0.1.18-c.5';
+  setup(m.options);
+  const after = fs.readFileSync(file, 'utf8');
+  assert.deepEqual(JSON.parse(after), [...existing, ...communityShortcuts]);
+  const inode = fs.statSync(file).ino;
+  setup(m.options);
+  assert.equal(fs.readFileSync(file, 'utf8'), after);
+  assert.equal(fs.statSync(file).ino, inode);
+
+  m.upstreamTarget = '0.1.18';
+  setup(m.options, { upstream: true });
+  assert.deepEqual(JSON.parse(fs.readFileSync(file, 'utf8')), existing);
+});
+
+test('failed community restart rolls back the managed keybindings', t => {
+  const m = machine(t);
+  m.target = '0.1.18-c.6';
+  const file = path.join(m.base, 'userdata/keybindings.json');
+  m.restart = () => {
+    assert.deepEqual(JSON.parse(fs.readFileSync(file, 'utf8')), communityShortcuts);
+    return fail;
+  };
+  assert.throws(() => setup(m.options), /restart .*failed/);
+  assert.ok(!fs.existsSync(file));
+});
+
 test('failed service setup restores the original override and service.env and remains retryable', t => {
   const m = machine(t);
   const previous = '# original override\n';

@@ -315,7 +315,11 @@ export function configureProviders(base, home, options) {
   }
   console.log(`T3 Code: default Claude disabled. Linked CLIs: ${Object.keys(providers).join(', ') || 'none detected'}.`);
   if (isDeepStrictEqual(before, settings)) return;
-  const next = JSON.stringify(settings, null, 2) + '\n';
+  return writeConfig(file, previous, settings);
+}
+
+function writeConfig(file, previous, value) {
+  const next = JSON.stringify(value, null, 2) + '\n';
   writeAtomic(file, next);
   return () => {
     if (readOptional(file) !== next) return; // Preserve concurrent T3 writes.
@@ -325,6 +329,29 @@ export function configureProviders(base, home, options) {
 }
 
 function context(task, { platform = process.platform, env = process.env, execute = spawnSync } = {}) {
+const communityShortcuts = [
+  { key: 'mod+k backspace', command: 'thread.settle', when: '!terminalFocus' },
+  { key: 'mod+,', command: 'settings.open', when: '!terminalFocus' },
+];
+
+function configureKeybindings(base, version) {
+  // Two-step shortcuts and settings.open shipped in community 0.1.18-c.5.
+  const parts = /^(\d+)\.(\d+)\.(\d+)-c\.(\d+)$/.exec(version);
+  const supported = parts && ([0, 1, 18, 5]
+    .map((part, index) => Number(parts[index + 1]) - part)
+    .find(difference => difference !== 0) ?? 0) >= 0;
+  const file = path.join(base, 'userdata/keybindings.json');
+  const previous = readOptional(file);
+  if (previous === undefined && !supported) return;
+  const bindings = json(previous ?? '[]', file);
+  if (!Array.isArray(bindings)) throw new Error(`Invalid T3 Code keybindings: ${file}`);
+  // Leave unrelated rules intact, but keep managed rules last so they take precedence.
+  const next = bindings.filter(binding => !communityShortcuts.some(rule => isDeepStrictEqual(binding, rule)));
+  if (supported) next.push(...communityShortcuts);
+  if (isDeepStrictEqual(bindings, next)) return;
+  return writeConfig(file, previous, next);
+}
+
   requireTaskPlatform(task, ['linux'], platform, env);
   const home = env.HOME || os.homedir();
   const config = env.XDG_CONFIG_HOME || path.join(home, '.config');
@@ -393,9 +420,11 @@ export function setup(input, { upstream = false } = {}) {
     const restoreEnv = cleanServiceEnv(base, version, port);
     clientChanged ||= Boolean(restoreEnv);
     try {
-      const restoreProviders = configureProviders(base, home, options);
-      return () => { restoreProviders?.(); restoreEnv?.(); };
-    } catch (error) { restoreEnv?.(); throw error; }
+    let restoreProviders;
+      restoreProviders = configureProviders(base, home, options);
+      const restoreKeybindings = configureKeybindings(base, version);
+      return () => { restoreKeybindings?.(); restoreProviders?.(); restoreEnv?.(); };
+    } catch (error) { restoreProviders?.(); restoreEnv?.(); throw error; }
   };
   if (upstream) {
     activateUpstream({ config, base, wrapper, launcher, version, current, stateFile, state,
