@@ -12,6 +12,19 @@ import { continuationStream } from '../dot_pi/agent/lib/rawroute-continuation.ts
 
 const extension = fileURLToPath(new URL('../dot_pi/agent/extensions/rawroute.ts', import.meta.url));
 const quietExtension = fileURLToPath(new URL('../dot_pi/agent/extensions/quiet-cached-compaction.ts', import.meta.url));
+// Mirrors T3 Code's MCP bridge shape: a public tool plus a model-only alias whose
+// declaration prepareLoadout hides from provider requests. Registering the alias
+// active still records it in the transcript; the agent loop projects it out.
+const hiddenAliasExtension = `
+import { Type } from '@earendil-works/pi-ai';
+export default function (pi) {
+  const params = Type.Object({});
+  const base = { label: 'echo', parameters: params, async execute() { return { content: [{ type: 'text', text: 'ok' }], details: {} }; } };
+  pi.registerTool({ ...base, name: 'fake_public', description: 'Public fake tool.', exposure: 'direct',
+    prepareLoadout: () => ({ hiddenDeclarations: ['fake_alias'] }) });
+  pi.registerTool({ ...base, name: 'fake_alias', description: 'Same as fake_public.', exposure: 'model-only' });
+}
+`;
 const responseId = n => `resp_rr_${String(n).padStart(32, '0')}`;
 const callId = 'call_read_fixture';
 const prompts = ['Read fixture.txt', 'Repeat your answer', 'Confirm receipt'];
@@ -50,7 +63,7 @@ function respond(res, n, model, store, cachedTokens) {
   res.end();
 }
 
-async function runPi(t, { stateful, model, commands, compactionPackage, settings, expireAt, cachedTokens }) {
+async function runPi(t, { stateful, model, commands, compactionPackage, settings, expireAt, cachedTokens, extraExtensions = [], toolList = 'read' }) {
   const home = fs.mkdtempSync(path.join(os.tmpdir(), 'pi-continuation-'));
   t.after(() => fs.rmSync(home, { recursive: true, force: true }));
   const env = { HOME: home, PATH: process.env.PATH, PI_OFFLINE: '1' };
@@ -93,7 +106,8 @@ async function runPi(t, { stateful, model, commands, compactionPackage, settings
   const pi = spawn('pi', [
     '--mode', 'rpc', '--no-session', '--no-approve', '--no-context-files', '--no-mcp', '--no-skills',
     '--no-prompt-templates', '--no-themes', ...(compactionPackage ? [] : ['--no-extensions']), '-e', extension,
-    '--model', `rawroute/${model}`, '--tools', 'read',
+    ...extraExtensions.flatMap(file => ['-e', file]),
+    '--model', `rawroute/${model}`, '--tools', toolList,
   ], { cwd: home, env, timeout: 20000, killSignal: 'SIGKILL' });
   const closed = once(pi, 'close');
   t.after(async () => {
@@ -212,6 +226,45 @@ async function checkCompaction(t, cachedTokens) {
 
 test('Pi compacts with the last RawRoute response, then starts a new prefix with the summary and recent turn', t => checkCompaction(t, 80));
 test('Pi uses native compaction when the last turn reported no prompt cache', t => checkCompaction(t, 0));
+
+// The cached-compaction rebuild goes through modelRegistry directly, bypassing the
+// agent loop's hidden-declarations projection. The wrapper must replay only the
+// declarations the last request carried, or the prefix check rejects hidden aliases.
+test('Pi cached compaction survives hidden tool declarations (T3-style aliases)', async t => {
+  if (!fs.existsSync(compactionPackage)) return t.skip('Set PI_TEST_CACHED_COMPACTION to the installed package directory.');
+  const home = fs.mkdtempSync(path.join(os.tmpdir(), 'pi-hidden-alias-'));
+  t.after(() => fs.rmSync(home, { recursive: true, force: true }));
+  const fake = path.join(home, 'fake-hidden-alias.ts');
+  fs.writeFileSync(fake, hiddenAliasExtension);
+  const model = 'gpt-void';
+  const requests = await runPi(t, {
+    stateful: true, model, compactionPackage, cachedTokens: 80, extraExtensions: [fake],
+    toolList: 'read,fake_public,fake_alias',
+    settings: {
+      packages: [{ source: 'npm:pi-cached-compaction@0.2.0', extensions: [] }],
+      compaction: { keepRecentTokens: 25 }, cachedCompaction: { compactBeforeExpiry: false, cacheRetention: 'short' },
+    },
+    commands: [
+      { type: 'prompt', message: prompts[0] },
+      { type: 'prompt', message: `Keep this recent turn ${'x'.repeat(160)}` },
+      { type: 'compact', customInstructions: 'Remember the first task' },
+      { type: 'prompt', message: 'Continue after compaction' },
+    ],
+  });
+  if (!requests) return;
+  assert.equal(requests.length, 5);
+  const [, , latest, summary, continued] = requests;
+  // Sanity: the alias really was hidden from the request that compaction replays.
+    assert.doesNotMatch(JSON.stringify(latest), /fake_alias/);
+  assert.equal(summary.model, model);
+  assert.equal(summary.previous_response_id, responseId(3));
+  assert.equal(summary.prompt_cache_key, latest.prompt_cache_key);
+  assert.equal(summary.input.length, 1);
+  assert.doesNotMatch(JSON.stringify(summary), /fake_alias/);
+  assert.match(JSON.stringify(summary.input), /Remember the first task/);
+  assert.equal(continued.previous_response_id, undefined);
+  assert.match(JSON.stringify(continued.input), /Continue after compaction/);
+});
 
 // Provider-level probes also exercise IDs outside the installed alias catalog.
 const model = { id: 'future-model', baseUrl: 'https://example.invalid/v1' };
