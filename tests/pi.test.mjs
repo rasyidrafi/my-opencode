@@ -84,6 +84,7 @@ test('Pi settings preserve local preferences and follow RawRoute mode', { skip: 
   assert.ok(fs.existsSync(path.join(target, 'agent/extensions/rawroute.ts')));
   assert.ok(fs.existsSync(path.join(target, 'agent/lib/rawroute-continuation.ts')));
   assert.ok(fs.existsSync(path.join(target, 'agent/extensions/lovely-codex-tools.ts')));
+  assert.ok(fs.existsSync(path.join(target, 'agent/extensions/quiet-cached-compaction.ts')));
   const lovely = path.join(target, 'agent/xl0-pi-lovely-codex.json');
   fs.writeFileSync(lovely, '{"viewImage":false,"disableRead":"on"}');
   const packages = ['npm:@xl0/pi-lovely-codex@0.2.5', 'npm:pi-cached-compaction@0.2.0', 'npm:other'];
@@ -94,7 +95,8 @@ test('Pi settings preserve local preferences and follow RawRoute mode', { skip: 
   apply();
   const first = fs.readFileSync(settings, 'utf8');
   assert.deepEqual(JSON.parse(first), {
-    theme: 'dark', packages, defaultProjectTrust: 'always', defaultProvider: 'rawroute', defaultModel: 'gpt-core',
+    theme: 'dark', packages: [packages[0], { source: packages[1], extensions: [] }, packages[2]],
+    defaultProjectTrust: 'always', defaultProvider: 'rawroute', defaultModel: 'gpt-core',
     compaction: { keepRecentTokens: 30000 },
     cachedCompaction: { cacheRetention: 'short', compactBeforeExpiry: false, minContextTokens: 50000 },
     enabledModels: ['rawroute/gpt-core', 'rawroute/gpt-peak', 'rawroute/gpt-ultra', 'rawroute/gpt-void', 'rawroute/base-flash'],

@@ -21,7 +21,7 @@ This is a **Chezmoi + Mise** source repository. Never edit deployed files in `$H
 | Muse settings and CLI installation (`muse:setup`) | `dot_config/muse/modify_private_settings.json`, `dot_config/muse/setup.mjs` |
 | Pi settings & RawRoute provider (reads the mode marker at startup) | [`dot_pi/agent/modify_settings.json`](dot_pi/agent/modify_settings.json), [`dot_pi/agent/extensions/rawroute.ts`](dot_pi/agent/extensions/rawroute.ts), [`dot_pi/agent/lib/rawroute-continuation.ts`](dot_pi/agent/lib/rawroute-continuation.ts) |
 | DSH ACP RawRoute provider | [`dot_dsh/profiles/acp/modify_cordis.patch.yml`](dot_dsh/profiles/acp/modify_cordis.patch.yml), [`dot_config/dsh/acp.mjs`](dot_config/dsh/acp.mjs) |
-| Pi CLI and pinned editing and compaction packages | [`dot_config/pi/setup.mjs`](dot_config/pi/setup.mjs) |
+| Pi CLI and pinned editing and compaction packages (load compaction through the wrapper, not twice) | [`dot_config/pi/setup.mjs`](dot_config/pi/setup.mjs), [`dot_pi/agent/extensions/quiet-cached-compaction.ts`](dot_pi/agent/extensions/quiet-cached-compaction.ts) |
 | OpenCode config & CLI installation | [`dot_config/opencode/opencode.json`](dot_config/opencode/opencode.json), [`dot_config/services/opencode-setup.mjs`](dot_config/services/opencode-setup.mjs), [`dot_config/services/opencode-uninstall.mjs`](dot_config/services/opencode-uninstall.mjs) |
 | T3 Code provider detection and registration | [`dot_config/t3code/setup.mjs`](dot_config/t3code/setup.mjs), [`dot_config/t3code/managed-providers.mjs`](dot_config/t3code/managed-providers.mjs) |
 | Codex config merge & Luna-only catalog generated from the official CLI | [`dot_codex/modify_config.toml`](dot_codex/modify_config.toml), [`dot_config/codex/setup.mjs`](dot_config/codex/setup.mjs) |

@@ -6,6 +6,21 @@
 {{- $settings = setValueAtPath "defaultProjectTrust" "always" $settings -}}
 {{- $settings = setValueAtPath "defaultProvider" "rawroute" $settings -}}
 {{- $settings = setValueAtPath "defaultModel" "gpt-core" $settings -}}
+{{- /* Keep the package installed, but load it through quiet-cached-compaction.ts. */ -}}
+{{- $existingPackages := get $settings "packages" -}}
+{{- if kindIs "slice" $existingPackages -}}
+  {{- $packages := list -}}
+  {{- range $package := $existingPackages -}}
+    {{- $source := $package -}}
+    {{- if kindIs "map" $package -}}{{- $source = get $package "source" -}}{{- end -}}
+    {{- if and (kindIs "string" $source) (regexMatch `^npm:pi-cached-compaction(@.+)?$` $source) -}}
+      {{- if kindIs "string" $package -}}{{- $package = dict "source" $source -}}{{- end -}}
+      {{- $_ := set $package "extensions" (list) -}}
+    {{- end -}}
+    {{- $packages = append $packages $package -}}
+  {{- end -}}
+  {{- $settings = setValueAtPath "packages" $packages $settings -}}
+{{- end -}}
 {{- /* Reuse the current turn at Pi's normal compaction points, without forcing long retention or early compaction. */ -}}
 {{- $settings = setValueAtPath "cachedCompaction.cacheRetention" "short" $settings -}}
 {{- $settings = setValueAtPath "cachedCompaction.compactBeforeExpiry" false $settings -}}

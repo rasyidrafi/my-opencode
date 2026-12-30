@@ -11,6 +11,7 @@ import { fileURLToPath } from 'node:url';
 import { continuationStream } from '../dot_pi/agent/lib/rawroute-continuation.ts';
 
 const extension = fileURLToPath(new URL('../dot_pi/agent/extensions/rawroute.ts', import.meta.url));
+const quietExtension = fileURLToPath(new URL('../dot_pi/agent/extensions/quiet-cached-compaction.ts', import.meta.url));
 const responseId = n => `resp_rr_${String(n).padStart(32, '0')}`;
 const callId = 'call_read_fixture';
 const prompts = ['Read fixture.txt', 'Repeat your answer', 'Confirm receipt'];
@@ -49,7 +50,7 @@ function respond(res, n, model, store, cachedTokens) {
   res.end();
 }
 
-async function runPi(t, { stateful, model, commands, extensions = [], settings, expireAt, cachedTokens }) {
+async function runPi(t, { stateful, model, commands, compactionPackage, settings, expireAt, cachedTokens }) {
   const home = fs.mkdtempSync(path.join(os.tmpdir(), 'pi-continuation-'));
   t.after(() => fs.rmSync(home, { recursive: true, force: true }));
   const env = { HOME: home, PATH: process.env.PATH, PI_OFFLINE: '1' };
@@ -61,6 +62,12 @@ async function runPi(t, { stateful, model, commands, extensions = [], settings, 
   if (settings) {
     fs.mkdirSync(path.join(home, '.pi/agent'), { recursive: true });
     fs.writeFileSync(path.join(home, '.pi/agent/settings.json'), JSON.stringify(settings));
+  }
+  const agent = path.join(home, '.pi/agent');
+  if (compactionPackage) {
+    fs.cpSync(compactionPackage, path.join(agent, 'npm/node_modules/pi-cached-compaction'), { recursive: true });
+    fs.mkdirSync(path.join(agent, 'extensions'), { recursive: true });
+    fs.copyFileSync(quietExtension, path.join(agent, 'extensions/quiet-cached-compaction.ts'));
   }
   const requests = [];
   const server = http.createServer(async (req, res) => {
@@ -85,7 +92,7 @@ async function runPi(t, { stateful, model, commands, extensions = [], settings, 
   if (!stateful) env.RAWROUTE_STATEFUL = '0';
   const pi = spawn('pi', [
     '--mode', 'rpc', '--no-session', '--no-approve', '--no-context-files', '--no-mcp', '--no-skills',
-    '--no-prompt-templates', '--no-themes', '--no-extensions', '-e', extension, ...extensions.flatMap(file => ['-e', file]),
+    '--no-prompt-templates', '--no-themes', ...(compactionPackage ? [] : ['--no-extensions']), '-e', extension,
     '--model', `rawroute/${model}`, '--tools', 'read',
   ], { cwd: home, env, timeout: 20000, killSignal: 'SIGKILL' });
   const closed = once(pi, 'close');
@@ -103,7 +110,15 @@ async function runPi(t, { stateful, model, commands, extensions = [], settings, 
     const event = JSON.parse(line);
     if (event.type === 'response') assert.ok(event.success, event.error);
     if (event.type === 'message_end') assert.notEqual(event.message.stopReason, 'error', event.message.errorMessage);
-    if (event.type === 'agent_settled' || (event.type === 'response' && event.command === 'compact')) {
+    if (compactionPackage) {
+      assert.ok(event.type !== 'extension_ui_request' || event.method !== 'setStatus' || event.statusKey !== 'cached-compaction', line);
+      if (event.type === 'response' && event.command === 'get_commands') {
+        const loaded = event.data.commands.filter(command => /^cached-compaction(?::\d+)?$/.test(command.name));
+        assert.deepEqual(loaded.map(command => command.name), ['cached-compaction']);
+        assert.equal(loaded[0].sourceInfo.path, path.join(agent, 'extensions/quiet-cached-compaction.ts'));
+      }
+    }
+    if (event.type === 'agent_settled' || (event.type === 'response' && ['compact', 'get_commands'].includes(event.command))) {
       if (index === commands.length) pi.stdin.end();
       else next();
     }
@@ -160,9 +175,13 @@ async function checkCompaction(t, cachedTokens) {
   if (!fs.existsSync(compactionPackage)) return t.skip('Set PI_TEST_CACHED_COMPACTION to the installed package directory.');
   const model = 'gpt-void';
   const requests = await runPi(t, {
-    stateful: true, model, extensions: [compactionPackage], cachedTokens,
-    settings: { compaction: { keepRecentTokens: 25 }, cachedCompaction: { compactBeforeExpiry: false, cacheRetention: 'short' } },
+    stateful: true, model, compactionPackage, cachedTokens,
+    settings: {
+      packages: [{ source: 'npm:pi-cached-compaction@0.2.0', extensions: [] }],
+      compaction: { keepRecentTokens: 25 }, cachedCompaction: { compactBeforeExpiry: false, cacheRetention: 'short' },
+    },
     commands: [
+      { type: 'get_commands' },
       { type: 'prompt', message: prompts[0] },
       { type: 'prompt', message: `Keep this recent turn ${'x'.repeat(160)}` },
       { type: 'compact', customInstructions: 'Remember the first task' },
