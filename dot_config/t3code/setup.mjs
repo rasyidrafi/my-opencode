@@ -328,7 +328,6 @@ function writeConfig(file, previous, value) {
   };
 }
 
-function context(task, { platform = process.platform, env = process.env, execute = spawnSync } = {}) {
 const communityShortcuts = [
   { key: 'mod+k backspace', command: 'thread.settle', when: '!terminalFocus' },
   { key: 'mod+,', command: 'settings.open', when: '!terminalFocus' },
@@ -352,6 +351,7 @@ function configureKeybindings(base, version) {
   return writeConfig(file, previous, next);
 }
 
+function context(task, { platform = process.platform, env = process.env, execute = spawnSync } = {}) {
   requireTaskPlatform(task, ['linux'], platform, env);
   const home = env.HOME || os.homedir();
   const config = env.XDG_CONFIG_HOME || path.join(home, '.config');
@@ -419,8 +419,8 @@ export function setup(input, { upstream = false } = {}) {
     const port = SERVE_PORTS.find(p => planned.has(p) || routes.matching.includes(p)) ?? routes.ports[0];
     const restoreEnv = cleanServiceEnv(base, version, port);
     clientChanged ||= Boolean(restoreEnv);
-    try {
     let restoreProviders;
+    try {
       restoreProviders = configureProviders(base, home, options);
       const restoreKeybindings = configureKeybindings(base, version);
       return () => { restoreKeybindings?.(); restoreProviders?.(); restoreEnv?.(); };
