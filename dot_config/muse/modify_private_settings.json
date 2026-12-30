@@ -9,6 +9,14 @@
 {{- if not (hasKey $settings "schema_version") -}}
   {{- $_ := set $settings "schema_version" 1 -}}
 {{- end -}}
+{{- /* Remove the legacy repo-managed RawRoute endpoint so native Meta login can take effect. */ -}}
+{{- $endpoint := get $settings "endpoint_transport" -}}
+{{- if and (kindIs "map" $endpoint) (eq (toJson (get $endpoint "auth")) `"command"`) -}}
+  {{- $command := toJson (get $endpoint "bearer_command") -}}
+  {{- if or (eq $command `["printenv","RAWROUTE_API_KEY"]`) (eq $command `["printenv","RAWROUTE_LOCAL_API_KEY"]`) -}}
+    {{- $_ := unset $settings "endpoint_transport" -}}
+  {{- end -}}
+{{- end -}}
 {{- $model := "muse-ember-1.1" -}}
 {{- $ember := dict -}}
 {{- $catalog := get $settings "model_catalog" -}}

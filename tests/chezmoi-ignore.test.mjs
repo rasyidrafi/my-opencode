@@ -109,4 +109,13 @@ test('opt-in Muse settings keep only Ember 1.1 and preserve unrelated settings',
     tools: { ...existing.tools, ...managedTools, web_fetch: { ...existing.tools.web_fetch, ...managedTools.web_fetch } } });
   apply();
   assert.equal(fs.readFileSync(target, 'utf8'), updated);
+
+  for (const envKey of ['RAWROUTE_API_KEY', 'RAWROUTE_LOCAL_API_KEY']) {
+    fs.writeFileSync(target, JSON.stringify({ ...existing,
+      endpoint_transport: { auth: 'command', base_url: 'https://legacy.example/v1', bearer_command: ['printenv', envKey] } }));
+    apply();
+    const expected = JSON.parse(updated);
+    delete expected.endpoint_transport;
+    assert.deepEqual(JSON.parse(fs.readFileSync(target, 'utf8')), expected);
+  }
 });
