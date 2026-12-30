@@ -30,7 +30,7 @@ export function uninstall({ env = process.env, platform = process.platform, log 
     // Keep the deployed Mise tasks and the helper imported by provider switches.
     if (dir === path.join(home, '.config/muse') && fs.lstatSync(dir, { throwIfNoEntry: false })?.isDirectory()) {
       for (const name of fs.readdirSync(dir)) {
-        if (!['setup.mjs', 'uninstall.mjs', 'settings.mjs'].includes(name)) {
+        if (!['setup.mjs', 'uninstall.mjs'].includes(name)) {
           fs.rmSync(path.join(dir, name), { recursive: true, force: true });
         }
       }

@@ -216,17 +216,15 @@ test('switches enforce Codex Astra with persistent reasoning and preserve trust 
   }
 }));
 
-test('Muse switches its endpoint and key together without persisting credentials', { skip: !chezmoi && 'chezmoi is required' }, () => fixture(({ put, ...args }) => {
+test('RawRoute switches leave Muse settings untouched, even with legacy command auth', { skip: !chezmoi && 'chezmoi is required' }, () => fixture(({ put, ...args }) => {
   const file = '.config/muse/settings.json';
-  put(file, JSON.stringify({ schema_version: 1, agents: { execution_capacity: 1 }, endpoint_transport: { auth: 'command', bearer_command: ['printenv', 'RAWROUTE_API_KEY'] } }));
+  const settings = JSON.stringify({ schema_version: 1, endpoint_transport: { auth: 'command', bearer_command: ['printenv', 'RAWROUTE_API_KEY'] } });
+  put(file, settings);
   for (const mode of ['local', 'default']) {
     const result = configure({ ...args, mode });
-    assert.equal(result.museAvailable, true);
-    const text = fs.readFileSync(path.join(args.home, file), 'utf8');
-    assert.doesNotMatch(text, /synthetic-/);
-    const settings = JSON.parse(text);
-    assert.equal(settings.agents.execution_capacity, 1);
-    assert.deepEqual(settings.endpoint_transport, { auth: 'command', base_url: args.env[modes[mode].urlEnv], bearer_command: ['printenv', modes[mode].envKey] });
+    assert.ok(!result.updated.includes('Muse Code'));
+    assert.equal(fs.readFileSync(path.join(args.home, file), 'utf8'), settings);
+    assert.ok(!fs.existsSync(path.join(result.backup, file)));
   }
 }));
 

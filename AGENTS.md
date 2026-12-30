@@ -18,7 +18,7 @@ This is a **Chezmoi + Mise** source repository. Never edit deployed files in `$H
 | Pinned tools, versions, platform support & `mise` task catalog | [`.chezmoidata/mise.json`](.chezmoidata/mise.json), [`dot_config/mise/config.toml.tmpl`](dot_config/mise/config.toml.tmpl) |
 | Platform detection & task guards | [`dot_config/my-opencode/platform.mjs`](dot_config/my-opencode/platform.mjs), [`dot_config/my-opencode/prerequisites.mjs`](dot_config/my-opencode/prerequisites.mjs) |
 | DSH RawRoute model definitions & Codex/DSH endpoint switching | [`.chezmoidata/rawroute.json`](.chezmoidata/rawroute.json), [`dot_config/rawroute/setup.mjs`](dot_config/rawroute/setup.mjs) |
-| Muse settings and CLI installation (`muse:setup`) | `dot_config/muse/modify_private_settings.json`, `dot_config/muse/setup.mjs` |
+| Muse CLI installation (`muse:setup`) and separate opt-in settings | `dot_config/muse/setup.mjs`, `dot_config/muse/modify_private_settings.json` |
 | Pi settings & RawRoute provider (reads the mode marker at startup) | [`dot_pi/agent/modify_settings.json`](dot_pi/agent/modify_settings.json), [`dot_pi/agent/extensions/rawroute.ts`](dot_pi/agent/extensions/rawroute.ts), [`dot_pi/agent/lib/rawroute-continuation.ts`](dot_pi/agent/lib/rawroute-continuation.ts) |
 | DSH ACP RawRoute provider | [`dot_dsh/profiles/acp/modify_cordis.patch.yml`](dot_dsh/profiles/acp/modify_cordis.patch.yml), [`dot_config/dsh/acp.mjs`](dot_config/dsh/acp.mjs) |
 | Pi CLI and pinned editing and compaction packages (load compaction through the wrapper, not twice) | [`dot_config/pi/setup.mjs`](dot_config/pi/setup.mjs), [`dot_pi/agent/extensions/quiet-cached-compaction.ts`](dot_pi/agent/extensions/quiet-cached-compaction.ts) |

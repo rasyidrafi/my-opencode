@@ -5,7 +5,6 @@ import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { spawnSync } from 'node:child_process';
 import { assertSafe, privateWrite } from '../shell/integration.mjs';
-import { readSettings, settingsPath, transport } from '../muse/settings.mjs';
 import { setupConfigEnv } from '../my-opencode/setup-config.mjs';
 
 export const modes = {
@@ -75,13 +74,6 @@ export function configure({ mode, home = os.homedir(), env = process.env, source
   const marker = path.join(home, '.config/rawroute/local-enabled');
   const legacyMarker = path.join(home, '.config/rawroute/rawroute-local-enabled');
   const managedPaths = [...paths, marker, legacyMarker];
-  const muse = readSettings(home);
-  const auth = muse.endpoint_transport;
-  const command = auth?.bearer_command;
-  const museAvailable = auth?.auth === 'command' && Array.isArray(command) && command.length === 2 &&
-    command[0] === 'printenv' && Object.values(modes).some(({ envKey }) => command[1] === envKey);
-  const endpoint = museAvailable && transport(modes[mode], env);
-  if (museAvailable) managedPaths.push(settingsPath(home));
   for (const target of managedPaths) assertSafe(home, target);
   for (const { target, source: file } of selected) {
     const expected = path.join(source, file);
@@ -111,10 +103,6 @@ export function configure({ mode, home = os.homedir(), env = process.env, source
       if (fs.existsSync(legacyMarker)) fs.unlinkSync(legacyMarker);
       for (const target of paths) fs.mkdirSync(path.dirname(target), { recursive: true, mode: 0o700 });
       if (paths.length) cm(['apply', '--force', ...paths]);
-      if (museAvailable) {
-        const settings = { ...readSettings(home), endpoint_transport: endpoint };
-        privateWrite(home, settingsPath(home), JSON.stringify(settings, null, 2) + '\n');
-      }
       const codexPath = path.join(home, targets[0]);
       const dshPath = path.join(home, targets[1]);
       const query = '{{ $p := index (fromToml .chezmoi.stdin) "model_providers" "rawroute" }}{{ dict "baseURL" $p.base_url "envKey" $p.env_key | toJson }}';
@@ -139,8 +127,7 @@ export function configure({ mode, home = os.homedir(), env = process.env, source
       throw new Error(`Rawroute switch failed; ${rollbackFailed ? 'rollback incomplete—restore from private backup' : 'previous configs and marker restored'}. Backup: ${backup}. Sensitive output withheld.`);
     }
     const updated = ['Codex', 'DSH'].filter((_, i) => paths.includes(path.join(home, targets[i])));
-    if (museAvailable) updated.push('Muse Code');
-    return { mode, urlEnv, envKey, warning, dryRun: false, backup, dshAvailable, museAvailable, updated };
+    return { mode, urlEnv, envKey, warning, dryRun: false, backup, dshAvailable, updated };
   } finally {
     fs.closeSync(fd);
     fs.unlinkSync(lock);

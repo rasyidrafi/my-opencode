@@ -81,3 +81,4 @@ xfce4
 .config/services/restart-openchamber.mjs
 .config/t3code/uninstall.sh
 .config/t3code/connect-env.sh
+.config/muse/settings.mjs

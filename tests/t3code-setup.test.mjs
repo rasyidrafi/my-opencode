@@ -478,22 +478,38 @@ test('links only managed CLIs, disables default Claude and preserves other insta
   assert.equal(fs.statSync(m.settings).ino, before.ino);
 });
 
-test('links the managed Muse launcher with its native catalog independently of npm providers', t => {
+test('links native Muse without requiring settings or RawRoute auth', t => {
   const m = machine(t, { customPaths: true });
   const binaryPath = path.join(m.home, '.local/bin/muse');
-  write(binaryPath, '#!/bin/sh\n');
-  fs.chmodSync(binaryPath, 0o755);
   const read = () => JSON.parse(fs.readFileSync(m.settings)).providerInstances.muse;
+  write(binaryPath, '#!/bin/sh\n');
+  fs.chmodSync(binaryPath, 0o644);
   setup(m.options);
   assert.equal(read(), undefined);
-  write(path.join(m.home, '.config/muse/settings.json'), JSON.stringify({
-    model: 'muse-ember-1.1', endpoint_transport: { auth: 'command' },
-  }));
+
+  fs.chmodSync(binaryPath, 0o755);
   setup(m.options);
   assert.deepEqual(read(), { driver: 'muse', enabled: true, config: { binaryPath, customModels: [] } });
   const previous = fs.readFileSync(m.settings, 'utf8');
   setup(m.options);
   assert.equal(fs.readFileSync(m.settings, 'utf8'), previous);
+  assert.ok(!fs.existsSync(path.join(m.home, '.config/muse/settings.json')));
+});
+
+test('upstream setup links Muse from PATH when the official install location is absent', t => {
+  const m = machine(t);
+  const bin = path.join(m.home, 'custom bin');
+  const binaryPath = path.join(bin, 'muse');
+  const settingsPath = path.join(m.home, '.config/muse/settings.json');
+  const settings = JSON.stringify({ model: 'muse-ember-1.1', contributor_mode_enabled: true });
+  write(binaryPath, '#!/bin/sh\n');
+  fs.chmodSync(binaryPath, 0o755);
+  write(settingsPath, settings);
+  m.env.PATH = bin;
+  setup(m.options, { upstream: true });
+  assert.deepEqual(JSON.parse(fs.readFileSync(m.settings)).providerInstances.muse,
+    { driver: 'muse', enabled: true, config: { binaryPath, customModels: [] } });
+  assert.equal(fs.readFileSync(settingsPath, 'utf8'), settings);
 });
 
 test('invalid settings stop setup safely and a failed install rolls back provider changes', t => {

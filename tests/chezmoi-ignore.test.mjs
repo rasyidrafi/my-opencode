@@ -77,3 +77,36 @@ test('base apply configures a Mise gh shim without provisioning opt-in app confi
     assert.ok(!fs.existsSync(path.join(home, target)), `${target} should not exist`);
   }
 });
+
+test('opt-in Muse settings keep only Ember 1.1 and preserve unrelated settings', { skip: !available }, t => {
+  const home = fs.mkdtempSync(path.join(os.tmpdir(), 'chezmoi-muse-settings-'));
+  t.after(() => fs.rmSync(home, { recursive: true, force: true }));
+  const target = path.join(home, '.config/muse/settings.json');
+  fs.mkdirSync(path.dirname(target), { recursive: true });
+  const apply = () => {
+    const result = spawnSync(resolvedBinary, ['--source', source, '--destination', home, '--no-tty', 'apply', '--force', target], {
+      env: { ...process.env, HOME: home, XDG_CONFIG_HOME: path.join(home, '.config'), MY_OPENCODE_SETUP_CONFIG: 'muse' },
+      encoding: 'utf8',
+    });
+    assert.equal(result.status, 0, result.stderr);
+  };
+  apply();
+  const managedTools = { web_search: { mode: 'off' }, web_fetch: { enabled: false } };
+  const model = 'muse-ember-1.1';
+  const ember = { model_id: model, provider_id: 'meta', profile_id: 'tbh', display_label: 'Muse Ember 1.1' };
+  assert.deepEqual(JSON.parse(fs.readFileSync(target, 'utf8')), { schema_version: 1, model, model_catalog: [{ ...ember, is_default: true }],
+    contributor_mode_enabled: true, agents: { execution_capacity: 1 }, tools: managedTools });
+  const nativeEmber = { ...ember, context_limit: 1234, output_limit: 567, is_default: false };
+  const existing = { schema_version: 1, model: 'native-model', model_catalog: [{ model_id: 'native-model', is_default: true }, null, nativeEmber],
+    endpoint_transport: { auth: 'command', bearer_command: ['key-helper'] },
+    agents: { execution_capacity: 2, custom: {} }, contributor_mode_enabled: false,
+    tools: { custom: {}, web_search: { mode: 'client' }, web_fetch: { enabled: true, timeout_seconds: 15 } } };
+  fs.writeFileSync(target, JSON.stringify(existing));
+  apply();
+  const updated = fs.readFileSync(target, 'utf8');
+  assert.deepEqual(JSON.parse(updated), { ...existing, model, model_catalog: [{ ...nativeEmber, is_default: true }], contributor_mode_enabled: true,
+    agents: { ...existing.agents, execution_capacity: 1 },
+    tools: { ...existing.tools, ...managedTools, web_fetch: { ...existing.tools.web_fetch, ...managedTools.web_fetch } } });
+  apply();
+  assert.equal(fs.readFileSync(target, 'utf8'), updated);
+});

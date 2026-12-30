@@ -205,18 +205,17 @@ function managedProviders(home, options) {
     config.match(/^model_catalog_json = ['"](.+)['"]$/m)?.[1] === catalog && fs.existsSync(catalog);
   const hasPi = fs.existsSync(path.join(piDir, 'extensions/rawroute.ts')) && fs.existsSync(piSettings);
   const providers = {};
-  const muse = path.join(home, '.local/bin/muse');
-  const museSettings = path.join(home, '.config/muse/settings.json');
-  if (fs.statSync(muse, { throwIfNoEntry: false })?.isFile() && fs.existsSync(museSettings)) {
-    const settings = json(fs.readFileSync(museSettings, 'utf8'), museSettings);
-    if (settings?.model === 'muse-ember-1.1' && settings.endpoint_transport?.auth === 'command') {
-      try {
-        fs.accessSync(muse, fs.constants.X_OK);
-        // The native driver reads Muse's catalog; extra T3 models would extend it.
-        providers.muse = { binaryPath: muse, customModels: [] };
-      } catch { /* Not an executable installation. */ }
-    }
-  }
+  const muse = [path.join(home, '.local/bin/muse'),
+    ...(options.env.PATH ?? '').split(path.delimiter).filter(dir => path.isAbsolute(dir)).map(dir => path.join(dir, 'muse')),
+  ].find(binary => {
+    try {
+      if (!fs.statSync(binary, { throwIfNoEntry: false })?.isFile()) return false;
+      fs.accessSync(binary, fs.constants.X_OK);
+      return true;
+    } catch { return false; }
+  });
+  // The native driver uses Muse's own authentication and model catalog.
+  if (muse) providers.muse = { binaryPath: muse, customModels: [] };
   // OpenCode needs no setup marker. Check the active npm prefix even when it
   // is the only CLI, rather than mistaking a stale shim for an installation.
   let prefix;
