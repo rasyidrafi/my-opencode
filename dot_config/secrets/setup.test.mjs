@@ -31,6 +31,14 @@ test('registers Simulator Hub values from matching Bitwarden items', () => {
   }
 });
 
+test('exports the Kenari TTS API key from its matching Bitwarden item', () => {
+  const manifest = JSON.parse(readFileSync(new URL('./manifest.json', import.meta.url), 'utf8'));
+  const name = 'KENARI_TTS_API_KEY';
+  assert.deepEqual(manifest.secrets.find(entry => entry.name === name), {
+    name, item: name, field: 'login.password', output: 'env',
+  });
+});
+
 test('does not export the retired OpenCode encryption key', () => {
   const manifest = JSON.parse(readFileSync(new URL('./manifest.json', import.meta.url), 'utf8'));
   assert.equal(manifest.secrets.some(entry => entry.name === 'OPENCODE_CREDENTIALS_KEY'), false);
