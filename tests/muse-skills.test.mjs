@@ -15,7 +15,7 @@ const museDir = path.join(source, 'workspace', 'custom-skills');
 const skillNames = fs.readdirSync(skillsDir)
   .filter(name => fs.statSync(path.join(skillsDir, name)).isDirectory() && fs.existsSync(path.join(skillsDir, name, 'SKILL.md')))
   .sort();
-const retiredNames = new Set(['classification', 'delegation']);
+const retiredNames = new Set(['classification', 'delegation', 'kenari-tts']);
 
 test('every shared agent skill has a Muse symlink and vice versa', () => {
   assert.ok(skillNames.length > 0);

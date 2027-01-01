@@ -96,7 +96,7 @@ export function installShellLoader(homeDirectory = home, secretsDirectory = dire
 
 export function retiredEnvironmentNames(current, previous = [], retired = []) {
   const active = new Set(current);
-  const names = [...new Set(['CCS_LOCAL_API_KEY', ...previous, ...retired])];
+  const names = [...new Set(['CCS_LOCAL_API_KEY', 'KENARI_TTS_API_KEY', ...previous, ...retired])];
   if (names.some(name => !/^[A-Z_][A-Z0-9_]*$/.test(name) || name.startsWith('BW_') || ['PATH', 'HOME', 'SHELL', 'NODE_OPTIONS', 'LD_PRELOAD', 'LD_LIBRARY_PATH'].includes(name))) {
     throw new Error('Invalid managed environment identifier.');
   }

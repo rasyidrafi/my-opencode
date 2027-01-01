@@ -49,6 +49,8 @@ workspace/custom-skills/communication-style
 workspace/custom-skills/classification
 .agents/skills/delegation
 workspace/custom-skills/delegation
+.agents/skills/kenari-tts
+workspace/custom-skills/kenari-tts
 .config/openclaw/setup.mjs
 .config/openclaw/service.sh
 .config/waydroid/setup.mjs

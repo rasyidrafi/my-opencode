@@ -31,9 +31,10 @@ test('registers Simulator Hub values from matching Bitwarden items', () => {
   }
 });
 
-test('exports the Kenari TTS API key from its matching Bitwarden item', () => {
+test('replaces the Kenari credential with the Gemini TTS Bitwarden item', () => {
   const manifest = JSON.parse(readFileSync(new URL('./manifest.json', import.meta.url), 'utf8'));
-  const name = 'KENARI_TTS_API_KEY';
+  const name = 'GEMINI_TTS_API_KEY';
+  assert.ok(!manifest.secrets.some(entry => entry.name === 'KENARI_TTS_API_KEY' || entry.item === 'KENARI_TTS_API_KEY'));
   assert.deepEqual(manifest.secrets.find(entry => entry.name === name), {
     name, item: name, field: 'login.password', output: 'env',
   });
@@ -66,23 +67,24 @@ test('does not register System One values', () => {
 });
 
 test('retires only previous managed names and keeps reintroduced names', () => {
-  assert.deepEqual(retiredEnvironmentNames(['KEEP', 'RETURNED'], ['KEEP', 'OLD'], ['RETURNED']), ['CCS_LOCAL_API_KEY', 'OLD']);
+  assert.deepEqual(retiredEnvironmentNames(['KEEP', 'RETURNED'], ['KEEP', 'OLD'], ['RETURNED']), ['CCS_LOCAL_API_KEY', 'KENARI_TTS_API_KEY', 'OLD']);
   assert.throws(() => retiredEnvironmentNames([], ['HOME']), /Invalid/);
   assert.throws(() => retiredEnvironmentNames([], ['BAD;COMMAND']), /Invalid/);
 });
 
 test('Bash replaces stale values with latest secrets and skips an already-current value', () => {
   const script = renderEnvironment({ ACTIVE: 'latest', EMPTY: 'filled', SAME: 'current', NEW: 'new' }, ['OLD']);
-  const result = spawnSync(process.env.BASH_TEST_BINARY || 'bash', ['-c', `set -e\nreadonly SAME\n${script}\nprintf '%s|%s|%s|%s|%s|%s|%s' "\${OLD-unset}" "\${CCS_LOCAL_API_KEY-unset}" "$ACTIVE" "$EMPTY" "$SAME" "$NEW" "$UNRELATED"`], {
-    encoding: 'utf8', env: { ...process.env, OLD: 'old', CCS_LOCAL_API_KEY: 'old', ACTIVE: 'stale', EMPTY: '', SAME: 'current', UNRELATED: 'keep' },
+  const result = spawnSync(process.env.BASH_TEST_BINARY || 'bash', ['-c', `set -e\nreadonly SAME\n${script}\nprintf '%s|%s|%s|%s|%s|%s|%s' "\${OLD-unset}" "\${CCS_LOCAL_API_KEY-unset}/\${KENARI_TTS_API_KEY-unset}" "$ACTIVE" "$EMPTY" "$SAME" "$NEW" "$UNRELATED"`], {
+    encoding: 'utf8', env: { ...process.env, OLD: 'old', CCS_LOCAL_API_KEY: 'old', KENARI_TTS_API_KEY: 'old', ACTIVE: 'stale', EMPTY: '', SAME: 'current', UNRELATED: 'keep' },
   });
   assert.equal(result.status, 0);
-  assert.equal(result.stdout, 'unset|unset|latest|filled|current|new|keep');
+  assert.equal(result.stdout, 'unset|unset/unset|latest|filled|current|new|keep');
 });
 
 test('Fish clears retired names without clearing active names', () => {
   const script = renderEnvironmentFish({ ACTIVE: 'managed' }, ['OLD', 'ACTIVE']);
   assert.ok(script.includes('set -e OLD\n'));
   assert.ok(script.includes('set -e CCS_LOCAL_API_KEY\n'));
+  assert.ok(script.includes('set -e KENARI_TTS_API_KEY\n'));
   assert.ok(!script.includes('set -e ACTIVE\n'));
 });

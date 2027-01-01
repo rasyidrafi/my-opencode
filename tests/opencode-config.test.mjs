@@ -148,6 +148,26 @@ test('chezmoi installs the WhatsApp skill and its reference globally', t => {
   }
 });
 
+test('chezmoi deploys gemini-tts and removes the retired kenari-tts skill and link', t => {
+  const { applyAll, home, put } = fixture(t);
+  const oldSkill = path.join(home, '.agents/skills/kenari-tts');
+  const target = path.join(home, '.agents/skills/gemini-tts');
+  const links = path.join(home, 'workspace/custom-skills');
+  put('.agents/skills/kenari-tts/SKILL.md', 'retired');
+  put('.agents/skills/kenari-tts/scripts/speech.mjs', 'retired');
+  fs.mkdirSync(links, { recursive: true });
+  fs.symlinkSync(oldSkill, path.join(links, 'kenari-tts'));
+
+  applyAll();
+  assert.equal(fs.existsSync(oldSkill), false);
+  assert.throws(() => fs.lstatSync(path.join(links, 'kenari-tts')), { code: 'ENOENT' });
+  assert.equal(fs.readlinkSync(path.join(links, 'gemini-tts')), target);
+  for (const file of ['SKILL.md', 'scripts/speech.sh', 'references/payloads.md']) {
+    assert.equal(fs.readFileSync(path.join(target, file), 'utf8'),
+      fs.readFileSync(path.join(repository, 'dot_agents/skills/gemini-tts', file), 'utf8'));
+  }
+});
+
 test('chezmoi removes the communication-style skill and workspace symlink', t => {
   const { applyAll, home } = fixture(t);
   const target = path.join(home, '.agents/skills/communication-style');
