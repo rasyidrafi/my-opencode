@@ -1,9 +1,21 @@
 {{- /* chezmoi:modify-template */ -}}
 {{- $config := fromToml .chezmoi.stdin -}}
 {{- $route := includeTemplate "rawroute-endpoint" . | fromJson -}}
-{{- $config = $config | setValueAtPath "model" "gpt-6.3-astra" -}}
-{{- $config = $config | setValueAtPath "model_reasoning_effort" "persistent" -}}
-{{- $config = $config | setValueAtPath "model_catalog_json" (joinPath .chezmoi.destDir ".codex" "rawroute-models.json") -}}
+{{- /* Retire only the defaults that accompanied our generated catalog. */ -}}
+{{- if eq (index $config "model_catalog_json") (joinPath .chezmoi.destDir ".codex" "rawroute-models.json") -}}
+  {{- $config = $config | deleteValueAtPath "model_catalog_json" -}}
+  {{- range $key, $value := dict "model" "gpt-6.3-astra" "model_reasoning_effort" "persistent" -}}
+    {{- if eq (index $config $key) $value -}}
+      {{- $config = $config | deleteValueAtPath $key -}}
+    {{- end -}}
+  {{- end -}}
+  {{- if and (index $config "agents") (eq (index $config "agents" "enabled") false) -}}
+    {{- $config = $config | deleteValueAtPath "agents.enabled" -}}
+    {{- if not (index $config "agents") -}}
+      {{- $config = $config | deleteValueAtPath "agents" -}}
+    {{- end -}}
+  {{- end -}}
+{{- end -}}
 {{- $config = $config | setValueAtPath "approval_policy" "never" -}}
 {{- $config = $config | setValueAtPath "sandbox_mode" "danger-full-access" -}}
 {{- $config = $config | setValueAtPath "model_provider" "rawroute" -}}
@@ -17,7 +29,6 @@
 {{- $config = $config | setValueAtPath "model_providers.rawroute.wire_api" "responses" -}}
 {{- $config = $config | setValueAtPath "model_providers.rawroute.env_key" $route.envKey -}}
 {{- $config = $config | deleteValueAtPath "model_providers.rawroute.experimental_bearer_token" -}}
-{{- $config = $config | setValueAtPath "agents.enabled" false -}}
 {{- /* Flatten the encoder's visual nesting and omit redundant parent headers.
       Verify the result parses identically before allowing chezmoi to write it. */ -}}
 {{- $encoded := $config | toToml -}}

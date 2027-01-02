@@ -200,12 +200,8 @@ function retireTestService(options) {
 
 function managedProviders(home, options) {
   const codexHome = path.join(home, '.codex');
-  const catalog = path.join(codexHome, 'rawroute-models.json');
-  const config = readOptional(path.join(codexHome, 'config.toml')) ?? '';
   const piDir = path.join(home, '.pi/agent');
   const piSettings = path.join(piDir, 'settings.json');
-  const hasCodex = /^model_provider = ['"]rawroute['"]$/m.test(config) &&
-    config.match(/^model_catalog_json = ['"](.+)['"]$/m)?.[1] === catalog && fs.existsSync(catalog);
   const hasPi = fs.existsSync(path.join(piDir, 'extensions/rawroute.ts')) && fs.existsSync(piSettings);
   const providers = {};
   const muse = [path.join(home, '.local/bin/muse'),
@@ -224,7 +220,7 @@ function managedProviders(home, options) {
   let prefix;
   try { prefix = npmGlobalPrefix(options); }
   catch (error) {
-    if (hasCodex || hasPi) throw error;
+    if (hasPi) throw error;
     return providers;
   }
   const installed = (name, bin) => {
@@ -233,16 +229,8 @@ function managedProviders(home, options) {
     try { fs.accessSync(pkg.binary, fs.constants.X_OK); } catch { return; }
     return pkg.binary;
   };
-  const codex = hasCodex && installed('@openai/codex', 'codex');
-  if (codex) {
-    const models = json(fs.readFileSync(catalog, 'utf8'), catalog)?.models;
-    // Also recognize Luna-only catalogs from older codex:setup runs.
-    if (Array.isArray(models) && models.some(model => model?.slug === 'gpt-6-luna') &&
-        (models.length === 1 || (models.length === 2 && models.some(model => model?.slug === 'gpt-6.3-astra')))) {
-      // T3 appends customModels to app-server's model/list. Keep only the CLI catalog.
-      providers.codex = { setupMode: 'existing', binaryPath: codex, homePath: codexHome, shadowHomePath: '', customModels: [] };
-    }
-  }
+  const codex = installed('@openai/codex', 'codex');
+  if (codex) providers.codex = { setupMode: 'existing', binaryPath: codex, homePath: codexHome, shadowHomePath: '' };
   const pi = hasPi && installed('@earendil-works/pi-coding-agent', 'pi');
   if (pi && json(fs.readFileSync(piSettings, 'utf8'), piSettings)?.defaultProvider === 'rawroute') {
     providers.pi = { binaryPath: pi };
@@ -311,6 +299,11 @@ export function configureProviders(base, home, options) {
     const instance = instances[driver] ??= { driver };
     if (instance.driver !== driver || (instance.config !== undefined && !record(instance.config))) {
       throw new Error(`Conflicting T3 Code provider instance: ${driver}`);
+    }
+    if (driver === 'codex') {
+      // Use T3's default activation and preserve explicit opt-outs and model preferences.
+      instance.config = { ...instance.config, ...fields };
+      continue;
     }
     instance.enabled = driver !== 'claudeAgent';
     if (instance.enabled) instance.config = { ...instance.config, ...fields };

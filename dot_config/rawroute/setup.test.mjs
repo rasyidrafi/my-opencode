@@ -109,8 +109,19 @@ test('symlink targets and concurrent switches are refused', () => fixture(({ put
   assert.equal(fs.readFileSync(path.join(args.home, 'original'), 'utf8'), 'safe');
 }));
 
-test('switches enforce Codex Astra with persistent reasoning and preserve trust while only a full apply resets OpenCode', { skip: !chezmoi && 'Set CHEZMOI_TEST_BINARY to a real chezmoi executable.' }, () => fixture(({ put, ...args }) => {
-  put('.codex/config.toml', 'custom_setting = "keep-me"\n[projects."/example"]\ntrust_level = "trusted"\n');
+test('switches retire old Codex defaults and preserve trust while only a full apply resets OpenCode', { skip: !chezmoi && 'Set CHEZMOI_TEST_BINARY to a real chezmoi executable.' }, () => fixture(({ put, ...args }) => {
+  put('.codex/rawroute-models.json', '{}');
+  put('.codex/config.toml', `model_catalog_json = "${args.home}/.codex/rawroute-models.json"
+model = "gpt-6.3-astra"
+model_reasoning_effort = "persistent"
+approval_policy = "never"
+sandbox_mode = "danger-full-access"
+custom_setting = "keep-me"
+[agents]
+enabled = false
+[projects."/example"]
+trust_level = "trusted"
+`);
   const localOpenCode = { model: 'custom/main', agents: { custom: { model: 'custom/general#high' } } };
   put('.config/opencode/opencode.json', JSON.stringify(localOpenCode));
   put('.config/rawroute/rawroute-local-enabled', '1\n');
@@ -119,9 +130,9 @@ test('switches enforce Codex Astra with persistent reasoning and preserve trust 
     const json = JSON.parse(fs.readFileSync(path.join(args.home, '.config/opencode/opencode.json'), 'utf8'));
     assert.deepEqual(json, expectedOpenCode);
     const toml = fs.readFileSync(path.join(args.home, '.codex/config.toml'), 'utf8');
-    assert.match(toml, /^model = ['"]gpt-6\.3-astra['"]$/m);
-    assert.match(toml, /^model_reasoning_effort = ['"]persistent['"]$/m);
-    assert.equal(toml.match(/^model_catalog_json = ['"](.+)['"]$/m)?.[1], path.join(args.home, '.codex/rawroute-models.json'));
+    assert.match(toml, /^approval_policy = ['"]never['"]$/m);
+    assert.match(toml, /^sandbox_mode = ['"]danger-full-access['"]$/m);
+    assert.doesNotMatch(toml, /^enabled =/m);
     const { urlEnv, envKey } = modes[mode];
     const reference = `{env:${urlEnv}}`;
     assert.ok(toml.includes(args.env[urlEnv]));
@@ -135,14 +146,21 @@ test('switches enforce Codex Astra with persistent reasoning and preserve trust 
     return toml;
   };
   configure({ ...args, mode: 'default', env: { ...args.env, RAWROUTE_LOCAL_API_KEY: '' } });
-  readConfigs('default', localOpenCode);
+  const setup = spawnSync(chezmoi, ['--source', repository, '--destination', args.home, '--no-tty',
+    'apply', '--force', path.join(args.home, '.codex')], {
+    env: { ...args.env, MY_OPENCODE_SETUP_CONFIG: 'codex' }, encoding: 'utf8',
+  });
+  assert.equal(setup.status, 0, setup.stderr);
+  assert.ok(!fs.existsSync(path.join(args.home, '.codex/rawroute-models.json')));
+  assert.doesNotMatch(readConfigs('default', localOpenCode), /^model(?:_catalog_json|_reasoning_effort)? =/m);
   assert.equal(fs.existsSync(path.join(args.home, '.config/rawroute/rawroute-local-enabled')), false);
   const codexFile = path.join(args.home, '.codex/config.toml');
-  put('.codex/config.toml', fs.readFileSync(codexFile, 'utf8')
-    .replace(/^model = .*$/m, 'model = "gpt-6-astra"')
-    .replace(/^model_reasoning_effort = .*$/m, 'model_reasoning_effort = "low"'));
+  put('.codex/config.toml', 'model = "custom"\nmodel_reasoning_effort = "low"\nmodel_catalog_json = "/custom.json"\n' + fs.readFileSync(codexFile, 'utf8'));
   configure({ ...args, mode: 'local' });
   const local = readConfigs('local', localOpenCode);
+  assert.match(local, /^model = ['"]custom['"]$/m);
+  assert.match(local, /^model_reasoning_effort = ['"]low['"]$/m);
+  assert.match(local, /^model_catalog_json = ['"]\/custom.json['"]$/m);
   const staleSource = '{"sourceDir":"obsolete-checkout"}\n';
   put('.config/rawroute/source.json', staleSource);
   const r = spawnSync(chezmoi, ['--source', repository, '--destination', args.home, '--no-tty', 'apply', '--init', '--force'], { env: args.env, encoding: 'utf8', timeout: 60_000 });
@@ -200,6 +218,9 @@ test('opt-in config and switches write references without any RawRoute env', { s
   const check = ({ urlEnv, envKey }) => {
     const reference = `{env:${urlEnv}}`;
     const codex = read('.codex/config.toml');
+    assert.match(codex, /^approval_policy = ['"]never['"]$/m);
+    assert.match(codex, /^sandbox_mode = ['"]danger-full-access['"]$/m);
+    assert.doesNotMatch(codex, /^(model|model_catalog_json|model_reasoning_effort|enabled) =/m);
     assert.ok(codex.includes(reference));
     assert.ok(codex.includes(envKey));
     const config = JSON.parse(read('.config/opencode/opencode.json'));

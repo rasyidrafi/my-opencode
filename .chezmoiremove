@@ -1,4 +1,5 @@
 # Targets retired from the source. chezmoi removes them on apply.
+.codex/rawroute-models.json
 .config/openchamber/settings.json
 .config/openchamber/preferences.json
 .config/openchamber/provider-logos/provider-0eb67fd0ddab47bc30e456659c2b0f949883b420-1797668459840.svg

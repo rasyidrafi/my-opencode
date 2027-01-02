@@ -435,6 +435,15 @@ test('OpenCode filtering uses cached T3 slugs on probe failure and picks up new 
   assert.deepEqual(hidden(), ['opencode/cached', 'opencode/new-free']);
 });
 
+test('connects official Codex without a config, catalog or activation override', t => {
+  const m = machine(t, { customPaths: true });
+  const binaryPath = installProvider(m, 'codex');
+  setup(m.options);
+  assert.deepEqual(JSON.parse(fs.readFileSync(m.settings)).providerInstances.codex, {
+    driver: 'codex', config: { setupMode: 'existing', binaryPath, homePath: path.join(m.home, '.codex'), shadowHomePath: '' },
+  });
+});
+
 test('links only managed CLIs, disables default Claude and preserves other instances and preferences', async t => {
   const m = machine(t, { customPaths: true });
   const codex = installProvider(m, 'codex');
@@ -457,13 +466,8 @@ test('links only managed CLIs, disables default Claude and preserves other insta
   assert.equal(read().providerInstances.pi.enabled, false);
 
   const homePath = path.join(m.home, '.codex');
-  const catalog = path.join(homePath, 'rawroute-models.json');
-  write(path.join(homePath, 'config.toml'), `model_provider = 'rawroute'\nmodel_catalog_json = '${catalog}'\n`);
-  write(catalog, JSON.stringify({ models: [{ slug: 'gpt-6.3-astra' }, { slug: 'gpt-6-luna' }] }));
-  setup(m.options);
-  assert.deepEqual(read().providerInstances.codex, { driver: 'codex', enabled: true,
-    config: { setupMode: 'existing', binaryPath: codex, homePath, shadowHomePath: '', customModels: [] } });
-  assert.equal(read().providerInstances.pi.enabled, false);
+  assert.deepEqual(read().providerInstances.codex, { driver: 'codex', enabled: false,
+    config: { enabled: false, setupMode: 'existing', binaryPath: codex, homePath, shadowHomePath: '', customModels: ['extra'] } });
 
   write(path.join(m.home, '.pi/agent/extensions/rawroute.ts'), '');
   write(path.join(m.home, '.pi/agent/settings.json'), '{"defaultProvider":"rawroute"}');

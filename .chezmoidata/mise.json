@@ -399,7 +399,7 @@
       },
       {
         "name": "codex:setup",
-        "description": "Install official Codex, configure Astra 6.3 (persistent) and Luna, and start its app-server daemon",
+        "description": "Install official Codex, configure RawRoute access, and start its app-server daemon",
         "script": "codex/setup.mjs",
         "args": "",
         "platforms": [

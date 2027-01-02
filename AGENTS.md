@@ -23,7 +23,7 @@ This is a **Chezmoi + Mise** source repository. Never edit deployed files in `$H
 | Pi CLI and pinned editing and compaction packages (load compaction through the wrapper, not twice) | [`dot_config/pi/setup.mjs`](dot_config/pi/setup.mjs), [`dot_pi/agent/extensions/quiet-cached-compaction.ts`](dot_pi/agent/extensions/quiet-cached-compaction.ts) |
 | OpenCode config & CLI installation | [`dot_config/opencode/opencode.json`](dot_config/opencode/opencode.json), [`dot_config/services/opencode-setup.mjs`](dot_config/services/opencode-setup.mjs), [`dot_config/services/opencode-uninstall.mjs`](dot_config/services/opencode-uninstall.mjs) |
 | T3 Code provider detection and registration | [`dot_config/t3code/setup.mjs`](dot_config/t3code/setup.mjs), [`dot_config/t3code/managed-providers.mjs`](dot_config/t3code/managed-providers.mjs) |
-| Codex config merge & Astra/Luna catalog generated from the official CLI | [`dot_codex/modify_config.toml`](dot_codex/modify_config.toml), [`dot_config/codex/setup.mjs`](dot_config/codex/setup.mjs) |
+| Official Codex CLI and RawRoute provider merge | [`dot_codex/modify_config.toml`](dot_codex/modify_config.toml), [`dot_config/codex/setup.mjs`](dot_config/codex/setup.mjs) |
 | Secrets reference manifest | [`dot_config/secrets/manifest.json`](dot_config/secrets/manifest.json) |
 | Tailscale account connection & optional T3 Code pairing over Tailscale Serve | [`dot_config/tailscale/setup.mjs`](dot_config/tailscale/setup.mjs), [`dot_config/t3code/setup.mjs`](dot_config/t3code/setup.mjs) |
 | SSH managed endpoints | [`dot_ssh/modify_config`](dot_ssh/modify_config) |
@@ -37,7 +37,7 @@ This is a **Chezmoi + Mise** source repository. Never edit deployed files in `$H
 
 ## Editing Conventions & Invariants
 
-- **Chezmoi `modify_*` templates**: Must remain idempotent, preserve unmanaged user settings (e.g., local SSH `IdentityAgent`/`IdentityFile`, Codex project trust entries), and keep LF line endings as configured in [`.gitattributes`](.gitattributes). Codex's top-level model, reasoning effort and catalog path are managed.
+- **Chezmoi `modify_*` templates**: Must remain idempotent, preserve unmanaged user settings (e.g., local SSH `IdentityAgent`/`IdentityFile`, Codex project trust entries), and keep LF line endings as configured in [`.gitattributes`](.gitattributes). Codex setup manages the RawRoute connection, `approval_policy = "never"` and `sandbox_mode = "danger-full-access"`. Preserve user model preferences when retiring the old generated catalog.
 - **Platform support**: Mise tasks and tools target Linux. Keep task guards and Mise rendering aligned, and reject Android/Termux even when it reports Linux.
 - Mise tools may declare `architectures` using Chezmoi architecture names; render unsupported architectures as disabled entries.
 - **Ignore & cleanup rules**:
