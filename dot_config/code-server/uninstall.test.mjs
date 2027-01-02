@@ -5,7 +5,7 @@ import path from 'node:path';
 import { test } from 'node:test';
 import { uninstall } from './uninstall.mjs';
 
-test('removes managed service and standalone releases, preserving user data, and is repeatable', (t) => {
+test('removes managed installation and code-server data in default and custom XDG locations, and is repeatable', (t) => {
   const home = fs.mkdtempSync(path.join(os.tmpdir(), 'code-server-test-'));
   t.after(() => fs.rmSync(home, { recursive: true, force: true }));
   const config = path.join(home, 'custom-config');
@@ -20,15 +20,27 @@ test('removes managed service and standalone releases, preserving user data, and
   fs.symlinkSync(path.join(release, 'code-server'), bin);
   fs.mkdirSync(path.join(config, 'code-server'));
   fs.writeFileSync(path.join(config, 'code-server/config.yaml'), 'keep');
+  const data = path.join(home, 'custom-data');
+  const cache = path.join(home, 'custom-cache');
+  const roots = [data, cache, path.join(home, '.config'), path.join(home, '.local/share'), path.join(home, '.cache')];
+  for (const root of roots) {
+    fs.mkdirSync(path.join(root, 'code-server'), { recursive: true });
+    fs.writeFileSync(path.join(root, 'code-server', 'data'), 'remove');
+    fs.writeFileSync(path.join(root, 'unrelated'), 'keep');
+  }
   const calls = [];
-  const options = { env: { HOME: home, XDG_CONFIG_HOME: config }, execute: (cmd, args) => { calls.push([cmd, ...args]); return { status: 0 }; }, log: () => {} };
+  const options = { env: { HOME: home, XDG_CONFIG_HOME: config, XDG_DATA_HOME: data, XDG_CACHE_HOME: cache }, execute: (cmd, args) => { calls.push([cmd, ...args]); return { status: 0 }; }, log: () => {} };
   uninstall(options);
   uninstall(options);
   assert.deepEqual(calls, [['systemctl', '--user', 'disable', '--now', 'code-server.service'], ['systemctl', '--user', 'daemon-reload']]);
   assert.equal(fs.existsSync(unit), false);
   assert.equal(fs.existsSync(bin), false);
   assert.equal(fs.existsSync(release), false);
-  assert.equal(fs.readFileSync(path.join(config, 'code-server/config.yaml'), 'utf8'), 'keep');
+  assert.equal(fs.existsSync(path.join(config, 'code-server')), false);
+  for (const root of roots) {
+    assert.equal(fs.existsSync(path.join(root, 'code-server')), false);
+    assert.equal(fs.readFileSync(path.join(root, 'unrelated'), 'utf8'), 'keep');
+  }
 });
 
 test('refuses to remove an unmanaged service', (t) => {

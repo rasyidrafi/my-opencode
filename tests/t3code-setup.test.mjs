@@ -6,7 +6,10 @@ import path from 'node:path';
 import { test } from 'node:test';
 import { fileURLToPath } from 'node:url';
 import { parseEnv } from 'node:util';
-import { connect, scheduleFromT3, setup } from '../dot_config/t3code/setup.mjs';
+import { connect, scheduleFromT3, setup as setupDefault } from '../dot_config/t3code/setup.mjs';
+
+// Legacy community migration tests explicitly exercise the old activation path.
+const setup = (input, options = { upstream: false }) => setupDefault(input, options);
 
 const release = '0.1.17-c.1';
 const latest = 'https://api.github.com/repos/rasyidrafi/t3code-deployment/releases/latest';
@@ -233,7 +236,7 @@ test('upstream replaces the community launcher and service, preserving data and 
   const data = path.join(m.base, 'userdata', 'session.sqlite');
   write(data, 'shared session data');
   m.calls.length = 0;
-  setup(m.options, { upstream: true });
+  setupDefault(m.options);
   assert.ok(m.calls.includes('official installer'));
   assert.ok(!m.calls.includes('latest') && !m.calls.includes('download'));
   assert.ok(m.calls.indexOf('stop t3code-patched.service') < m.calls.indexOf('service install'));

@@ -93,3 +93,9 @@ xfce4
 .config/dsh/uninstall.mjs
 .dsh/profiles/acp/cordis.patch.yml
 .config/zcode/setup.mjs
+.config/code-server/setup.mjs
+.config/services/playwriter-setup.mjs
+.config/selkies/setup.sh
+.config/selkies/prepare-web.py
+.config/selkies/selkies-desktop.service
+.config/selkies/SHA256SUMS

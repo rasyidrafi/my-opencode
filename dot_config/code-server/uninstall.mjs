@@ -41,7 +41,17 @@ export function uninstall({ env = process.env, platform = process.platform, exec
       if (/^code-server-\d[\w.+-]*$/.test(name)) fs.rmSync(path.join(lib, name), { recursive: true, force: true });
     }
   }
-  log('code-server service and standalone releases removed; configuration and user data preserved.');
+  const dataRoots = [
+    [env.XDG_CONFIG_HOME, path.join(home, '.config')],
+    [env.XDG_DATA_HOME, path.join(home, '.local', 'share')],
+    [env.XDG_CACHE_HOME, path.join(home, '.cache')],
+  ];
+  for (const roots of dataRoots) {
+    for (const root of new Set(roots.filter(value => value && path.isAbsolute(value)))) {
+      fs.rmSync(path.join(root, 'code-server'), { recursive: true, force: true });
+    }
+  }
+  log('Managed code-server service and standalone releases, configuration, and user data removed.');
 }
 
 if (process.argv[1] && path.resolve(process.argv[1]) === fileURLToPath(import.meta.url)) {

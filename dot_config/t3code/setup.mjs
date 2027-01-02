@@ -370,7 +370,7 @@ function context(task, { platform = process.platform, env = process.env, execute
   return { home, config, wrapper, base, bin, launcher, options, cli, ctl, execute, env };
 }
 
-export function setup(input, { upstream = false } = {}) {
+export function setup(input, { upstream = true } = {}) {
   const { home, config, wrapper, base, bin, launcher, options, cli, ctl, execute, env } = context('t3code:setup', input);
   fs.accessSync(wrapper, fs.constants.R_OK);
   const fetch = (url, args, extra) => run('curl', [...CURL, '--location', ...args, url],
@@ -557,7 +557,7 @@ export async function connect(options, { tailscale = false } = {}) {
   const dir = path.join(config, 'systemd/user');
   const units = ['t3code.service', 't3code-patched.service'].filter(unit => fs.existsSync(path.join(dir, unit)));
   if (units.length !== 1 || !fs.existsSync(launcher) || !fs.existsSync(wrapper)) {
-    throw new Error('Cannot identify a single T3 installation. Run mise run t3code:setup (community) or mise run t3code:setup --upstream first.');
+    throw new Error('Cannot identify a single T3 installation. Run mise run t3code:setup first.');
   }
   const [unit] = units;
   checkServiceHome(path.join(dir, unit), base);
@@ -627,7 +627,7 @@ if (process.argv[1] && path.resolve(process.argv[1]) === fileURLToPath(import.me
   try {
     const [command, flag, ...extra] = process.argv.slice(2);
     if (command === undefined || (command === '--upstream' && flag === undefined)) {
-      if (!scheduleFromT3(command)) setup(undefined, { upstream: command === '--upstream' });
+      if (!scheduleFromT3(command)) setup();
     }
     else if (command === '--connect' && extra.length === 0 && (flag === undefined || flag === '--tailscale')) {
       await connect(undefined, { tailscale: flag === '--tailscale' });
