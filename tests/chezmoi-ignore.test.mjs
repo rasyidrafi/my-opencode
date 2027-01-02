@@ -11,8 +11,8 @@ const binary = process.env.CHEZMOI_TEST_BINARY || 'chezmoi';
 const available = spawnSync(binary, ['--version']).status === 0;
 const resolvedBinary = path.isAbsolute(binary) ? binary : spawnSync('which', [binary], { encoding: 'utf8' }).stdout?.trim();
 
-test('opt-in app config stays out of base apply and DSH requires an ACP profile', { skip: !available }, t => {
-  const home = fs.mkdtempSync(path.join(os.tmpdir(), 'chezmoi-dsh-'));
+test('opt-in app config stays out of base apply', { skip: !available }, t => {
+  const home = fs.mkdtempSync(path.join(os.tmpdir(), 'chezmoi-opt-in-'));
   t.after(() => fs.rmSync(home, { recursive: true, force: true }));
   const bin = path.join(home, 'bin');
   fs.mkdirSync(bin);
@@ -23,14 +23,9 @@ test('opt-in app config stays out of base apply and DSH requires an ACP profile'
     assert.equal(result.status, 0, result.stderr);
     return result.stdout;
   };
-  assert.match(render('dsh'), /^\.dsh\/\*\*$/m);
-  const profile = path.join(home, '.dsh', 'profiles', 'acp');
-  fs.mkdirSync(profile, { recursive: true });
-  fs.writeFileSync(path.join(profile, 'package.json'), '{}');
-  assert.doesNotMatch(render('dsh'), /^\.dsh\/\*\*$/m);
   const base = render().split('\n');
   for (const [setup, target] of [
-    ['dsh', '.dsh/**'], ['codex', '.codex/**'], ['pi', '.pi/**'], ['muse', '.config/muse/settings.json'],
+    ['codex', '.codex/**'], ['pi', '.pi/**'], ['muse', '.config/muse/settings.json'],
   ]) {
     assert.ok(base.includes(target), `${target} should be ignored on base apply`);
     assert.ok(!render(setup).split('\n').includes(target), `${target} should be included for ${setup}`);

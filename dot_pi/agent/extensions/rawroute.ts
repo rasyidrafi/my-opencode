@@ -40,7 +40,7 @@ export default function (pi: ExtensionAPI) {
     },
     inputLimits: { maxRequestBytes: 536870912, images: { maxPerRequest: 1500, resize } },
   }));
-  // Match the former DeepSeek Responses profile, without GPT-specific tool flags.
+  // Use the Responses API without GPT-specific tool flags.
   const baseModel = (id: string, name: string) => ({
     ...common,
     id,

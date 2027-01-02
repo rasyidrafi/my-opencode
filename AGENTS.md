@@ -17,10 +17,9 @@ This is a **Chezmoi + Mise** source repository. Never edit deployed files in `$H
 | --- | --- |
 | Pinned tools, versions, platform support & `mise` task catalog | [`.chezmoidata/mise.json`](.chezmoidata/mise.json), [`dot_config/mise/config.toml.tmpl`](dot_config/mise/config.toml.tmpl) |
 | Platform detection & task guards | [`dot_config/my-opencode/platform.mjs`](dot_config/my-opencode/platform.mjs), [`dot_config/my-opencode/prerequisites.mjs`](dot_config/my-opencode/prerequisites.mjs) |
-| DSH RawRoute model definitions & Codex/DSH endpoint switching | [`.chezmoidata/rawroute.json`](.chezmoidata/rawroute.json), [`dot_config/rawroute/setup.mjs`](dot_config/rawroute/setup.mjs) |
+| Codex RawRoute endpoint switching | [`dot_config/rawroute/setup.mjs`](dot_config/rawroute/setup.mjs) |
 | Muse CLI installation (`muse:setup`) and separate opt-in settings | `dot_config/muse/setup.mjs`, `dot_config/muse/modify_private_settings.json` |
 | Pi settings & RawRoute provider (reads the mode marker at startup) | [`dot_pi/agent/modify_settings.json`](dot_pi/agent/modify_settings.json), [`dot_pi/agent/extensions/rawroute.ts`](dot_pi/agent/extensions/rawroute.ts), [`dot_pi/agent/lib/rawroute-continuation.ts`](dot_pi/agent/lib/rawroute-continuation.ts) |
-| DSH ACP RawRoute provider | [`dot_dsh/profiles/acp/modify_cordis.patch.yml`](dot_dsh/profiles/acp/modify_cordis.patch.yml), [`dot_config/dsh/acp.mjs`](dot_config/dsh/acp.mjs) |
 | Pi CLI and pinned editing and compaction packages (load compaction through the wrapper, not twice) | [`dot_config/pi/setup.mjs`](dot_config/pi/setup.mjs), [`dot_pi/agent/extensions/quiet-cached-compaction.ts`](dot_pi/agent/extensions/quiet-cached-compaction.ts) |
 | OpenCode config & CLI installation | [`dot_config/opencode/opencode.json`](dot_config/opencode/opencode.json), [`dot_config/services/opencode-setup.mjs`](dot_config/services/opencode-setup.mjs), [`dot_config/services/opencode-uninstall.mjs`](dot_config/services/opencode-uninstall.mjs) |
 | T3 Code provider detection and registration | [`dot_config/t3code/setup.mjs`](dot_config/t3code/setup.mjs), [`dot_config/t3code/managed-providers.mjs`](dot_config/t3code/managed-providers.mjs) |
@@ -45,7 +44,7 @@ This is a **Chezmoi + Mise** source repository. Never edit deployed files in `$H
   - Any repository-only file (`AGENTS.md`, `README.md`, tests, `userscripts/**`, generated/lock markers) must be excluded in [`.chezmoiignore`](.chezmoiignore) so `chezmoi apply` does not copy it into `$HOME`.
   - When retiring previously deployed files from `$HOME`, add their target paths to [`.chezmoiremove`](.chezmoiremove).
   - Base `chezmoi apply` deploys setup scripts, globally pinned Mise tools and the minimal OpenCode config. Opt-in tasks with managed app settings install first, use `setup-config.mjs` for targeted Chezmoi merges, then start or restart any service they own. Account/tunnel adoption and one-time migrations do not provision external services.
-  - DSH applies its managed patch after installing or verifying the ACP profile package. RawRoute switching can update configured clients and set the mode marker without provisioning optional apps.
+  - RawRoute switching can update configured clients and set the mode marker without provisioning optional apps.
 - **External fork submodules**: Keep `external/` and `.gitmodules` out of the deployed home. Push fork commits before updating their submodule references; when changing a desktop package release, keep its source commit and submodule reference aligned.
 - **OpenCode**: `opencode:setup` only installs or updates `@opencode/cli`. Base apply owns the entire `opencode.json` and only disables `opencode.tool.subagent`. Keep provider discovery in T3 Code, not in OpenCode config. OpenChamber is uninstall-only.
 - **Security & secrets**: Never commit secret values, generated secret files, backups, or tokens. Keep `dot_config/secrets/manifest.json` limited to Bitwarden item references.

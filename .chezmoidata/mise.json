@@ -193,7 +193,7 @@
       },
       {
         "name": "provider:local",
-        "description": "Use local RawRoute for Codex, Pi and optional DSH",
+        "description": "Use local RawRoute for Codex and Pi",
         "script": "rawroute/setup.mjs",
         "args": " local",
         "platforms": [
@@ -202,7 +202,7 @@
       },
       {
         "name": "provider:default",
-        "description": "Restore default RawRoute for Codex, Pi and optional DSH",
+        "description": "Restore default RawRoute for Codex and Pi",
         "script": "rawroute/setup.mjs",
         "args": " default",
         "platforms": [
@@ -249,33 +249,6 @@
         "name": "muse:uninstall",
         "description": "Remove Muse Code and its local data, and unlink its managed T3 Code provider",
         "script": "muse/uninstall.mjs",
-        "args": "",
-        "platforms": [
-          "linux"
-        ]
-      },
-      {
-        "name": "dsh:setup",
-        "description": "Install DeepSeek harness and its ACP bridge, apply the managed profile, and offer T3 Code integration",
-        "script": "dsh/setup.mjs",
-        "args": "",
-        "platforms": [
-          "linux"
-        ]
-      },
-      {
-        "name": "dsh:uninstall",
-        "description": "Remove the DeepSeek harness npm package, all ~/.dsh state, and its T3 Code registration",
-        "script": "dsh/uninstall.mjs",
-        "args": "",
-        "platforms": [
-          "linux"
-        ]
-      },
-      {
-        "name": "zcode:setup",
-        "description": "Install ZCode Desktop and ACP server on Debian-family Linux",
-        "script": "zcode/setup.mjs",
         "args": "",
         "platforms": [
           "linux"

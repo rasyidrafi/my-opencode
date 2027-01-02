@@ -436,13 +436,13 @@ test('links only managed CLIs, disables default Claude and preserves other insta
   const m = machine(t, { customPaths: true });
   const codex = installProvider(m, 'codex');
   const pi = installProvider(m, 'pi');
-  const dsh = { driver: 'acpRegistry', enabled: true, config: { source: 'local' } };
+  const customAcp = { driver: 'acpRegistry', enabled: true, config: { source: 'local' } };
   const piPrefs = { hiddenModels: ['other'], modelOrder: ['rawroute/model'] };
   write(m.settings, JSON.stringify({ theme: 'dark', promptSuggestionsEnabled: true, providerModelPreferences: { pi: piPrefs }, providerInstances: {
     claudeAgent: { driver: 'claudeAgent', enabled: true, config: { enabled: true, launchArgs: 'keep' } },
     codex: { driver: 'codex', enabled: false, config: { enabled: false, setupMode: 'managed', customModels: ['extra'] } },
     pi: { driver: 'pi', enabled: false, displayName: 'My Pi', config: { launchArgs: '--no-approve' } },
-    dsh,
+    customAcp,
   } }));
   const read = () => JSON.parse(fs.readFileSync(m.settings, 'utf8'));
   setup(m.options);
@@ -471,7 +471,7 @@ test('links only managed CLIs, disables default Claude and preserves other insta
   assert.deepEqual(read().providerInstances.pi, { driver: 'pi', enabled: true, displayName: 'My Pi',
     config: { launchArgs: '--no-approve', binaryPath: pi } });
   assert.deepEqual(read().providerModelPreferences.pi, { ...piPrefs, hiddenModels: ['other', 'default'] });
-  assert.deepEqual(read().providerInstances.dsh, dsh);
+  assert.deepEqual(read().providerInstances.customAcp, customAcp);
   assert.equal(read().theme, 'dark');
   const before = fs.statSync(m.settings);
   setup(m.options);

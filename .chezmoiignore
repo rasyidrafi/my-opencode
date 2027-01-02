@@ -6,10 +6,6 @@ external/**
 m4
 m4/**
 {{ $setup := env "MY_OPENCODE_SETUP_CONFIG" }}
-{{ if not (and (has $setup (list "dsh" "rawroute")) (stat (joinPath .chezmoi.homeDir ".dsh" "profiles" "acp" "package.json"))) }}
-.dsh
-.dsh/**
-{{ end }}
 {{ if not (has $setup (list "codex" "rawroute")) }}
 .codex
 .codex/**

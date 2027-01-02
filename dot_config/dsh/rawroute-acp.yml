@@ -1,6 +1,0 @@
-# The bridge gates session/new on its explicit provider before model selection.
-- id: acp-plugin
-  config:
-    provider: rawroute
-    model: !!js process.env.DSH_MODEL || 'base-flash'
-    permissionMode: !!js process.env.DSH_PERMISSION_MODE

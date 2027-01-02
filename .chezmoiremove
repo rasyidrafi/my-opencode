@@ -84,3 +84,12 @@ xfce4
 .config/t3code/uninstall.sh
 .config/t3code/connect-env.sh
 .config/muse/settings.mjs
+
+# Retired DeepSeek harness integration (user sessions and credentials are not managed).
+.config/dsh/acp.mjs
+.config/dsh/global.mjs
+.config/dsh/rawroute-acp.yml
+.config/dsh/setup.mjs
+.config/dsh/uninstall.mjs
+.dsh/profiles/acp/cordis.patch.yml
+.config/zcode/setup.mjs

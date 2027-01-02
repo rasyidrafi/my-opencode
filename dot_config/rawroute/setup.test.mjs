@@ -8,8 +8,6 @@ import { test } from 'node:test';
 import { configure, modes, options } from './setup.mjs';
 
 const repository = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '../..');
-const catalog = JSON.parse(fs.readFileSync(path.join(repository, '.chezmoidata/rawroute.json'), 'utf8')).rawroute.models;
-const modelsFor = harness => Object.fromEntries(Object.entries(catalog).filter(([, model]) => !Object.hasOwn(model, 'harnesses') || model.harnesses.includes(harness)));
 const located = spawnSync('mise', ['which', 'chezmoi'], { encoding: 'utf8' });
 const chezmoi = process.env.CHEZMOI_TEST_BINARY || (located.status === 0 ? located.stdout.trim() : null);
 
@@ -26,7 +24,7 @@ function fakeRunner(home, apply) {
     const i = args.indexOf('source-path');
     if (i !== -1) {
       const target = args[i + 1];
-      const name = target.endsWith('.toml') ? 'dot_codex/modify_config.toml' : 'dot_dsh/profiles/acp/modify_cordis.patch.yml';
+      const name = 'dot_codex/modify_config.toml';
       return { status: 0, stdout: path.join(repository, name) };
     }
     if (args.includes('apply')) return apply();
@@ -34,22 +32,9 @@ function fakeRunner(home, apply) {
   };
 }
 
-function enableDsh({ home, put, env }) {
-  put('.dsh/profiles/acp/package.json', '{}');
-  put('bin/dsh', '#!/bin/sh\n');
-  fs.chmodSync(path.join(home, 'bin/dsh'), 0o755);
-  env.PATH = `${path.join(home, 'bin')}${path.delimiter}${env.PATH}`;
-}
-
 test('mode and CLI options are explicit', () => {
   assert.deepEqual(options(['local', '--dry-run', '--source', '/repo']), { mode: 'local', dryRun: true, source: '/repo' });
   for (const args of [[], ['other'], ['local', '--rawroute'], ['local', '--force'], ['local', '--source']]) assert.throws(() => options(args));
-});
-
-test('RawRoute catalog supplies only DSH models', () => {
-  assert.deepEqual(Object.keys(modelsFor('dsh')).sort(), ['base-flash', 'base-pro', 'gpt-base', 'gpt-core', 'gpt-peak']);
-  assert.deepEqual(Object.keys(modelsFor('opencode')), []);
-  assert.deepEqual(catalog['base-pro'], { ...catalog['base-flash'], name: 'Base Pro', context: 272000 });
 });
 
 test('dry-run validates ownership but writes no configs, marker or lock', () => fixture(args => {
@@ -62,7 +47,7 @@ test('a missing configured source is recovered from the current checkout', { ski
   put('.config/chezmoi/chezmoi.toml', `sourceDir = ${JSON.stringify(path.join(args.home, 'missing-checkout'))}\n`);
   for (const name of ['my-opencode-infinix', 'another-checkout']) {
     const checkout = path.join(args.home, name);
-    for (const file of ['dot_codex/modify_config.toml', 'dot_dsh/profiles/acp/modify_cordis.patch.yml']) {
+    for (const file of ['dot_codex/modify_config.toml']) {
       const destination = path.join(checkout, file);
       fs.mkdirSync(path.dirname(destination), { recursive: true });
       fs.copyFileSync(path.join(source, file), destination);
@@ -102,19 +87,6 @@ test('partial apply failure restores configs and marker byte-for-byte', () => fi
   assert.equal(fs.existsSync(path.join(args.home, '.config/rawroute/.switch.lock')), false);
 }));
 
-test('unsupported DSH YAML tags fail the switch and restore all files', { skip: !chezmoi && 'chezmoi is required' }, () => fixture(({ put, ...args }) => {
-  enableDsh({ ...args, put });
-  put('.codex/config.toml', 'local = "keep"\n');
-  put('.config/opencode/opencode.json', '{"local":true}\n');
-  const patch = '- id: other\n  config: !!js "example"\n';
-  put('.dsh/profiles/acp/cordis.patch.yml', patch);
-  assert.throws(() => configure({ ...args, mode: 'local' }), /previous configs and marker restored/);
-  assert.equal(fs.readFileSync(path.join(args.home, '.codex/config.toml'), 'utf8'), 'local = "keep"\n');
-  assert.equal(fs.readFileSync(path.join(args.home, '.config/opencode/opencode.json'), 'utf8'), '{"local":true}\n');
-  assert.equal(fs.readFileSync(path.join(args.home, '.dsh/profiles/acp/cordis.patch.yml'), 'utf8'), patch);
-  assert.equal(fs.existsSync(path.join(args.home, '.config/rawroute/local-enabled')), false);
-}));
-
 test('switching on a fresh home sets the mode without provisioning optional apps', () => fixture(args => {
   const execute = fakeRunner(args.home, () => assert.fail('must not apply optional configs'));
   assert.deepEqual(configure({ ...args, mode: 'local', execute }).updated, []);
@@ -138,11 +110,9 @@ test('symlink targets and concurrent switches are refused', () => fixture(({ put
 }));
 
 test('switches enforce Codex Astra with persistent reasoning and preserve trust while only a full apply resets OpenCode', { skip: !chezmoi && 'Set CHEZMOI_TEST_BINARY to a real chezmoi executable.' }, () => fixture(({ put, ...args }) => {
-  enableDsh({ ...args, put });
   put('.codex/config.toml', 'custom_setting = "keep-me"\n[projects."/example"]\ntrust_level = "trusted"\n');
   const localOpenCode = { model: 'custom/main', agents: { custom: { model: 'custom/general#high' } } };
   put('.config/opencode/opencode.json', JSON.stringify(localOpenCode));
-  put('.dsh/profiles/acp/cordis.patch.yml', '- id: unrelated\n  config:\n    keep: true\n- id: llm-pi-ai\n  config:\n    providers:\n      custom:\n        api: openai-completions\n        baseURL: https://custom.example/v1\n        models:\n          - id: custom-model\n');
   put('.config/rawroute/rawroute-local-enabled', '1\n');
   put('.config/unrelated-file', 'must stay untouched\n');
   const readConfigs = (mode, expectedOpenCode = { plugins: ['-opencode.tool.subagent'] }) => {
@@ -153,22 +123,6 @@ test('switches enforce Codex Astra with persistent reasoning and preserve trust 
     assert.match(toml, /^model_reasoning_effort = ['"]persistent['"]$/m);
     assert.equal(toml.match(/^model_catalog_json = ['"](.+)['"]$/m)?.[1], path.join(args.home, '.codex/rawroute-models.json'));
     const { urlEnv, envKey } = modes[mode];
-    const patch = fs.readFileSync(path.join(args.home, '.dsh/profiles/acp/cordis.patch.yml'), 'utf8');
-    const parsed = spawnSync(chezmoi, ['execute-template', '--with-stdin', '{{ fromYaml .chezmoi.stdin | toJson }}'], { input: patch, encoding: 'utf8' });
-    assert.equal(parsed.status, 0);
-    const entries = JSON.parse(parsed.stdout);
-    assert.equal(entries.find(entry => entry.id === 'unrelated').config.keep, true);
-    const routes = entries.find(entry => entry.id === 'llm-pi-ai').config.providers;
-    assert.equal(routes.custom.models[0].id, 'custom-model');
-    assert.equal(routes.rawroute.baseURL, args.env[urlEnv]);
-    assert.equal(routes.rawroute.apiKeyEnv, envKey);
-    assert.deepEqual(routes.rawroute.models.map(model => model.id).sort(), Object.keys(modelsFor('dsh')).sort());
-    for (const model of routes.rawroute.models) {
-      assert.equal(model.contextWindow, catalog[model.id].context);
-      assert.equal(model.maxTokens, catalog[model.id].maxOutput);
-      assert.deepEqual(model.input, catalog[model.id].input.filter(item => ['text', 'image'].includes(item)));
-    }
-    assert.ok(!patch.includes(args.env[envKey]));
     const reference = `{env:${urlEnv}}`;
     assert.ok(toml.includes(args.env[urlEnv]));
     assert.ok(!toml.includes(reference));
@@ -225,18 +179,6 @@ test('RawRoute switches leave Muse settings untouched, even with legacy command 
     assert.ok(!result.updated.includes('Muse Code'));
     assert.equal(fs.readFileSync(path.join(args.home, file), 'utf8'), settings);
     assert.ok(!fs.existsSync(path.join(result.backup, file)));
-  }
-}));
-
-test('switches both modes without an installed DSH profile', { skip: !chezmoi && 'chezmoi is required' }, () => fixture(({ put, ...args }) => {
-  put('.dsh/profiles/acp/cordis.patch.yml', 'unmanaged\n');
-  put('.config/opencode/opencode.json', '{}\n');
-  for (const mode of ['local', 'default']) {
-    const result = configure({ ...args, mode });
-    assert.equal(result.dshAvailable, false);
-    const config = JSON.parse(fs.readFileSync(path.join(args.home, '.config/opencode/opencode.json'), 'utf8'));
-    assert.ok(!Object.hasOwn(config.providers ?? {}, 'rawroute'));
-    assert.equal(fs.readFileSync(path.join(args.home, '.dsh/profiles/acp/cordis.patch.yml'), 'utf8'), 'unmanaged\n');
   }
 }));
 

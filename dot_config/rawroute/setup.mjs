@@ -11,8 +11,8 @@ export const modes = {
   local: { urlEnv: 'RAWROUTE_LOCAL_BASE_URL', envKey: 'RAWROUTE_LOCAL_API_KEY' },
   default: { urlEnv: 'RAWROUTE_BASE_URL', envKey: 'RAWROUTE_API_KEY' },
 };
-const targets = ['.codex/config.toml', '.dsh/profiles/acp/cordis.patch.yml'];
-const sources = ['dot_codex/modify_config.toml', 'dot_dsh/profiles/acp/modify_cordis.patch.yml'];
+const targets = ['.codex/config.toml'];
+const sources = ['dot_codex/modify_config.toml'];
 
 export function options(argv) {
   const mode = argv[0];
@@ -62,13 +62,8 @@ export function configure({ mode, home = os.homedir(), env = process.env, source
   }
   if (typeof source !== 'string' || !path.isAbsolute(source)) throw new Error('The chezmoi source must be an absolute path.');
   source = path.resolve(source);
-  const dshAvailable = fs.existsSync(path.join(home, '.dsh/profiles/acp/package.json')) &&
-    !!fs.lstatSync(path.join(home, targets[1]), { throwIfNoEntry: false }) &&
-    (env.PATH || '').split(path.delimiter).some(dir => {
-      try { fs.accessSync(path.resolve(home, dir || '.', 'dsh'), fs.constants.X_OK); return true; } catch { return false; }
-    });
   const selected = targets.map((target, index) => ({ target: path.join(home, target), source: sources[index] }))
-    .filter(({ target }, index) => index === 1 ? dshAvailable : fs.lstatSync(target, { throwIfNoEntry: false }));
+    .filter(({ target }) => fs.lstatSync(target, { throwIfNoEntry: false }));
   const paths = selected.map(({ target }) => target);
   const warning = urlValue ? null : `${urlEnv} is empty or unset; export it before using RawRoute and rerun this task to refresh clients that store a base URL.`;
   const marker = path.join(home, '.config/rawroute/local-enabled');
@@ -77,7 +72,7 @@ export function configure({ mode, home = os.homedir(), env = process.env, source
   for (const target of managedPaths) assertSafe(home, target);
   for (const { target, source: file } of selected) {
     const expected = path.join(source, file);
-    if (!fs.existsSync(expected) || path.resolve(cm(['source-path', target])) !== expected) throw new Error('Source ownership does not match the expected Codex/DSH targets.');
+    if (!fs.existsSync(expected) || path.resolve(cm(['source-path', target])) !== expected) throw new Error('Source ownership does not match the expected Codex target.');
   }
   if (dryRun) return { mode, urlEnv, envKey, warning, dryRun: true, backup: null };
 
@@ -104,13 +99,9 @@ export function configure({ mode, home = os.homedir(), env = process.env, source
       for (const target of paths) fs.mkdirSync(path.dirname(target), { recursive: true, mode: 0o700 });
       if (paths.length) cm(['apply', '--force', ...paths]);
       const codexPath = path.join(home, targets[0]);
-      const dshPath = path.join(home, targets[1]);
       const query = '{{ $p := index (fromToml .chezmoi.stdin) "model_providers" "rawroute" }}{{ dict "baseURL" $p.base_url "envKey" $p.env_key | toJson }}';
       const codex = paths.includes(codexPath) && JSON.parse(cm(['execute-template', '--with-stdin', query], fs.readFileSync(codexPath, 'utf8')));
-      const dshQuery = '{{ range (fromYaml .chezmoi.stdin) }}{{ if eq .id "llm-pi-ai" }}{{ index .config.providers "rawroute" | toJson }}{{ end }}{{ end }}';
-      const dsh = dshAvailable && JSON.parse(cm(['execute-template', '--with-stdin', dshQuery], fs.readFileSync(dshPath, 'utf8')));
-      if ((codex && (codex.baseURL !== baseURL || codex.envKey !== envKey)) ||
-          (dsh && (dsh.baseURL !== baseURL || dsh.apiKeyEnv !== envKey))) {
+      if (codex && (codex.baseURL !== baseURL || codex.envKey !== envKey)) {
         throw new Error('Rendered provider settings do not match the requested mode.');
       }
     } catch {
@@ -126,8 +117,8 @@ export function configure({ mode, home = os.homedir(), env = process.env, source
       }
       throw new Error(`Rawroute switch failed; ${rollbackFailed ? 'rollback incomplete—restore from private backup' : 'previous configs and marker restored'}. Backup: ${backup}. Sensitive output withheld.`);
     }
-    const updated = ['Codex', 'DSH'].filter((_, i) => paths.includes(path.join(home, targets[i])));
-    return { mode, urlEnv, envKey, warning, dryRun: false, backup, dshAvailable, updated };
+    const updated = ['Codex'].filter((_, i) => paths.includes(path.join(home, targets[i])));
+    return { mode, urlEnv, envKey, warning, dryRun: false, backup, updated };
   } finally {
     fs.closeSync(fd);
     fs.unlinkSync(lock);
