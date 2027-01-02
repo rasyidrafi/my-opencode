@@ -44,6 +44,7 @@
 .agents/skills/browser-use/references/isolated.md
 .agents/skills/browser-use/references/user-browser.md
 .agents/skills/simulator-hub
+.local/share/my-opencode/optional-skills/simulator-hub
 .agents/skills/communication-style/SKILL.md
 workspace/custom-skills/communication-style
 .agents/skills/classification
@@ -52,6 +53,8 @@ workspace/custom-skills/classification
 workspace/custom-skills/delegation
 .agents/skills/kenari-tts
 workspace/custom-skills/kenari-tts
+.agents/skills/gemini-tts
+workspace/custom-skills/gemini-tts
 .agents/skills/you-search
 workspace/custom-skills/you-search
 .config/openclaw/setup.mjs

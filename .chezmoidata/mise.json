@@ -444,7 +444,7 @@
       },
       {
         "name": "opencode:setup",
-        "description": "Install or update the OpenCode CLI globally with npm",
+        "description": "Install or update the OpenCode CLI and configure RawRoute Base models",
         "script": "services/opencode-setup.mjs",
         "args": "",
         "platforms": [

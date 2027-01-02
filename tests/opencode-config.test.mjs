@@ -5,6 +5,7 @@ import path from 'node:path';
 import { spawnSync } from 'node:child_process';
 import { fileURLToPath } from 'node:url';
 import { test } from 'node:test';
+import zenModels from '../dot_config/opencode/zen-models/index.js';
 
 const repository = fileURLToPath(new URL('../', import.meta.url));
 const located = spawnSync('mise', ['which', 'chezmoi'], { encoding: 'utf8' });
@@ -14,10 +15,11 @@ function fixture(t) {
   const home = fs.mkdtempSync(path.join(os.tmpdir(), 'opencode-config-test-'));
   t.after(() => fs.rmSync(home, { recursive: true, force: true }));
   const env = { HOME: home, PATH: process.env.PATH };
-  const applyAll = () => {
+  const apply = (setup, targets = []) => {
     const result = spawnSync(chezmoi, ['--source', repository, '--destination', home,
       '--config', path.join(home, 'chezmoi.toml'), '--persistent-state', path.join(home, 'state.boltdb'),
-      '--no-tty', 'apply'], { env, encoding: 'utf8' });
+      '--no-tty', 'apply', ...targets.map(target => path.join(home, target))],
+    { env: { ...env, MY_OPENCODE_SETUP_CONFIG: setup }, encoding: 'utf8' });
     assert.equal(result.status, 0, result.stderr);
   };
   const put = (name, contents) => {
@@ -25,8 +27,62 @@ function fixture(t) {
     fs.mkdirSync(path.dirname(file), { recursive: true });
     fs.writeFileSync(file, contents);
   };
-  return { applyAll, home, put };
+  return { apply, applyAll: () => apply(''), home, put };
 }
+
+test('OpenCode registers both Base models, preserves local settings and follows the RawRoute mode on apply', t => {
+  const { apply, applyAll, home, put } = fixture(t);
+  const target = '.config/opencode/opencode.json';
+  const localSettings = { model: 'custom/other', providers: { custom: { name: 'Custom' } }, plugins: ['custom-plugin'] };
+  put(target, JSON.stringify(localSettings));
+  const read = () => JSON.parse(fs.readFileSync(path.join(home, target), 'utf8'));
+  const expected = prefix => ({
+    ...localSettings,
+    plugins: ['custom-plugin', '-opencode.tool.subagent', { package: './zen-models' }],
+    providers: {
+      ...localSettings.providers,
+      rawroute: {
+        name: 'RawRoute',
+        package: '@opencode/ai/providers/openai-compatible/responses',
+        env: [`${prefix}_API_KEY`],
+        settings: { baseURL: `{env:${prefix}_BASE_URL}` },
+        models: Object.fromEntries([['base-flash', 'Base Flash'], ['base-alpha', 'Base Alpha']].map(([id, name]) => [id, {
+          name,
+          capabilities: { tools: true, input: ['text', 'image'], output: ['text'], reasoning: { supported: false } },
+          limit: { context: 1000000, output: 256000 },
+          cost: { input: 0, output: 0, cache: { read: 0, write: 0 } },
+        }])),
+      },
+    },
+  });
+  apply('opencode', [target]);
+  assert.deepEqual(read(), expected('RAWROUTE'));
+  apply('opencode', [target]);
+  assert.deepEqual(read(), expected('RAWROUTE'));
+  put('.config/rawroute/local-enabled', '1\n');
+  applyAll();
+  assert.deepEqual(read(), expected('RAWROUTE_LOCAL'));
+  assert.ok(fs.existsSync(path.join(home, '.config/opencode/zen-models/index.js')));
+});
+
+test('the Zen filter disables newly discovered models and keeps Muse Ember and RawRoute', async () => {
+  const providers = {
+    opencode: ['big-pickle', 'muse-ember-1.1-free', 'future-zen-model'],
+    rawroute: ['base-flash', 'base-alpha'],
+  };
+  const models = Object.fromEntries(Object.entries(providers).map(([provider, ids]) => [
+    provider, ids.map(id => ({ id, enabled: true })),
+  ]));
+  await zenModels.setup({ model: { transform(apply) {
+    apply({
+      list: provider => models[provider],
+      update: (provider, id, edit) => edit(models[provider].find(entry => entry.id === id)),
+    });
+  } } });
+
+  assert.deepEqual(models.opencode.filter(model => model.enabled).map(model => model.id), ['muse-ember-1.1-free']);
+  assert.ok(models.rawroute.every(model => model.enabled));
+});
 
 test('plain apply resets OpenCode to just the subagent opt-out and retires managed customization', t => {
   const { applyAll, home, put } = fixture(t);
@@ -111,11 +167,15 @@ test('chezmoi removes the classification skill and workspace symlink', t => {
 
 test('chezmoi retires the orphaned plugin helper, stray xfce4 tree, and simulator-hub skill', t => {
   const { applyAll, home } = fixture(t);
+  const simulatorSkills = [
+    path.join(home, '.agents/skills/simulator-hub'),
+    path.join(home, '.local/share/my-opencode/optional-skills/simulator-hub'),
+  ];
   const retired = [
     path.join(home, '.config/opencode/plugins/my-opencode/sanitize.js'),
     path.join(home, 'xfce4/xfconf/xfce-perchannel-xml/xfce4-panel.xml'),
     path.join(home, 'xfce4/xfconf/xfce-perchannel-xml/xsettings.xml'),
-    path.join(home, '.agents/skills/simulator-hub/SKILL.md'),
+    ...simulatorSkills.map(skill => path.join(skill, 'SKILL.md')),
   ];
   for (const file of retired) {
     fs.mkdirSync(path.dirname(file), { recursive: true });
@@ -124,7 +184,7 @@ test('chezmoi retires the orphaned plugin helper, stray xfce4 tree, and simulato
   applyAll();
   for (const file of retired) assert.equal(fs.existsSync(file), false);
   assert.equal(fs.existsSync(path.join(home, 'xfce4')), false);
-  assert.equal(fs.existsSync(path.join(home, '.agents/skills/simulator-hub')), false);
+  for (const skill of simulatorSkills) assert.equal(fs.existsSync(skill), false);
   assert.equal(fs.existsSync(path.join(repository, 'dot_config/opencode/plugins/my-opencode/sanitize.js')), false);
   assert.equal(fs.existsSync(path.join(repository, 'xfce4')), false);
   assert.equal(fs.existsSync(path.join(repository, 'dot_agents/skills/remove_simulator-hub')), false);
@@ -148,23 +208,23 @@ test('chezmoi installs the WhatsApp skill and its reference globally', t => {
   }
 });
 
-test('chezmoi deploys gemini-tts and removes the retired kenari-tts skill and link', t => {
+test('chezmoi removes the retired TTS skills and workspace links', t => {
   const { applyAll, home, put } = fixture(t);
-  const oldSkill = path.join(home, '.agents/skills/kenari-tts');
-  const target = path.join(home, '.agents/skills/gemini-tts');
+  const skills = ['kenari-tts', 'gemini-tts'];
   const links = path.join(home, 'workspace/custom-skills');
-  put('.agents/skills/kenari-tts/SKILL.md', 'retired');
   put('.agents/skills/kenari-tts/scripts/speech.mjs', 'retired');
+  put('.agents/skills/gemini-tts/scripts/speech.sh', 'retired');
+  put('.agents/skills/gemini-tts/references/payloads.md', 'retired');
   fs.mkdirSync(links, { recursive: true });
-  fs.symlinkSync(oldSkill, path.join(links, 'kenari-tts'));
+  for (const skill of skills) {
+    put(`.agents/skills/${skill}/SKILL.md`, 'retired');
+    fs.symlinkSync(path.join(home, '.agents/skills', skill), path.join(links, skill));
+  }
 
   applyAll();
-  assert.equal(fs.existsSync(oldSkill), false);
-  assert.throws(() => fs.lstatSync(path.join(links, 'kenari-tts')), { code: 'ENOENT' });
-  assert.equal(fs.readlinkSync(path.join(links, 'gemini-tts')), target);
-  for (const file of ['SKILL.md', 'scripts/speech.sh', 'references/payloads.md']) {
-    assert.equal(fs.readFileSync(path.join(target, file), 'utf8'),
-      fs.readFileSync(path.join(repository, 'dot_agents/skills/gemini-tts', file), 'utf8'));
+  for (const skill of skills) {
+    assert.equal(fs.existsSync(path.join(home, '.agents/skills', skill)), false);
+    assert.throws(() => fs.lstatSync(path.join(links, skill)), { code: 'ENOENT' });
   }
 });
 

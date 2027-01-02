@@ -22,22 +22,16 @@ test('registers Filen S3 values from matching Bitwarden items', () => {
   }
 });
 
-test('registers Simulator Hub values from matching Bitwarden items', () => {
+test('does not register Simulator Hub secrets', () => {
   const manifest = JSON.parse(readFileSync(new URL('./manifest.json', import.meta.url), 'utf8'));
-  for (const name of ['SIMULATOR_HUB_ADMIN_TOKEN', 'SIMULATOR_HUB_BASE_URL', 'SIMULATOR_HUB_CLIENT_TOKEN']) {
-    assert.deepEqual(manifest.secrets.find(entry => entry.name === name), {
-      name, item: name, field: 'login.password', output: 'env',
-    });
-  }
+  assert.ok(!manifest.secrets.some(({ name, item }) => name.startsWith('SIMULATOR_HUB_') || item.startsWith('SIMULATOR_HUB_')));
 });
 
-test('replaces the Kenari credential with the Gemini TTS Bitwarden item', () => {
+test('does not register retired TTS credentials', () => {
   const manifest = JSON.parse(readFileSync(new URL('./manifest.json', import.meta.url), 'utf8'));
-  const name = 'GEMINI_TTS_API_KEY';
-  assert.ok(!manifest.secrets.some(entry => entry.name === 'KENARI_TTS_API_KEY' || entry.item === 'KENARI_TTS_API_KEY'));
-  assert.deepEqual(manifest.secrets.find(entry => entry.name === name), {
-    name, item: name, field: 'login.password', output: 'env',
-  });
+  for (const name of ['KENARI_TTS_API_KEY', 'GEMINI_TTS_API_KEY']) {
+    assert.ok(!manifest.secrets.some(entry => entry.name === name || entry.item === name));
+  }
 });
 
 test('does not register the retired You.com key', () => {

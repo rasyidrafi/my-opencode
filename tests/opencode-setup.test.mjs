@@ -5,7 +5,7 @@ import path from 'node:path';
 import { test } from 'node:test';
 import { setup } from '../dot_config/services/opencode-setup.mjs';
 
-test('OpenCode setup only installs the CLI, skipping a current installation', t => {
+test('OpenCode setup applies the model registry even when the CLI is current', t => {
   const home = fs.mkdtempSync(path.join(os.tmpdir(), 'opencode-setup-'));
   t.after(() => fs.rmSync(home, { recursive: true, force: true }));
   const prefix = path.join(home, 'node');
@@ -13,9 +13,17 @@ test('OpenCode setup only installs the CLI, skipping a current installation', t 
   const bin = path.join(prefix, 'bin');
   const calls = [];
   const execute = (command, args, { env }) => {
+    assert.equal(env.OPENCODE_CREDENTIALS_KEY, undefined);
+    if (command === 'chezmoi') {
+      assert.equal(env.MY_OPENCODE_SETUP_CONFIG, 'opencode');
+      assert.ok(fs.statSync(path.join(home, '.config/opencode')).isDirectory());
+      assert.deepEqual(args, ['--destination', home, '--no-tty', 'apply', '--force',
+        path.join(home, '.config/opencode/opencode.json'), path.join(home, '.config/opencode/zen-models/index.js')]);
+      calls.push(['configure']);
+      return { status: 0 };
+    }
     assert.equal(command, 'mise');
     assert.deepEqual(args.slice(0, 3), ['exec', '--', 'npm']);
-    assert.equal(env.OPENCODE_CREDENTIALS_KEY, undefined);
     calls.push(args.slice(3));
     if (args[3] === 'prefix') return { status: 0, stdout: prefix };
     if (args[3] === 'view') return { status: 0, stdout: '2.3.0' };
@@ -31,8 +39,7 @@ test('OpenCode setup only installs the CLI, skipping a current installation', t 
   setup(options);
   setup(options);
   const check = [['prefix', '-g'], ['view', '@opencode/cli', 'version']];
-  assert.deepEqual(calls, [...check, ['install', '-g', '@opencode/cli@2.3.0'], ...check]);
-  assert.deepEqual(fs.readdirSync(home), ['node']);
+  assert.deepEqual(calls, [...check, ['install', '-g', '@opencode/cli@2.3.0'], ['configure'], ...check, ['configure']]);
 });
 
 test('OpenCode setup rejects Termux before invoking npm and reports installation failures', () => {

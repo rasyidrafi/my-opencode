@@ -15,7 +15,6 @@ import { npmGlobalPrefix, readInstalled } from '../my-opencode/npm-package.mjs';
 import { writeAtomic } from './managed-providers.mjs';
 
 const OFFICIAL_RELAY = 'https://relay.t3.codes';
-const OPENCODE_MODEL = 'opencode/muse-ember-1.1-free';
 const OVERRIDES = ['T3CODE_HOSTED_APP_URL', 'T3CODE_RELAY_URL', 'T3CODE_RELEASE_BASE_URL',
   'T3CODE_CLERK_PUBLISHABLE_KEY', 'T3CODE_CLERK_JWT_TEMPLATE', 'T3CODE_CLERK_CLI_OAUTH_CLIENT_ID'];
 const INSTALLER_TIMEOUT = 900_000;
@@ -237,33 +236,8 @@ function managedProviders(home, options) {
     providers.pi = { binaryPath: pi };
   }
   const opencode = installed('@opencode/cli', 'opencode');
-  // T3 always shows custom models, even if their slugs are hidden.
-  if (opencode) providers.opencode = { binaryPath: opencode, customModels: [] };
+  if (opencode) providers.opencode = { binaryPath: opencode };
   return providers;
-}
-
-// T3 hides exact slugs, not patterns. Include its last inventory as well as
-// newly available models, without starting a persistent OpenCode service.
-function openCodeModels(binary, base, home, { execute, env }) {
-  const result = execute(binary, ['models', '--standalone'], {
-    cwd: home, env, encoding: 'utf8', timeout: 15_000, stdio: 'pipe',
-  });
-  const models = new Set();
-  if (!result.error && result.status === 0) {
-    for (const line of (result.stdout ?? '').split('\n')) {
-      const slug = line.trim();
-      if (/^[^\s/]+\/\S+$/.test(slug)) models.add(slug);
-    }
-  }
-  if (!models.size) console.warn('T3 Code: OpenCode model discovery failed; using previously known models.');
-  try {
-    const cache = JSON.parse(fs.readFileSync(path.join(base, 'caches/opencode.json'), 'utf8'));
-    if (Array.isArray(cache?.models)) {
-      for (const model of cache.models) if (typeof model?.slug === 'string' && model.slug) models.add(model.slug);
-    }
-  } catch { /* First install or a stale provider cache. */ }
-  if (!models.has(OPENCODE_MODEL)) console.warn(`T3 Code: ${OPENCODE_MODEL} was not listed by OpenCode.`);
-  return models;
 }
 
 export function configureProviders(base, home, options) {
@@ -290,10 +264,7 @@ export function configureProviders(base, home, options) {
     if (driver === 'pi') {
       if (!hidden.includes('default')) hidden.push('default');
     } else {
-      const models = openCodeModels(providers.opencode.binaryPath, base, home, options);
-      const blocked = new Set([...hidden, ...models]);
-      blocked.delete(OPENCODE_MODEL);
-      prefs.hiddenModels = [...blocked];
+      prefs.hiddenModels = [];
     }
   }
   for (const [driver, fields] of Object.entries({ claudeAgent: {}, ...providers })) {
@@ -434,7 +405,7 @@ export function setup(input, { upstream = true } = {}) {
     repairServe(options, localPort, planned);
     retireTestService(options);
     console.log(`T3 Code ${version} (official stable) is configured.`);
-    return { cli, runtimeFile };
+    return { cli, port: localPort };
   }
   const entry = install(base, target,
     (url, output) => run('curl', [...CURL, '--location', '--output', output, url], { ...options, timeout: INSTALLER_TIMEOUT }),
@@ -451,9 +422,9 @@ export function setup(input, { upstream = true } = {}) {
     do {
       const live = json(readOptional(runtimeFile) ?? '{}', runtimeFile);
       const pid = ctl('show', 't3code-patched.service', '--property=MainPID', '--value').trim();
-      if (live.serverVersion === version && live.port === 3774 && live.pid > 0 && String(live.pid) === pid &&
+      if (live.serverVersion === version && live.port === localPort && live.pid > 0 && String(live.pid) === pid &&
           execute('curl', ['--disable', '--silent', '--fail', '--noproxy', '*', '--max-time', '2',
-            '--output', '/dev/null', 'http://127.0.0.1:3774/.well-known/t3/environment'],
+            '--output', '/dev/null', `http://127.0.0.1:${localPort}/.well-known/t3/environment`],
             { env, timeout: 2500, stdio: 'ignore' }).status === 0) return;
       Atomics.wait(new Int32Array(new SharedArrayBuffer(4)), 0, 0, 150);
     } while (Date.now() < deadline);
@@ -465,6 +436,7 @@ export function setup(input, { upstream = true } = {}) {
   if (existingData && clientChanged) connectStatus(cli, true);
   console.log(`T3 Code ${version} (community) is configured.`);
   console.log('To link this machine, run mise run t3code:connect.');
+  return { cli, port: localPort };
 }
 
 function connectStatus(cli, clientChanged = false) {
@@ -625,10 +597,9 @@ if (process.argv[1] && path.resolve(process.argv[1]) === fileURLToPath(import.me
     const [command, flag, ...extra] = process.argv.slice(2);
     if (command === undefined || (command === '--upstream' && flag === undefined)) {
       if (!scheduleFromT3(command)) {
-        const { cli, runtimeFile } = setup();
+        const installed = setup();
         try {
-          const { port } = json(readOptional(runtimeFile) ?? '{}', runtimeFile);
-          if (await configureExecutorMcp({ cli, port })) {
+          if (await configureExecutorMcp(installed)) {
             console.log('T3 Code: added Executor MCP. Sign in to Executor from T3 Code when prompted.');
           }
         } catch (error) {

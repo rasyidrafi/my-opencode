@@ -1,11 +1,14 @@
 import assert from 'node:assert/strict';
 import { spawnSync } from 'node:child_process';
+import { once } from 'node:events';
 import fs from 'node:fs';
+import { createServer } from 'node:http';
 import os from 'node:os';
 import path from 'node:path';
 import { test } from 'node:test';
 import { fileURLToPath } from 'node:url';
 import { parseEnv } from 'node:util';
+import { configureExecutorMcp } from '../dot_config/t3code/executor-mcp.mjs';
 import { connect, scheduleFromT3, setup as setupDefault } from '../dot_config/t3code/setup.mjs';
 
 // Legacy community migration tests explicitly exercise the old activation path.
@@ -79,11 +82,6 @@ function machine(t, { customPaths = false } = {}) {
       return m.serveResult ?? fail;
     }
     if (command === 'mise') return success(m.prefix);
-    if (command === path.join(m.prefix, 'bin/opencode')) {
-      assert.deepEqual(args, ['models', '--standalone']);
-      assert.equal(options.cwd, home);
-      return m.openCodeModels ?? success('opencode/muse-ember-1.1-free\nopencode/big-pickle\n');
-    }
     if (command === 'curl') {
       if (args.includes(officialLatest)) {
         calls.push('official latest');
@@ -357,15 +355,41 @@ test('failed official installer restores the launcher without stopping the patch
 test('upstream supports fresh installs and rejects older official release trains before touching the service', t => {
   const m = machine(t);
   m.upstreamTarget = '0.1.16';
-  setup(m.options, { upstream: true });
+  const official = setup(m.options, { upstream: true });
+  assert.equal(official.port, 3773);
+  assert.equal(fs.existsSync(m.runtime), false);
   assert.ok(!m.calls.includes('stop t3code-patched.service'));
   assert.ok(fs.existsSync(m.officialUnit));
 
-  setup(m.options);
+  const community = setup(m.options);
+  assert.equal(community.port, 3774);
   m.calls.length = 0;
   assert.throws(() => setup(m.options, { upstream: true }), /downgrade.*0\.1\.17-c\.1.*0\.1\.16/);
   assert.deepEqual(m.calls, ['official latest']);
   assert.ok(fs.existsSync(m.override));
+});
+
+test('Executor setup waits for the T3 environment to finish starting before issuing a session', async t => {
+  const requests = [];
+  const server = createServer((request, response) => {
+    requests.push(request.url);
+    const starting = requests.length === 1;
+    response.writeHead(starting ? 503 : 200, { 'Content-Type': 'application/json' });
+    response.end(JSON.stringify(starting ? { status: 'starting', migration: null } : { orchestrationProtocolVersion: 2 }));
+  });
+  t.after(() => server.close());
+  server.listen(0, '127.0.0.1');
+  await once(server, 'listening');
+
+  const sessionIssue = new Error('Reached session issuance');
+  await assert.rejects(configureExecutorMcp({
+    port: server.address().port,
+    cli(args) {
+      assert.deepEqual(args.slice(0, 3), ['auth', 'session', 'issue']);
+      throw sessionIssue;
+    },
+  }), sessionIssue);
+  assert.deepEqual(requests, Array(2).fill('/.well-known/t3/environment'));
 });
 
 function installProvider(m, bin) {
@@ -379,7 +403,7 @@ function installProvider(m, bin) {
   return binary;
 }
 
-test('both setup modes link OpenCode and show only Muse Ember 1.1 Free in T3 without configuring the CLI', t => {
+test('both setup modes link OpenCode and show all its models in T3', t => {
   const m = machine(t, { customPaths: true });
   const read = () => JSON.parse(fs.readFileSync(m.settings)).providerInstances.opencode;
   const preferences = () => JSON.parse(fs.readFileSync(m.settings)).providerModelPreferences;
@@ -393,46 +417,32 @@ test('both setup modes link OpenCode and show only Muse Ember 1.1 Free in T3 wit
   assert.equal(preferences(), undefined);
   fs.chmodSync(binaryPath, 0o755);
   setup(m.options);
-  assert.deepEqual(read(), { driver: 'opencode', enabled: true, config: { binaryPath, customModels: [] } });
-  assert.deepEqual(preferences(), { opencode: { hiddenModels: ['opencode/big-pickle'] } });
+  assert.deepEqual(read(), { driver: 'opencode', enabled: true, config: { binaryPath } });
+  assert.deepEqual(preferences(), { opencode: { hiddenModels: [] } });
 
   const settings = JSON.parse(fs.readFileSync(m.settings));
   settings.providerInstances.opencode = { driver: 'opencode', enabled: false, displayName: 'Local',
     config: { enabled: false, binaryPath: '/old/bin/opencode', customModels: ['other/custom'] } };
-  const allowed = 'opencode/muse-ember-1.1-free';
+  const modelOrder = ['opencode/muse-ember-1.1-free'];
   settings.providerModelPreferences = {
-    opencode: { hiddenModels: [allowed, 'other/old'], modelOrder: [allowed] },
+    opencode: { hiddenModels: ['opencode/big-pickle', 'rawroute/base-flash', 'rawroute/base-alpha', 'other/old'], modelOrder },
     pi: { hiddenModels: ['default'] },
   };
-  m.openCodeModels = success(`${allowed}\r\nopencode/big-pickle\r\nother/new\r\nother/new\r\nopencode/muse-ember-1.1\r\n`);
   write(m.settings, JSON.stringify(settings));
   m.prefix = path.join(m.home, 'new-node');
   const updated = installProvider(m, 'opencode');
   setup(m.options, { upstream: true });
-  assert.deepEqual(read(), { driver: 'opencode', enabled: true, displayName: 'Local', config: { binaryPath: updated, customModels: [] } });
+  assert.deepEqual(read(), {
+    driver: 'opencode', enabled: true, displayName: 'Local', config: { binaryPath: updated, customModels: ['other/custom'] },
+  });
   assert.deepEqual(preferences(), {
-    opencode: { hiddenModels: ['other/old', 'opencode/big-pickle', 'other/new', 'opencode/muse-ember-1.1'], modelOrder: [allowed] },
+    opencode: { hiddenModels: [], modelOrder },
     pi: { hiddenModels: ['default'] },
   });
   const before = fs.statSync(m.settings);
   setup(m.options, { upstream: true });
   assert.equal(fs.statSync(m.settings).ino, before.ino);
   assert.equal(fs.existsSync(path.join(m.home, '.config/opencode')), false);
-});
-
-test('OpenCode filtering uses cached T3 slugs on probe failure and picks up new models on rerun', t => {
-  const m = machine(t);
-  installProvider(m, 'opencode');
-  m.openCodeModels = fail;
-  write(path.join(m.base, 'caches/opencode.json'), JSON.stringify({ models: [
-    { slug: 'opencode/muse-ember-1.1-free' }, { slug: 'opencode/cached' },
-  ] }));
-  const hidden = () => JSON.parse(fs.readFileSync(m.settings)).providerModelPreferences.opencode.hiddenModels;
-  setup(m.options);
-  assert.deepEqual(hidden(), ['opencode/cached']);
-  m.openCodeModels = success('opencode/muse-ember-1.1-free\nopencode/new-free\n');
-  setup(m.options);
-  assert.deepEqual(hidden(), ['opencode/cached', 'opencode/new-free']);
 });
 
 test('connects official Codex without a config, catalog or activation override', t => {

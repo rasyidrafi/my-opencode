@@ -75,7 +75,7 @@ test('base apply configures a Mise gh shim without provisioning opt-in app confi
   apply();
   assert.equal(git('--get-all', 'credential.https://github.com.helper').stdout, 'custom\n');
   const opencode = path.join(home, '.config/opencode');
-  assert.deepEqual(fs.readdirSync(opencode), ['opencode.json']);
+  assert.deepEqual(fs.readdirSync(opencode).sort(), ['opencode.json', 'zen-models']);
   assert.deepEqual(JSON.parse(fs.readFileSync(path.join(opencode, 'opencode.json'))), { plugins: ['-opencode.tool.subagent'] });
   for (const target of ['.codex', '.pi', '.dsh', '.config/muse/settings.json', '.config/openchamber']) {
     assert.ok(!fs.existsSync(path.join(home, target)), `${target} should not exist`);

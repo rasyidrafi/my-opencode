@@ -1,7 +1,33 @@
 import { on, once } from 'node:events';
+import { setTimeout as delay } from 'node:timers/promises';
 
 const url = 'https://mcp.executor.sh/mcp';
 const capture = { encoding: 'utf8', stdio: ['ignore', 'pipe', 'pipe'] };
+
+async function readEnvironment(endpoint) {
+  const signal = AbortSignal.timeout(60_000);
+  // The official unit can be active before the listener opens, then return 503 during startup.
+  while (true) {
+    try {
+      const response = await fetch(endpoint, { redirect: 'error', signal }).catch(error => {
+        if (error.cause?.code !== 'ECONNREFUSED') throw error;
+        return null;
+      });
+      if (response?.ok) return await response.json();
+      if (response) {
+        const starting = response.status === 503 && (await response.json().catch(() => null))?.status === 'starting';
+        if (!starting) {
+          await response.body?.cancel().catch(() => {});
+          throw new Error(`Could not read the local T3 Code environment (HTTP ${response.status}).`);
+        }
+      }
+      await delay(250, undefined, { signal });
+    } catch (error) {
+      if (signal.aborted) throw new Error('The local T3 Code environment did not become ready within 60 seconds.');
+      throw error;
+    }
+  }
+}
 
 async function request(socket, messages, id, tag, payload = {}) {
   socket.send(JSON.stringify({ _tag: 'Request', id, tag, payload, headers: [] }));
@@ -19,9 +45,7 @@ async function request(socket, messages, id, tag, payload = {}) {
 export async function configureExecutorMcp({ cli, port }) {
   if (!Number.isInteger(port) || port < 1 || port > 65535) throw new Error('Invalid local T3 Code port.');
   const endpoint = new URL(`http://127.0.0.1:${port}/.well-known/t3/environment`);
-  const response = await fetch(endpoint, { redirect: 'error', signal: AbortSignal.timeout(5000) });
-  if (!response.ok) throw new Error('Could not read the local T3 Code environment.');
-  const { orchestrationProtocolVersion } = await response.json();
+  const { orchestrationProtocolVersion } = await readEnvironment(endpoint);
   if (!Number.isInteger(orchestrationProtocolVersion)) throw new Error('Could not identify the T3 Code RPC protocol.');
   endpoint.protocol = 'ws:';
   endpoint.pathname = '/ws';

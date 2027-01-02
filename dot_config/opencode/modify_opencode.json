@@ -1,0 +1,45 @@
+{{- /* chezmoi:modify-template */ -}}
+{{- $setup := eq (env "MY_OPENCODE_SETUP_CONFIG") "opencode" -}}
+{{- $package := "@opencode/ai/providers/openai-compatible/responses" -}}
+{{- $config := dict -}}
+{{- if ne (trim .chezmoi.stdin) "" -}}
+  {{- $config = fromJson .chezmoi.stdin -}}
+  {{- if not (kindIs "map" $config) -}}
+    {{- if $setup -}}{{- fail "OpenCode opencode.json must contain a JSON object." -}}{{- end -}}
+    {{- $config = dict -}}
+  {{- end -}}
+{{- end -}}
+{{- $providers := get $config "providers" -}}
+{{- $rawroute := dict -}}
+{{- if kindIs "map" $providers -}}
+  {{- $rawroute = get $providers "rawroute" -}}
+{{- end -}}
+{{- /* A configured provider keeps the models opted in across ordinary applies. */ -}}
+{{- $configured := and (kindIs "map" $rawroute) (eq (toJson (get $rawroute "package")) (toJson $package)) -}}
+{{- $optOut := "-opencode.tool.subagent" -}}
+{{- if or $setup $configured -}}
+  {{- $route := includeTemplate "rawroute-endpoint" . | mustFromJson -}}
+  {{- $config = setValueAtPath "providers.rawroute.name" "RawRoute" $config -}}
+  {{- $config = setValueAtPath "providers.rawroute.package" $package $config -}}
+  {{- $config = setValueAtPath "providers.rawroute.env" (list $route.envKey) $config -}}
+  {{- $config = setValueAtPath "providers.rawroute.settings.baseURL" $route.baseURL $config -}}
+  {{- $capabilities := dict "tools" true "input" (list "text" "image") "output" (list "text") "reasoning" (dict "supported" false) -}}
+  {{- $limit := dict "context" 1000000 "output" 256000 -}}
+  {{- $cost := dict "input" 0 "output" 0 "cache" (dict "read" 0 "write" 0) -}}
+  {{- range $id, $name := dict "base-flash" "Base Flash" "base-alpha" "Base Alpha" -}}
+    {{- $model := dict "name" $name "capabilities" $capabilities "limit" $limit "cost" $cost -}}
+    {{- $config = setValueAtPath (printf "providers.rawroute.models.%s" $id) $model $config -}}
+  {{- end -}}
+  {{- $plugins := get $config "plugins" | default list -}}
+  {{- if not (has $optOut $plugins) -}}
+    {{- $plugins = append $plugins $optOut -}}
+  {{- end -}}
+  {{- $zenModels := dict "package" "./zen-models" -}}
+  {{- if not (has $zenModels $plugins) -}}
+    {{- $plugins = append $plugins $zenModels -}}
+  {{- end -}}
+  {{- $config = setValueAtPath "plugins" $plugins $config -}}
+{{- else -}}
+  {{- $config = dict "plugins" (list $optOut) -}}
+{{- end -}}
+{{ $config | toPrettyJson }}
