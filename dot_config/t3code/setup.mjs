@@ -2,6 +2,7 @@ import { spawnSync } from 'node:child_process';
 import { activate, checkServiceHome } from './service.mjs';
 import { release, install, checkVersion, officialRelease } from './release.mjs';
 import { activateUpstream } from './upstream.mjs';
+import { configureExecutorMcp } from './executor-mcp.mjs';
 import { prepareDatabase } from './database.mjs';
 import fs from 'node:fs';
 import os from 'node:os';
@@ -433,7 +434,7 @@ export function setup(input, { upstream = true } = {}) {
     repairServe(options, localPort, planned);
     retireTestService(options);
     console.log(`T3 Code ${version} (official stable) is configured.`);
-    return;
+    return { cli, runtimeFile };
   }
   const entry = install(base, target,
     (url, output) => run('curl', [...CURL, '--location', '--output', output, url], { ...options, timeout: INSTALLER_TIMEOUT }),
@@ -623,7 +624,17 @@ if (process.argv[1] && path.resolve(process.argv[1]) === fileURLToPath(import.me
   try {
     const [command, flag, ...extra] = process.argv.slice(2);
     if (command === undefined || (command === '--upstream' && flag === undefined)) {
-      if (!scheduleFromT3(command)) setup();
+      if (!scheduleFromT3(command)) {
+        const { cli, runtimeFile } = setup();
+        try {
+          const { port } = json(readOptional(runtimeFile) ?? '{}', runtimeFile);
+          if (await configureExecutorMcp({ cli, port })) {
+            console.log('T3 Code: added Executor MCP. Sign in to Executor from T3 Code when prompted.');
+          }
+        } catch (error) {
+          throw new Error(`T3 Code is running, but Executor MCP setup could not be confirmed. ${error.message} Rerun t3code:setup to retry.`);
+        }
+      }
     }
     else if (command === '--connect' && extra.length === 0 && (flag === undefined || flag === '--tailscale')) {
       await connect(undefined, { tailscale: flag === '--tailscale' });

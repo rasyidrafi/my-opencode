@@ -256,7 +256,7 @@
       },
       {
         "name": "t3code:setup",
-        "description": "Install or update official stable T3 Code and configure managed providers",
+        "description": "Install or update official stable T3 Code and configure providers and Executor MCP",
         "script": "t3code/setup.mjs",
         "args": "",
         "platforms": [
