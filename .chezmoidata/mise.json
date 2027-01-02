@@ -265,7 +265,7 @@
       },
       {
         "name": "t3code:connect",
-        "description": "Link the installed T3 Code service via T3 Connect (default) or pair over Tailscale (--tailscale)",
+        "description": "Link via T3 Connect (default) or pair over Tailscale (--tailscale, new Serve routes start at 8443)",
         "script": "t3code/setup.mjs",
         "args": " --connect",
         "platforms": [
@@ -342,15 +342,6 @@
         "name": "tailscale:setup",
         "description": "Connect Tailscale to qilin-elver.ts.net, preserving other saved accounts",
         "script": "tailscale/setup.mjs",
-        "args": "",
-        "platforms": [
-          "linux"
-        ]
-      },
-      {
-        "name": "tailscale:router:setup",
-        "description": "Install/repair the nginx SNI router: DuckDNS names terminate on the Tailscale IP while Tailscale Serve passes through on 8443",
-        "script": "tailscale/router.mjs",
         "args": "",
         "platforms": [
           "linux"

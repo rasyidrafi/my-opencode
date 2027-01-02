@@ -767,30 +767,34 @@ test('setup restores a private endpoint removed by shutdown, but not a reclaimed
   m.serveConfig = privateRoutes({ 443: 3774, 10443: 3774, 11443: 3773 });
   const original = m.options.execute;
   let reads = 0;
+  const restored = [];
   m.options.execute = (command, args, options) => {
     if (command === 'tailscale' && args[1] === 'status' && ++reads === 2) {
-      m.serveConfig = privateRoutes({ 443: 3774, 11443: 8080 });
+      m.serveConfig = privateRoutes({ 11443: 8080 });
     }
     if (command === 'tailscale' && args[1] === '--bg') {
-      assert.equal(args[3], '--https=10443');
-      m.serveConfig = privateRoutes({ 443: 3774, 10443: 3774, 11443: 8080 });
+      const port = Number(args[3].split('=')[1]);
+      restored.push(port);
+      const added = privateRoutes({ [port]: 3774 });
+      Object.assign(m.serveConfig.TCP, added.TCP);
+      Object.assign(m.serveConfig.Web, added.Web);
       return success();
     }
     return original(command, args, options);
   };
   setup(m.options);
-  assert.ok(m.serveConfig.Web['bull.ts.net:10443']);
+  assert.deepEqual(restored, [443, 10443]);
 });
 
-test('setup moves a displaced private endpoint past occupied Serve ports and listeners', t => {
+test('setup moves a displaced private endpoint past occupied ports without claiming free 443', t => {
   const m = machine(t);
   m.listeners = 'LISTEN 0 512 0.0.0.0:12443 0.0.0.0:*';
-  m.serveConfig = privateRoutes({ 443: 3774 });
+  m.serveConfig = privateRoutes({ 10443: 3774 });
   const original = m.options.execute;
   let reads = 0;
   m.options.execute = (command, args, options) => {
     if (command === 'tailscale' && args[1] === 'status' && ++reads === 2) {
-      m.serveConfig = privateRoutes({ 443: 8080, 8443: 28468, 10443: 8888, 11443: 3000 });
+      m.serveConfig = privateRoutes({ 8443: 28468, 10443: 8888, 11443: 3000 });
       m.serveConfig.AllowFunnel = { 'bull.ts.net:8443': true };
     }
     if (command === 'tailscale' && args[1] === '--bg') {
@@ -850,22 +854,28 @@ test('Bull reuses private 443 and never pairs through or changes the unrelated 8
   assert.equal(fs.readFileSync(m.serviceEnv, 'utf8'), 'OTHER=preserved\nT3CODE_TAILSCALE_SERVE=true\nT3CODE_TAILSCALE_SERVE_PORT=443\n');
 });
 
-test('pairing prefers an existing private route, skips Funnel even for T3, and handles fresh nodes and races', async t => {
+test('new pairing defaults to 8443 and never falls back to free port 443', async t => {
   const m = machine(t);
   m.listeners = '';
   setup(m.options);
-  assert.match(fs.readFileSync(m.serviceEnv, 'utf8'), /SERVE_PORT=443\n/);
-  m.serveConfig = { TCP: { 8443: { HTTPS: true } }, Web: {
-    'node.ts.net:8443': { Handlers: { '/': { Proxy: 'http://127.0.0.1:3774' } } },
-  } };
+  assert.match(fs.readFileSync(m.serviceEnv, 'utf8'), /SERVE_PORT=8443\n/);
+  const pair = port => `pair --tailscale --tailscale-serve-port ${port} --base-dir ${m.base}`;
   m.calls.length = 0;
   await connect(m.options, { tailscale: true });
-  assert.match(m.calls.pop(), /serve-port 8443 /);
-  m.serveConfig.AllowFunnel = { 'node.ts.net:8443': true };
+  assert.deepEqual(m.calls, [pair(8443)]);
+
+  m.serveConfig = privateRoutes({ 8443: 3774 });
+  m.serveConfig.AllowFunnel = { 'bull.ts.net:8443': true };
+  m.calls.length = 0;
   m.pairResults = [{ status: 1, stderr: 'ServePortOccupiedError' }, success()];
   await connect(m.options, { tailscale: true });
-  assert.deepEqual(m.calls, [443, 10443].map(port => `pair --tailscale --tailscale-serve-port ${port} --base-dir ${m.base}`));
-  assert.match(fs.readFileSync(m.serviceEnv, 'utf8'), /SERVE_PORT=10443\n/);
+  assert.deepEqual(m.calls, [pair(10443), pair(11443)]);
+  assert.match(fs.readFileSync(m.serviceEnv, 'utf8'), /SERVE_PORT=11443\n/);
+
+  m.serveConfig = privateRoutes({ 11443: 3774 });
+  m.calls.length = 0;
+  await connect(m.options, { tailscale: true });
+  assert.deepEqual(m.calls, [pair(11443)]);
 });
 
 test('setup works without tailscaled; pairing refuses to guess when routes cannot be inspected', async t => {

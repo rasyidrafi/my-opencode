@@ -20,7 +20,9 @@ const OVERRIDES = ['T3CODE_HOSTED_APP_URL', 'T3CODE_RELAY_URL', 'T3CODE_RELEASE_
 const INSTALLER_TIMEOUT = 900_000;
 const LEGACY_CONNECT_UNIT = 't3-self-host-connect.service';
 const CAPTURE = { stdio: ['ignore', 'pipe', 'inherit'], encoding: 'utf8' };
-const SERVE_PORTS = [443, 8443, 10443, 11443, 12443, 13443, 14443, 15443];
+// Leave 443 free for a reverse proxy on new pairings, but preserve existing T3 routes there.
+const NEW_SERVE_PORTS = [8443, 10443, 11443, 12443, 13443, 14443, 15443];
+const MANAGED_SERVE_PORTS = [443, ...NEW_SERVE_PORTS];
 const CURL = ['--disable', '--fail', '--silent', '--show-error', '--proto', '=https', '--connect-timeout', '10'];
 
 function run(command, args, { execute, env, timeout = 35_000, ...options }) {
@@ -79,14 +81,14 @@ function inspectServe({ execute, env }, localPort, optional = false) {
       const root = route.Handlers?.['/'];
       if (Number.isInteger(localPort) && root?.Proxy === `http://127.0.0.1:${localPort}`) matching.push(port);
       // Only migrate dedicated, unmodified T3 root proxies on managed ports.
-      if (SERVE_PORTS.includes(port) && /^http:\/\/127\.0\.0\.1:377[34]$/.test(root?.Proxy) &&
+      if (MANAGED_SERVE_PORTS.includes(port) && /^http:\/\/127\.0\.0\.1:377[34]$/.test(root?.Proxy) &&
           Object.keys(route.Handlers).length === 1 && Object.keys(root).length === 1) {
         dedicated.set(port, host);
         if (root.Proxy === `http://127.0.0.1:${previous}`) stale.set(port, host);
       }
     }
   }
-  // nginx or another local server may own 443 even when Serve has no entry.
+  // A local server may own a port even when Serve has no entry.
   const sockets = probe('ss', ['-Hlnt']);
   for (const line of (sockets.stdout ?? '').trim().split('\n')) {
     const address = line.trim().split(/\s+/)[3];
@@ -99,10 +101,11 @@ function inspectServe({ execute, env }, localPort, optional = false) {
     dedicated.delete(port);
     stale.delete(port);
   }
-  matching.sort((a, b) => a - b);
-  const ports = [...matching, ...SERVE_PORTS.filter(port => !used.has(port))].filter(available);
-  const free = sockets.status === 0 ? ports.filter(port => !used.has(port)) : [];
-  return { ports, stale, dedicated, free, matching: matching.filter(available) };
+  const reusable = matching.filter(available).sort((a, b) => a - b);
+  const unused = port => !used.has(port) && available(port);
+  const ports = [...reusable, ...NEW_SERVE_PORTS.filter(unused)];
+  const free = sockets.status === 0 ? MANAGED_SERVE_PORTS.filter(unused) : [];
+  return { ports, stale, dedicated, free, matching: reusable };
 }
 
 function servePorts(options, localPort) {
@@ -411,13 +414,13 @@ export function setup(input, { upstream = true } = {}) {
     // Restore existing tailnet access, never create it for an unpaired install.
     // If shutdown freed a route but another listener took the port, use a spare.
     if (before.size && !planned.size && !routes.matching.length && !routes.dedicated.size) {
-      const [spare] = routes.free;
+      const spare = routes.free.find(port => NEW_SERVE_PORTS.includes(port));
       if (!spare) throw new Error('Cannot restore the private T3 endpoint: no verified free Tailscale Serve port.');
       const host = before.values().next().value.replace(/:\d+$/, `:${spare}`);
       planned.set(spare, host);
       console.log(`T3 Code: previous port unavailable. New private endpoint: https://${host}/`);
     }
-    const port = SERVE_PORTS.find(p => planned.has(p) || routes.matching.includes(p)) ?? routes.ports[0];
+    const port = MANAGED_SERVE_PORTS.find(p => planned.has(p) || routes.matching.includes(p)) ?? routes.ports[0];
     const restoreEnv = cleanServiceEnv(base, version, port);
     clientChanged ||= Boolean(restoreEnv);
     let restoreProviders;

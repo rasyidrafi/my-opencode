@@ -99,3 +99,4 @@ xfce4
 .config/selkies/prepare-web.py
 .config/selkies/selkies-desktop.service
 .config/selkies/SHA256SUMS
+.config/tailscale/router.mjs
