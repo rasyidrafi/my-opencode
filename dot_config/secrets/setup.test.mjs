@@ -40,6 +40,11 @@ test('replaces the Kenari credential with the Gemini TTS Bitwarden item', () => 
   });
 });
 
+test('does not register the retired You.com key', () => {
+  const manifest = JSON.parse(readFileSync(new URL('./manifest.json', import.meta.url), 'utf8'));
+  assert.ok(!manifest.secrets.some(entry => entry.name === 'YDC_API_KEY' || entry.item === 'YDC_API_KEY'));
+});
+
 test('does not export the retired OpenCode encryption key', () => {
   const manifest = JSON.parse(readFileSync(new URL('./manifest.json', import.meta.url), 'utf8'));
   assert.equal(manifest.secrets.some(entry => entry.name === 'OPENCODE_CREDENTIALS_KEY'), false);
@@ -66,19 +71,19 @@ test('does not register System One values', () => {
   assert.equal(manifest.secrets.find(entry => entry.name.startsWith('SYSTEM_ONE')), undefined);
 });
 
-test('retires only previous managed names and keeps reintroduced names', () => {
-  assert.deepEqual(retiredEnvironmentNames(['KEEP', 'RETURNED'], ['KEEP', 'OLD'], ['RETURNED']), ['CCS_LOCAL_API_KEY', 'KENARI_TTS_API_KEY', 'OLD']);
+test('retires known and previous managed names and keeps reintroduced names', () => {
+  assert.deepEqual(retiredEnvironmentNames(['KEEP', 'RETURNED'], ['KEEP', 'OLD'], ['RETURNED']), ['CCS_LOCAL_API_KEY', 'KENARI_TTS_API_KEY', 'YDC_API_KEY', 'OLD']);
   assert.throws(() => retiredEnvironmentNames([], ['HOME']), /Invalid/);
   assert.throws(() => retiredEnvironmentNames([], ['BAD;COMMAND']), /Invalid/);
 });
 
 test('Bash replaces stale values with latest secrets and skips an already-current value', () => {
   const script = renderEnvironment({ ACTIVE: 'latest', EMPTY: 'filled', SAME: 'current', NEW: 'new' }, ['OLD']);
-  const result = spawnSync(process.env.BASH_TEST_BINARY || 'bash', ['-c', `set -e\nreadonly SAME\n${script}\nprintf '%s|%s|%s|%s|%s|%s|%s' "\${OLD-unset}" "\${CCS_LOCAL_API_KEY-unset}/\${KENARI_TTS_API_KEY-unset}" "$ACTIVE" "$EMPTY" "$SAME" "$NEW" "$UNRELATED"`], {
-    encoding: 'utf8', env: { ...process.env, OLD: 'old', CCS_LOCAL_API_KEY: 'old', KENARI_TTS_API_KEY: 'old', ACTIVE: 'stale', EMPTY: '', SAME: 'current', UNRELATED: 'keep' },
+  const result = spawnSync(process.env.BASH_TEST_BINARY || 'bash', ['-c', `set -e\nreadonly SAME\n${script}\nprintf '%s|%s|%s|%s|%s|%s|%s' "\${OLD-unset}" "\${CCS_LOCAL_API_KEY-unset}/\${KENARI_TTS_API_KEY-unset}/\${YDC_API_KEY-unset}" "$ACTIVE" "$EMPTY" "$SAME" "$NEW" "$UNRELATED"`], {
+    encoding: 'utf8', env: { ...process.env, OLD: 'old', CCS_LOCAL_API_KEY: 'old', KENARI_TTS_API_KEY: 'old', YDC_API_KEY: 'old', ACTIVE: 'stale', EMPTY: '', SAME: 'current', UNRELATED: 'keep' },
   });
   assert.equal(result.status, 0);
-  assert.equal(result.stdout, 'unset|unset/unset|latest|filled|current|new|keep');
+  assert.equal(result.stdout, 'unset|unset/unset/unset|latest|filled|current|new|keep');
 });
 
 test('Fish clears retired names without clearing active names', () => {
@@ -86,5 +91,6 @@ test('Fish clears retired names without clearing active names', () => {
   assert.ok(script.includes('set -e OLD\n'));
   assert.ok(script.includes('set -e CCS_LOCAL_API_KEY\n'));
   assert.ok(script.includes('set -e KENARI_TTS_API_KEY\n'));
+  assert.ok(script.includes('set -e YDC_API_KEY\n'));
   assert.ok(!script.includes('set -e ACTIVE\n'));
 });

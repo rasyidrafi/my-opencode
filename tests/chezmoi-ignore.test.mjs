@@ -55,7 +55,16 @@ test('base apply configures a Mise gh shim without provisioning opt-in app confi
     assert.equal(result.status, 0, result.stderr);
   };
   const git = (...args) => spawnSync('git', ['config', '--global', ...args], { env, encoding: 'utf8' });
+  const retiredSkill = path.join(home, '.agents/skills/you-search');
+  const retiredLink = path.join(home, 'workspace/custom-skills/you-search');
+  fs.mkdirSync(retiredSkill, { recursive: true });
+  fs.mkdirSync(path.dirname(retiredLink), { recursive: true });
+  fs.writeFileSync(path.join(retiredSkill, 'SKILL.md'), 'old skill');
+  fs.symlinkSync(retiredSkill, retiredLink);
   apply();
+  for (const target of [retiredSkill, retiredLink]) {
+    assert.equal(fs.lstatSync(target, { throwIfNoEntry: false }), undefined, `${target} should be retired`);
+  }
   assert.equal(fs.existsSync(env.GIT_CONFIG_GLOBAL), false);
   fs.writeFileSync(shim, '#!/bin/sh\n', { mode: 0o755 });
   apply();
