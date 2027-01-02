@@ -1,2 +1,44 @@
-#!/bin/sh
-exec chezmoi apply --source "$PWD" --force "$@"
+#!/bin/bash
+set -eu
+
+is_checkout() {
+  [[ $1 == /* && ! $1 -ef $HOME &&
+     -f $1/.chezmoidata/mise.json && -f $1/dot_codex/modify_config.toml &&
+     -f $1/dot_local/bin/executable_capply ]]
+}
+
+consider() {
+  local candidate=$1
+  # A discovered source can run scripts. Skip checkouts owned by other users.
+  [[ -O $candidate && -O $candidate/.git ]] && is_checkout "$candidate" || return 0
+  if [[ -n $repo && ! $repo -ef $candidate ]]; then
+    echo 'capply: multiple my-opencode checkouts found. Set MY_OPENCODE_SOURCE to the intended checkout.' >&2
+    exit 1
+  fi
+  repo=$candidate
+}
+
+# Never use the caller's directory as the source of a forced apply.
+cd -- "$HOME"
+repo=${MY_OPENCODE_SOURCE:-}
+if [[ -z $repo ]]; then
+  repo=$(chezmoi source-path)
+  if ! is_checkout "$repo"; then
+    repo=
+    for candidate in "$HOME/projects/my-opencode" /mnt/projects/my-opencode; do
+      consider "$candidate"
+    done
+    if [[ -z $repo ]]; then
+      while IFS= read -r -d '' candidate; do
+        consider "$candidate"
+      done < <(find "$HOME" /mnt -type d \( -name .git -o -name node_modules -o -name .cache \) -prune -o \
+        -type d -name my-opencode -print0 2>/dev/null)
+    fi
+  fi
+fi
+if ! is_checkout "$repo"; then
+  echo 'capply: my-opencode checkout not found. Set MY_OPENCODE_SOURCE to its absolute path.' >&2
+  exit 1
+fi
+cd -- "$repo"
+exec chezmoi apply --source "$repo" --force "$@"

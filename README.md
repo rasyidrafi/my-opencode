@@ -17,7 +17,7 @@ mise run secrets:setup
 ```
 
 - Preview or validate setup tasks safely with `--check` or `--dry-run` where supported.
-- After applying, run `capply` from the source directory to run `chezmoi apply --source "$PWD" --force`. Preview first with `chezmoi diff --source "$PWD"`; `--force` suppresses conflict prompts.
+- Run `capply` from anywhere. It runs `chezmoi apply --force` from the configured source checkout. If that path is stale, it checks `~/projects/my-opencode` and `/mnt/projects/my-opencode` first, then searches `$HOME` and `/mnt` for a single user-owned `my-opencode` Git checkout. Select a checkout explicitly with `MY_OPENCODE_SOURCE=/absolute/path capply`. Preview with `capply --dry-run --verbose`.
 - The second `chezmoi apply` configures Git HTTPS credentials once the Mise `gh` shim exists. It preserves custom credential helpers.
 - Opt-in setups install missing apps and apply any managed configuration. Rerun the app's `*:setup` to refresh it. A plain `chezmoi apply` writes the minimal OpenCode config but does not install optional apps. Setup tasks that own a daemon also start or restart it.
 - To work on the Docklike or Whisker Menu forks, initialize their pinned sources with `git submodule update --init --recursive`. Desktop setup installs verified release packages and does not require the submodules.
